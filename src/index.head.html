@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="fr-CA">
+<head>
+<meta charset="utf-8">
+<title>L'appât du gain</title>
+<meta name="claude:search" content="Jeu de pêche 3D à la première personne, seul ou en ligne avec des amis, dans l'esprit de Fishing Planet. Huit cartes avec plusieurs quais, 42 poissons, 14 bateaux, vélos, quatre-roues et motos, supports de canne avec grelots, marché, défis, tournois et casino en argent fictif. Clavier, manette ou tactile. Simulateur de pêche, fishing game.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light;--ink:#0b2f36;--paper:#fff;--lake:#0e4a54;--mist:#e4f0ee;--line:#bcd3d0;--red:#d3222f;--mute:#48666a;--head:'Barlow Condensed','Arial Narrow',sans-serif}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden;background:#0e4a54;color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;-webkit-user-select:none;user-select:none}
+button{font:700 16px/1.1 Barlow,system-ui,sans-serif;color:inherit;border:0;border-radius:6px;min-height:44px;padding:8px 16px;background:var(--mist);cursor:pointer;touch-action:manipulation}
+button:hover:not(:disabled){filter:brightness(.94)}
+button:disabled{opacity:.55;cursor:default}
+button.go{background:var(--red);color:#fff}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
+h1,h2,h3,p{margin:0}h1,h2,h3{font-family:var(--head);line-height:1.05}
+.hide{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:0}
+#start{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;justify-content:space-between;padding:clamp(20px,5vw,56px);color:#fff;background:linear-gradient(180deg,#062a33cc 0,#062a3355 34%,#062a3300 55%,#062a33d9 100%)}
+#start h1{font-size:clamp(52px,11vw,124px);font-weight:800;line-height:.88;text-shadow:0 3px 24px #0007}
+#start p{font-size:clamp(17px,2.2vw,21px);max-width:33em;margin-top:14px;text-shadow:0 1px 8px #000a}
+#start .row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+#start .go{font-size:22px;padding:16px 38px}
+#start small{font-size:15px;text-shadow:0 1px 6px #000}
+</style>
+<canvas id="gl" tabindex="0" aria-label="Vue du jeu de pêche"></canvas>
+<section id="start">
+  <div><h1>L'appât<br>du gain</h1><p>Lance ta ligne, combats le poisson, vends tes prises au marché. Seul ou avec tes amis, de la vieille canne de grand-papa jusqu'au marlin bleu des Îles du Sud.</p></div>
+  <div class="row"><button class="go" id="play" disabled>Chargement…</button><button id="reset" class="hide">Nouvelle partie</button><small id="loadmsg">Préparation du lac</small></div>
+</section>
+
+<style>
+.hud{position:fixed;z-index:5;pointer-events:none;color:#fff;text-shadow:0 1px 3px #000b,0 0 10px #0006}
+#tl{top:14px;left:16px}#tl b{font:700 26px/1 var(--head);display:block}#tl span{font-size:15px;font-weight:600}
+#tr{top:14px;right:16px;text-align:right}#cash{font:800 34px/1 var(--head)}#lvl{font-size:15px;font-weight:600}
+.bar{height:7px;border-radius:4px;background:#0007;overflow:hidden;margin-top:5px}.bar i{display:block;height:100%;width:0;background:#ffd23f}
+#tr .bar{width:150px;margin-left:auto}
+#nav{position:fixed;z-index:6;top:96px;right:16px;display:grid;gap:6px;justify-items:end}
+#nav button{background:#0b2f36cc;color:#fff;font-size:15px;padding:6px 13px;min-width:104px}
+#nav kbd{font:600 13px Barlow,sans-serif;opacity:.75;margin-left:7px}
+#cross{left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fffc;box-shadow:0 0 0 1px #0006}
+#msg{left:0;right:0;top:19%;text-align:center;font:700 clamp(22px,3.4vw,34px)/1.1 var(--head);padding:0 220px;transition:opacity .3s;opacity:0}
+#hint{left:0;right:0;bottom:104px;text-align:center;font-weight:600;font-size:16px;padding:0 16px}
+#pow{left:50%;bottom:140px;width:240px;margin-left:-120px}#pow .bar{height:14px;border-radius:7px}
+#fight{left:50%;bottom:140px;width:min(440px,calc(100vw - 32px));transform:translateX(-50%);background:#0b2f36d9;border-radius:10px;padding:12px 16px 14px;text-shadow:none}
+#fight .r{display:flex;justify-content:space-between;font-weight:600;font-size:15px}#fight .bar{height:15px;border-radius:8px;margin:4px 0 9px;background:#ffffff2b}
+#cue{display:block;text-align:center;font:800 40px/1 var(--head);border-radius:8px;padding:6px;margin:-2px 0 8px;color:#062a22;background:#6fe08a}#cue.stop{background:#ff4b4b;color:#fff}
+#fname{font:700 22px/1.1 var(--head)}
+#hot{position:fixed;z-index:6;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:5px;max-width:calc(100vw - 32px);overflow-x:auto;padding:3px}
+#hot button{flex:none;width:76px;height:76px;padding:2px;background:#0b2f36b8;position:relative;border:2px solid #fff3;color:#fff}
+#hot button.on{border-color:var(--red);background:#fff;color:var(--ink)}
+#hot img{width:66px;height:46px;object-fit:contain;display:block;margin:auto;pointer-events:none}#hot span{font-size:13px;font-weight:600;display:block;line-height:1}
+#sonar{position:fixed;z-index:5;left:16px;top:70px;width:190px;background:#04222b;border:4px solid #20393f;border-radius:8px;color:#bff5e6;font-size:14px;font-weight:600;overflow:hidden}
+#sonar canvas{display:block;width:100%}#sonar div{padding:4px 8px 6px;line-height:1.25}
+#goal{left:16px;top:58px;max-width:300px;font-size:15px;font-weight:600;color:#ffe27a}#sonar{top:100px!important}.lock #nav{gap:0 10px}.lock #nav button{background:none;min-height:23px;padding:0 2px;font-size:14px;text-shadow:0 1px 3px #000;min-width:92px;text-align:right}.touch #goal{display:none}
+#mm{position:fixed;z-index:5;left:14px;bottom:14px;width:150px;text-align:center;pointer-events:none}#mini{display:block;width:150px;height:150px;border-radius:50%;border:4px solid #20393f}#zone{position:absolute;left:0;right:0;bottom:158px;color:#fff;font:700 18px/1.05 var(--head);text-shadow:0 1px 4px #000c}
+#nav{grid-template-columns:auto auto}@media(max-width:1000px) and (min-height:561px){#nav button{font-size:14px;padding:4px 9px;min-height:38px}}
+.touch #mm{left:16px;bottom:auto;top:70px;width:104px}.touch #mini{width:104px;height:104px}.touch #zone{bottom:-34px}.touch #sonar{left:130px}
+@media(max-width:1000px){#hot{left:180px;right:16px;transform:none;max-width:none}.touch #hot{left:16px}}
+@media(max-width:700px){.touch #mm{top:104px}.touch #sonar{top:104px!important}#msg{top:262px}}
+#touch{position:fixed;inset:auto 0 100px;z-index:7;pointer-events:none;display:none;justify-content:space-between;align-items:end;padding:0 14px}
+#touch button{pointer-events:auto;background:#0b2f36b8;color:#fff;touch-action:none}
+#pad{display:grid;grid-template-columns:repeat(3,48px);gap:4px}#pad button{padding:0;height:48px;font-size:20px}
+#acts{display:grid;gap:8px;justify-items:end}#acts #tact{width:104px;height:104px;border-radius:50%;background:var(--red);font-size:18px;padding:4px}
+.touch #touch{display:flex}.touch #hint{bottom:316px;padding:0 60px}.touch #nav kbd{display:none}.touch #fight,.touch #pow{bottom:350px}
+#paused{left:0;right:0;top:44%;text-align:center;font:700 26px/1.2 var(--head)}
+@media(max-width:700px){#sonar{top:126px;width:140px;font-size:13px}#nav button{min-width:0}#msg{padding:0 112px 0 16px;text-align:left;top:230px}#tl b{font-size:22px}#cash{font-size:28px}#hot{left:16px;right:16px;transform:none}}
+@media(max-height:560px){#nav{grid-template-columns:auto auto;top:84px}#fight,#pow{bottom:104px}.touch #nav{top:8px;right:180px;grid-template-columns:repeat(3,auto);gap:4px}.touch #nav button{min-width:0;padding:4px 10px;min-height:40px}.touch #touch{bottom:10px}.touch #hot{left:190px;right:130px;transform:none;justify-content:safe center}.touch #fight,.touch #pow{bottom:96px}.touch #fight{width:340px;padding:6px 12px}.touch #hint{bottom:94px;padding:0 140px 0 190px}.touch #pow{bottom:140px}.touch #sonar{width:140px}.touch #sonar canvas{height:60px}#catch{bottom:8px;padding:12px 18px}}
+</style>
+<div id="hud" class="hide">
+  <div class="hud" id="tl"><b id="place"></b><span id="clock"></span></div>
+  <div class="hud" id="tr"><div id="cash"></div><div id="lvl"></div><div class="bar"><i id="xpb"></i></div></div>
+  <nav id="nav">
+    <button data-open="shop">Boutique<kbd>I</kbd></button><button data-open="market">Marché<kbd>V</kbd></button><button data-open="map">Carte<kbd>M</kbd></button><button data-open="log">Carnet<kbd>C</kbd></button><button data-open="quests">Défis<kbd>J</kbd></button><button data-open="casino">Casino<kbd>N</kbd></button><button data-open="amis">Amis<kbd>U</kbd></button><button data-open="set">Réglages<kbd>R</kbd></button><button data-open="opt">Aide<kbd>H</kbd></button><button id="boatb">Quai<kbd>B</kbd></button><button id="vehb">Véhicule<kbd>T</kbd></button>
+  </nav>
+  <div class="hud" id="cross"></div>
+  <div class="hud" id="msg" role="status"></div>
+  <div class="hud" id="paused">Clique pour reprendre</div>
+  <div class="hud" id="hint"></div>
+  <div class="hud hide" id="pow"><div class="bar"><i id="powb"></i></div></div>
+  <div class="hud hide" id="fight">
+    <b id="cue">MOULINE</b><div class="r"><span id="fname">Ça mord !</span><span id="fdist"></span></div>
+    <div class="r"><span>Tension de la ligne</span><span id="ften"></span></div><div class="bar"><i id="tenb"></i></div>
+    <div class="r"><span>Énergie du poisson</span></div><div class="bar"><i id="stab" style="background:#7fe0d0"></i></div>
+    <div class="r"><span>Solidité de la prise</span></div><div class="bar"><i id="hokb" style="background:#ffd23f"></i></div>
+    <div class="r"><span>Frein du moulinet</span><span id="fdrag"></span></div>
+  </div>
+  <div id="sonar" class="hide"><canvas id="sonc" width="190" height="96"></canvas><div id="sont"></div></div>
+  <div class="hud" id="goal"></div>
+  <div id="mm"><canvas id="mini" width="150" height="150" aria-label="Mini-carte"></canvas><span id="zone"></span></div>
+  <div id="hot"></div>
+  <div id="touch">
+    <div id="pad"><i></i><button data-k="KeyW" aria-label="Avancer">▲</button><i></i><button data-k="KeyA" aria-label="Gauche">◀</button><button data-k="KeyS" aria-label="Reculer">▼</button><button data-k="KeyD" aria-label="Droite">▶</button></div>
+    <div id="acts"><div><button id="tminus" aria-label="Diminuer">−</button> <button id="tplus" aria-label="Augmenter">+</button></div><div><button id="tuse">Agir</button> <button id="tst">Support</button> <button id="tjp">Sauter</button></div><button id="tact">Lancer</button></div>
+  </div>
+</div>
+
+<style>
+#catch{position:fixed;z-index:12;left:50%;bottom:24px;transform:translateX(-50%);width:min(560px,calc(100vw - 24px));background:#fff;border-radius:12px;padding:20px 22px;box-shadow:0 14px 50px #0008}
+#catch h2{font-size:38px;font-weight:800}#catch dl{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px 0 16px}#catch dt{font-size:14px;color:var(--mute);font-weight:600}#catch dd{margin:0;font:700 27px/1.1 var(--head)}
+#catch .row{display:flex;gap:10px}#catch .row button{flex:1}#catch .tag{color:var(--red);font-weight:700}
+#panel{position:fixed;inset:0;z-index:20;background:#fff;display:grid;grid-template-rows:auto minmax(0,1fr);user-select:text}
+#ptop{background:var(--lake);color:#fff;padding:12px max(16px,calc(50vw - 600px)) 0}
+#ptop .r{display:flex;align-items:center;gap:14px}#ptop h2{font-size:34px;font-weight:800;flex:1}#pcash{font:800 28px/1 var(--head)}
+#ptop .r button{background:#fff;color:var(--ink)}
+#tabs{display:flex;gap:4px;overflow-x:auto;margin-top:10px}#tabs button{flex:none;background:none;color:#fff;border-radius:6px 6px 0 0}#tabs button.on{background:#fff;color:var(--ink)}
+#pbody{overflow-y:auto;padding:20px max(16px,calc(50vw - 600px)) 40px;overscroll-behavior:contain}
+.lead{display:flex;gap:16px;align-items:center;margin-bottom:18px;font-size:17px;max-width:46em}.lead b{display:block}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:14px}
+.it{border:1px solid var(--line);border-radius:10px;overflow:hidden;display:flex;flex-direction:column;background:#fff}
+.it.eq{border:2px solid var(--red)}
+.it .pic{background:linear-gradient(#cfe6e6,#9cc9cb);height:138px;display:grid;place-items:center}.it .pic img{max-width:94%;max-height:128px;object-fit:contain}
+.it .tx{padding:12px 14px 14px;display:flex;flex-direction:column;gap:7px;flex:1}.it h3{font-size:23px;font-weight:700}.it p{font-size:15px;color:var(--mute);flex:1}
+.st{display:flex;flex-wrap:wrap;gap:3px 14px;font-size:15px;font-weight:600}
+.it .buy{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:4px}.it .buy b{font:800 25px/1 var(--head)}
+.unk{filter:brightness(0) opacity(.45)}
+.fl{list-style:none;margin:0;padding:0}.fl li{display:grid;grid-template-columns:110px minmax(0,1fr) auto auto;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.fl img{width:110px;height:55px;object-fit:contain}.fl b{font:700 21px/1.1 var(--head);display:block}.fl .v{font:800 24px/1 var(--head)}
+.sec{font-size:27px;font-weight:700;margin:26px 0 10px}.sec:first-child{margin-top:0}
+.tot{display:flex;flex-wrap:wrap;gap:14px;justify-content:space-between;align-items:center;background:var(--mist);padding:14px 16px;border-radius:10px;margin-bottom:12px;font-weight:600}
+.up{color:#0a7050;font-weight:700}.dn{color:var(--red);font-weight:700}
+.keys{display:grid;grid-template-columns:auto minmax(0,1fr);gap:7px 16px;max-width:660px}.keys b{white-space:nowrap}
+#pbody label{display:grid;gap:4px;max-width:420px;font-weight:600;margin-bottom:12px}#pbody input[type=range]{accent-color:var(--red);height:32px;width:100%}
+textarea{width:100%;max-width:660px;height:76px;font:14px/1.3 monospace;border:1px solid var(--line);border-radius:6px;padding:8px;display:block;margin:8px 0;color:var(--ink);background:#fff}
+.row{display:flex;gap:10px;flex-wrap:wrap}.seg button.on{background:var(--ink);color:#fff}
+@media(max-width:600px){.keys{grid-template-columns:1fr;gap:0}.keys span{margin-bottom:9px}#tabs{gap:0}#tabs button{padding:8px 9px}#nav kbd{display:none}#tl{max-width:40%}#paused{padding:0 110px 0 20px}#tr{max-width:50%}.fl li{grid-template-columns:74px minmax(0,1fr) auto}.fl img{width:74px}.fl li button{grid-column:2/4;justify-self:start}#ptop h2{font-size:27px}#pcash{font-size:22px}#catch dl{grid-template-columns:1fr 1fr 1fr}#catch dd{font-size:22px}#catch h2{font-size:30px}}
+</style>
+<section id="catch" class="hide" role="dialog" aria-label="Prise"></section>
+<section id="panel" class="hide" role="dialog" aria-label="Menu"><div id="ptop"><div class="r"><h2 id="ptitle"></h2><span id="pcash"></span><button id="pclose">Fermer</button></div><div id="tabs"></div></div><div id="pbody"></div></section>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script src="people_data.js"></script>
+<script>
+{
+/* ============ DONNÉES ============ */
+// sh: silhouette, c:[dos, flanc, ventre, nageoires], pat: motif, d:[profondeur min,max], wd: profondeur d'eau minimale
+// f: force, k: coefficient de longueur (cm = k * kg^1/3), t: moment préféré, r: abondance
+const FISH=[
+{id:'perchaude',n:'Perchaude',sh:'perch',c:['#4b5a22','#d9a72c','#f6eecb','#e8662a'],pat:'bars',w:[.12,.9],p:30,d:[.5,5],wd:0,f:1.1,k:42,t:'jour',r:1.3,x:12,like:{ver:1,mene:.6,rotative:.8,jig:.7,crevette:.4},pl:['lac','reservoir']},
+{id:'crapet',n:'Crapet-soleil',sh:'sun',c:['#3f5a3a','#6fa08a','#f0a93a','#8a8a4a'],pat:'dots',w:[.08,.55],p:32,d:[.3,3],wd:0,f:1.4,k:31,t:'jour',r:1.2,x:10,like:{ver:1,mais:.7,rotative:.4,mouche:.5},pl:['lac','marais']},
+{id:'barbotte',n:'Barbotte brune',sh:'cat',c:['#3a3022','#6b5735','#e6d9b0','#3f3526'],pat:'mottle',w:[.2,1.8],p:16,d:[2,12],wd:0,bot:1,f:1.2,k:40,t:'nuit',r:.8,x:16,like:{ver:.9,mais:.5,mene:.6,crevette:1.2,calmar:.6},pl:['lac','reservoir','marais']},
+{id:'grande',n:'Achigan à grande bouche',sh:'bass',c:['#2f4a24','#7d9440','#f2f0dc','#5b6b33'],pat:'band',w:[.4,4.6],p:24,d:[0,4],wd:0,f:1.7,k:38,t:'aube',r:.75,x:34,like:{popper:1.5,grenouille:1.8,jig:.9,nageur:.8,mene:.5,ver:.12},pl:['lac','marais']},
+{id:'petite',n:'Achigan à petite bouche',sh:'bass',c:['#4a3d1f','#94803d','#efe8cc','#6d5a2b'],pat:'bars',w:[.3,3.4],p:26,d:[1.5,8],wd:0,f:2,k:39,t:'aube',r:.7,x:36,like:{jig:1.4,rotative:.9,nageur:1,popper:.7,mene:.4,ver:.12},pl:['lac','reservoir']},
+{id:'mouchetee',n:'Omble de fontaine',sh:'trout',c:['#26402f','#5d7350','#e8803c','#d9572c'],pat:'spots',w:[.15,3.2],p:46,d:[.3,4],wd:0,f:1.5,k:44,t:'aube',r:1.3,x:30,like:{mouche:1.6,rotative:1.2,ver:.9,cuillere:.6},pl:['riviere','lac'],pr:{lac:.22}},
+{id:'arc',n:'Truite arc-en-ciel',sh:'trout',c:['#3d5a4c','#aebdb0','#f4f1ea','#8b9b8a'],pat:'rainbow',w:[.3,5.5],p:36,d:[.3,5],wd:0,f:1.8,k:44,t:'jour',r:1,x:38,like:{mouche:1.2,rotative:1.3,cuillere:1,mais:.8,ver:.5},pl:['riviere']},
+{id:'brune',n:'Truite brune',sh:'trout',c:['#4f3a1c','#b08a44','#f3e2ab','#a3772f'],pat:'spots2',w:[.4,8],p:38,d:[1,5],wd:1.5,f:1.8,k:44,t:'nuit',r:.55,x:52,like:{nageur:1.4,mouche:.8,cuillere:.9,mene:.8},pl:['riviere']},
+{id:'saumon',n:'Saumon atlantique',sh:'trout',c:['#33485c','#b4c2cb','#fbfbfa','#4d5c6b'],pat:'xspots',w:[2.2,16],p:44,d:[.3,5],wd:2,f:1.9,k:43,t:'aube',r:.3,x:130,like:{mouche:1.8,cuillere:1.1,nageur:.7},pl:['riviere']},
+{id:'dore',n:'Doré jaune',sh:'walleye',c:['#4d4520','#b59a3f','#fbf5de','#a08b3f'],pat:'mottle',w:[.4,6.2],p:36,d:[3,14],wd:3,bot:1,f:1.4,k:46,t:'nuit',r:.85,x:46,like:{jig:1.6,nageur:1,mene:1.1,turlutte:.7,ver:.25},pl:['reservoir','lac'],pr:{lac:.25}},
+{id:'brochet',n:'Grand brochet',sh:'pike',c:['#33451f','#6f8545','#f1efd7','#b06f34'],pat:'dashes',w:[.9,14],p:16,d:[.4,7],wd:0,f:1.6,k:55,t:'jour',r:.6,x:60,like:{cuillere:1.5,nageur:1.1,swimbait:1.3,mene:.8,grenouille:.6,traine:.3},pl:['lac','reservoir','marais','toundra'],pr:{lac:.4}},
+{id:'touladi',n:'Touladi',sh:'trout',c:['#37453f','#7d8a80','#e9e8df','#97805a'],pat:'pale',w:[1,16],p:28,d:[12,28],wd:12,f:1.4,k:46,t:'tous',r:.7,x:80,like:{turlutte:1.7,cuillere:1,traine:.9,mene:.5,swimbait:.6},pl:['reservoir','toundra']},
+{id:'coregone',n:'Grand corégone',sh:'white',c:['#5c6f66','#c8d2cc','#fbfcfa','#8a948f'],pat:'none',w:[.5,4.2],p:26,d:[8,25],wd:8,f:1.2,k:44,t:'jour',r:.7,x:40,like:{turlutte:1.1,jig:.9,ver:.5,crevette:.7},pl:['reservoir','toundra']},
+{id:'maski',n:'Maskinongé',sh:'pike',c:['#4b4a2a','#a59a60','#f4f0da','#9c4a28'],pat:'tiger',w:[4,24],p:26,d:[.5,8],wd:3,f:1.7,k:51,t:'aube',r:.16,x:260,like:{swimbait:2,nageur:.5,traine:1.1,cuillere:.4},pl:['reservoir']},
+{id:'maquereau',n:'Maquereau bleu',sh:'mack',c:['#123f52','#a9cbcf','#fdfefe','#2f4c57'],pat:'wavy',w:[.25,1.6],p:26,d:[1,14],wd:3,f:2.4,k:46,t:'jour',r:1.2,x:26,like:{cuillere:1.2,turlutte:1.1,rotative:.9,crevette:.5,jig:.6},pl:['estuaire','fjord']},
+{id:'bar',n:'Bar rayé',sh:'bass2',c:['#3e4f49','#c3cfc4','#fbfcf7','#5c6b63'],pat:'stripes',w:[1.2,20],p:30,d:[.5,10],wd:0,f:1.9,k:45,t:'aube',r:.7,x:95,like:{popper:1.2,nageur:1.4,swimbait:1.3,calmar:1,cuillere:.6,mene:.4},pl:['estuaire']},
+{id:'morue',n:'Morue franche',sh:'cod',c:['#5d5a34','#a39c66','#f3f0df','#7a7446'],pat:'mottle',w:[1.5,24],p:26,d:[15,60],wd:15,bot:1,f:1.2,k:46,t:'tous',r:.8,x:90,like:{turlutte:1.6,calmar:1.4,crevette:.7,jig:.5},pl:['estuaire','fjord']},
+{id:'esturgeon',n:'Esturgeon noir',sh:'sturgeon',c:['#3a3a33','#7d7763','#efe9d6','#4d4a3e'],pat:'scutes',w:[10,95],p:20,d:[6,40],wd:8,bot:1,f:1.1,k:53,t:'nuit',r:.18,x:420,like:{calmar:1.7,crevette:1.2,ver:.15},pl:['estuaire']},
+{id:'fletan',n:"Flétan de l'Atlantique",sh:'halibut',c:['#4a4030','#7a6b4c','#8f8160','#4d4331'],pat:'mottle',w:[8,150],p:34,d:[28,60],wd:32,bot:1,f:1.15,k:46,t:'tous',r:.24,x:520,like:{turlutte:1.2,calmar:1.8},pl:['estuaire','fjord']},
+{id:'thon',n:'Thon rouge',sh:'tuna',c:['#0c2140','#8fa9bd','#f7fafb','#e0b62c'],pat:'none',w:[55,380],p:30,d:[1,22],wd:42,f:.62,k:38,t:'jour',r:.2,x:1200,like:{traine:2.2,swimbait:.35},pl:['estuaire','tropique']},
+{id:'requin',n:'Requin-taupe commun',sh:'shark',c:['#33434f','#6d8290','#f5f7f7','#3c4d59'],pat:'none',w:[45,220],p:24,d:[4,35],wd:36,f:.72,k:42,t:'nuit',r:.17,x:1000,like:{calmar:1.3,traine:1,swimbait:.3},pl:['estuaire']},
+{id:'marigane',n:'Marigane noire',sh:'sun',c:['#38463c','#a9b7a2','#eef0e4','#566052'],pat:'mottle',w:[.1,1.4],p:36,d:[.8,5],wd:0,f:1.1,k:36,t:'aube',r:1,x:18,like:{mene:1.2,jig:1.1,ver:.6,sangsue:.8,rotative:.4},pl:['lac','marais'],pr:{lac:.5}},
+{id:'anguille',n:"Anguille d'Amérique",sh:'eel',c:['#2f3420','#6a6b38','#e9e2b8','#3f4428'],pat:'none',w:[.3,3.6],p:44,d:[1,8],wd:0,bot:1,f:1.5,k:78,t:'nuit',r:.35,x:55,like:{ver:.7,sangsue:1.2,crevette:.8,poisson:1.1},pl:['marais','riviere','lac'],pr:{lac:.3}},
+{id:'carpe',n:'Carpe commune',sh:'carp',c:['#5a4a22','#b8924a','#f0dca6','#a8652c'],pat:'bigscale',w:[1.5,19],p:12,d:[.5,4],wd:0,bot:1,f:1.7,k:37,t:'jour',r:.75,x:60,like:{mais:1.6,pate:2,ver:.25},pl:['marais']},
+{id:'castor',n:'Poisson-castor',sh:'bowfin',c:['#36402a','#76803f','#dcd9ae','#3f7a55'],pat:'mottle',w:[.8,7.5],p:18,d:[.3,3.5],wd:0,f:1.8,k:43,t:'nuit',r:.5,x:70,like:{grenouille:1.1,sangsue:1,spinner:1,mene:.7,senko:.8},pl:['marais']},
+{id:'lepisoste',n:'Lépisosté osseux',sh:'gar',c:['#49512f','#9ba06a','#f3f1dc','#8a7a3e'],pat:'spots2',w:[1,14],p:22,d:[0,3],wd:0,f:1.6,k:62,t:'jour',r:.3,x:140,like:{mene:1,nageur:1,buzz:1.3,streamer:.7},pl:['marais']},
+{id:'ouananiche',n:'Ouananiche',sh:'trout',c:['#3b4c52','#b9c3c0','#fafaf7','#5a6668'],pat:'xspots',w:[.6,6.5],p:44,d:[2,12],wd:3,f:2.1,k:44,t:'aube',r:.4,x:85,like:{cuillere:1.1,streamer:1.4,nageur:.9,crank:.8},pl:['reservoir']},
+{id:'lotte',n:'Lotte',sh:'cod',c:['#4a3d20','#8d7a42','#ece2bb','#5c4d2a'],pat:'mottle',w:[.6,7],p:24,d:[8,28],wd:8,bot:1,f:1,k:48,t:'nuit',r:.55,x:60,like:{poisson:1.5,lumi:1.4,crevette:.6,turlutte:.6},pl:['reservoir','toundra']},
+{id:'chevalier',n:'Omble chevalier',sh:'trout',c:['#2c4a5a','#8d8f86','#f0592a','#e8452c'],pat:'pinkspots',w:[.8,12],p:52,d:[.3,14],wd:0,f:1.9,k:44,t:'tous',r:.95,x:120,like:{cuillere:1.4,streamer:1.5,rotative:1,lumi:.7,mouche:.5},pl:['toundra','fjord'],pr:{fjord:.35}},
+{id:'ombre',n:'Ombre arctique',sh:'grayling',c:['#3e4a63','#9aa3b5','#e9e6ee','#7a4f8f'],pat:'finspots',w:[.3,2.6],p:54,d:[0,4],wd:0,f:1.5,k:43,t:'jour',r:1,x:60,like:{mouche:2,rotative:.8,streamer:.7},pl:['toundra']},
+{id:'mer',n:'Truite de mer',sh:'trout',c:['#3a5560','#c3cdcf','#fdfdfb','#6d7f86'],pat:'pinkspots',w:[.4,5],p:48,d:[0,5],wd:0,f:1.8,k:44,t:'aube',r:.9,x:75,like:{streamer:1.5,cuillere:1,rotative:.9,mouche:.6},pl:['fjord']},
+{id:'sebaste',n:'Sébaste',sh:'redfish',c:['#b3331f','#ee6a3a','#fbd9c2','#e24a2a'],pat:'none',w:[.3,4],p:40,d:[30,80],wd:30,bot:1,f:1.1,k:39,t:'tous',r:1.1,x:80,like:{turlutte:1.2,lumi:1.8,calmar:.8,crevette:1},pl:['fjord']},
+{id:'groenland',n:'Requin du Groenland',sh:'shark',c:['#2f3330','#5d625c','#84877f','#343834'],pat:'mottle',w:[120,650],p:12,d:[45,80],wd:48,bot:1,f:.38,k:43,t:'nuit',r:.13,x:2600,like:{poisson:2,calmar:.8},pl:['fjord']},
+{id:'vivaneau',n:'Vivaneau rouge',sh:'snapper',c:['#a82c34','#e8606a','#fbdcd8','#d8323f'],pat:'none',w:[.8,14],p:38,d:[8,40],wd:8,bot:1,f:1.7,k:39,t:'tous',r:1.1,x:130,like:{crevette:1.3,calmar:1.3,jig:.7,poisson:.6,lumi:.6},pl:['tropique']},
+{id:'barracuda',n:'Grand barracuda',sh:'barracuda',c:['#3c5563','#b9c9cf','#fcfdfd','#51646e'],pat:'bars',w:[1.5,34],p:22,d:[0,10],wd:0,f:1.8,k:58,t:'jour',r:.8,x:190,like:{nageur:1.3,cuillere:1.2,swimbait:1,crank:1,popper:.7},pl:['tropique']},
+{id:'carangue',n:'Carangue géante',sh:'jack',c:['#4d5f66','#b4c2c4','#f6f8f7','#5c6a6e'],pat:'none',w:[3,52],p:26,d:[0,15],wd:1.5,f:1.5,k:38,t:'aube',r:.5,x:340,like:{popper:1.9,buzz:.8,swimbait:1.1,nageur:.7},pl:['tropique']},
+{id:'tarpon',n:'Tarpon',sh:'tarpon',c:['#2d5560','#c9d6d8','#fdfefe','#6d8a90'],pat:'bigscale',w:[12,110],p:15,d:[0,9],wd:1.5,f:1.05,k:44,t:'aube',r:.32,x:700,like:{streamer:1.4,swimbait:.9,mene:.5,crevette:.7,poisson:.5},pl:['tropique']},
+{id:'merou',n:'Mérou géant',sh:'grouper',c:['#4a4026','#8f7f4c','#d9cfa6','#5a4e2c'],pat:'spots2',w:[15,260],p:22,d:[12,45],wd:14,bot:1,f:.7,k:39,t:'tous',r:.22,x:1100,like:{poisson:2,calmar:.9,swimbait:.4},pl:['tropique']},
+{id:'mahi',n:'Mahi-mahi',sh:'mahi',c:['#0d7f8f','#4fc06a','#f4dd3a','#1b6fb8'],pat:'bluedots',w:[2.5,36],p:34,d:[0,8],wd:26,f:1.6,k:49,t:'jour',r:.75,x:420,like:{traine:1.4,pieuvre:1.2,popper:.7,cuillere:.4},pl:['tropique']},
+{id:'wahoo',n:'Thazard-bâtard',sh:'wahoo',c:['#0f3350','#7fa9bd','#f3f8fa','#1c3d57'],pat:'tiger',w:[6,75],p:32,d:[2,18],wd:34,f:1.25,k:52,t:'jour',r:.4,x:800,like:{traine:1.7,pieuvre:1,crank:.4},pl:['tropique']},
+{id:'voilier',n:'Voilier',sh:'sail',c:['#142c55','#6d8fb5','#f7f9fb','#1d3f86'],pat:'bars',w:[18,95],p:36,d:[0,14],wd:40,f:1.1,k:62,t:'jour',r:.24,x:1700,like:{pieuvre:1.7,traine:1,poisson:.25},pl:['tropique']},
+{id:'marlin',n:'Marlin bleu',sh:'marlin',c:['#0b1f4a','#3f6fa8','#f5f8fb','#13306b'],pat:'bars',w:[90,680],p:34,d:[0,22],wd:46,f:.6,k:48,t:'jour',r:.14,x:4200,like:{pieuvre:2.2,traine:.6},pl:['tropique']},
+];
+const F=Object.fromEntries(FISH.map(f=>[f.id,f]));
+// m: flotteur | fond | leurre | surface   v:[vitesse idéale min,max]  s: effet sur la taille  run: profondeur de nage
+const LURES=[
+{id:'ver',n:'Ver de terre',m:'flotteur',price:0,lv:1,s:0,d:"Gratuit, il y en a plein derrière le chalet. Pour les petits poissons."},
+{id:'mais',n:'Maïs sucré',m:'flotteur',price:12,q:10,lv:1,s:.05,d:"Crapets et truites arc-en-ciel l'adorent."},
+{id:'rotative',n:'Cuillère tournante',m:'leurre',price:35,lv:1,v:[.5,1.6],sink:.45,run:1.2,s:.2,d:"Le leurre à tout faire. Mouline sans arrêt."},
+{id:'mene',n:'Ménés',m:'flotteur',price:30,q:10,lv:2,s:.3,d:"Règle la profondeur : le doré et le brochet vivent plus bas."},
+{id:'cuillere',n:'Cuillère ondulante',m:'leurre',price:45,lv:2,v:[.6,2.2],sink:.8,run:2.5,s:.35,d:"Laisse-la couler, puis ramène. Idéale pour le brochet."},
+{id:'jig',n:'Jig souple',m:'leurre',price:55,lv:2,v:[.2,1.1],sink:1.1,run:4,s:.3,stop:1,d:"Près du fond, par petits coups avec des pauses."},
+{id:'crevette',n:'Crevettes',m:'fond',price:45,q:10,lv:3,s:.3,d:"Posées au fond. Barbotte, morue, esturgeon."},
+{id:'mouche',n:'Mouche sèche',m:'surface',price:150,lv:4,v:[0,.6],s:.35,d:"Laisse-la dériver. Truites et saumons montent la gober."},
+{id:'nageur',n:'Poisson-nageur',m:'leurre',price:90,lv:3,v:[.7,2],sink:.15,run:2.2,s:.45,d:"Plonge quand tu mouline. Attire les carnassiers."},
+{id:'popper',n:'Popper',m:'surface',price:110,lv:4,v:[.3,1.4],s:.45,stop:1,d:"Fait du bruit en surface. Mouline, arrête, mouline."},
+{id:'grenouille',n:'Grenouille',m:'surface',price:130,lv:4,v:[.2,1],s:.55,stop:1,d:"Près des quenouilles, pour le gros achigan."},
+{id:'swimbait',n:'Gros swimbait',m:'leurre',price:260,lv:6,v:[.6,1.9],sink:.5,run:2.8,s:.7,d:"Moins de touches, mais des monstres. Maskinongé et bar rayé."},
+{id:'turlutte',n:'Turlutte de fond',m:'leurre',price:320,lv:7,v:[.1,1.1],sink:3,run:30,s:.5,stop:1,d:"Descend creux. Laisse couler, donne de petits coups."},
+{id:'calmar',n:'Calmars',m:'fond',price:180,q:6,lv:9,s:.6,d:"Au fond de l'estuaire : flétan, esturgeon, requin."},
+{id:'traine',n:'Leurre de traîne',m:'leurre',price:600,lv:10,v:[2,9],sink:.5,run:6,s:.65,d:"Lance derrière le bateau et avance. Le thon poursuit ce qui file."},
+{id:'sangsue',n:'Sangsues',m:'flotteur',price:40,q:10,lv:3,s:.35,d:"Ça grouille au bout de l'hameçon. Anguille, poisson-castor, marigane."},
+{id:'pate',n:'Pâte à carpe maison',m:'fond',price:25,q:10,lv:3,s:.4,d:"Recette secrète de Josée : semoule, vanille et patience."},
+{id:'senko',n:'Ver de plastique',m:'leurre',price:65,lv:3,v:[.1,.8],sink:.5,run:1.5,s:.4,stop:1,d:"Coule en frétillant. Presque rien à faire."},
+{id:'spinner',n:'Spinnerbait',m:'leurre',price:75,lv:3,v:[.5,1.7],sink:.7,run:1.5,s:.4,d:"Deux palettes et une jupe. Passe dans les herbiers."},
+{id:'buzz',n:'Buzzbait',m:'surface',price:120,lv:5,v:[.7,1.9],s:.5,d:"Une hélice qui fait du vacarme. Mouline sans arrêt."},
+{id:'streamer',n:'Streamer',m:'leurre',price:160,lv:5,v:[.3,1.5],sink:.35,run:1,s:.45,stop:1,d:"Une mouche qui imite un petit poisson. Saumons et ombles."},
+{id:'crank',n:'Crankbait plongeur',m:'leurre',price:140,lv:6,v:[.8,2.3],sink:.2,run:6,s:.5,d:"Sa grande bavette le fait plonger à six mètres."},
+{id:'lumi',n:'Jig lumineux',m:'leurre',price:380,lv:8,v:[.1,1.2],sink:3.4,run:60,s:.45,stop:1,d:"Brille dans le noir. Sébaste et lotte."},
+{id:'poisson',n:'Maquereau entier',m:'fond',price:240,q:5,lv:8,s:.75,d:"Un gros appât pour une grosse gueule."},
+{id:'pieuvre',n:'Pieuvre de traîne géante',m:'leurre',price:1500,lv:15,v:[2.5,11],sink:.3,run:3,s:.8,d:"Lance loin derrière et file. Le leurre à marlin."},
+];
+const L=Object.fromEntries(LURES.map(l=>[l.id,l]));
+const RODS=[
+{id:'r0',n:'Canne de grand-papa',price:0,lv:1,kg:3,cast:24,col:'#8a5a2b',d:"Un peu croche, mais elle a déjà sorti du poisson."},
+{id:'r7',n:'Télescopique de voyage',price:55,lv:1,kg:4,cast:28,col:'#d8792b',d:"Se range dans un sac. Un bon premier achat."},
+{id:'r1',n:'Merisier léger',price:120,lv:2,kg:5.5,cast:34,col:'#2f7d4f',d:"Souple et précise pour la truite et la perchaude."},
+{id:'r8',n:'Canne à mouche Bonaventure',price:290,lv:3,kg:7,cast:36,col:'#6b2f1a',bo:['mouche','streamer'],d:"Bambou refendu. 35 % plus de touches avec la mouche et le streamer."},
+{id:'r2',n:'Nordet moyen',price:380,lv:4,kg:10,cast:44,col:'#1d5fa8',d:"La canne polyvalente, du doré au brochet."},
+{id:'r9',n:'Finesse Herbiers',price:720,lv:5,kg:14,cast:50,col:'#3f7f2f',bo:['jig','senko','spinner','grenouille','popper','buzz'],d:"Pour l'achigan : 35 % plus de touches avec les leurres d'herbiers."},
+{id:'r3',n:'Carbone Boréal',price:1100,lv:6,kg:18,cast:56,col:'#20262b',d:"Fibre de carbone. Assez forte pour le saumon."},
+{id:'r4',n:'Chasse-maski',price:2900,lv:8,kg:32,cast:62,col:'#b3202c',d:"Courte, raide, faite pour les gros carnassiers."},
+{id:'r10',n:'Jigueuse des abysses',price:4600,lv:9,kg:48,cast:44,col:'#0f8f8a',bo:['turlutte','lumi','jig'],d:"Courte et nerveuse. 35 % plus de touches avec les jigs profonds."},
+{id:'r5',n:'Côte-Nord',price:7500,lv:10,kg:70,cast:68,col:'#d9d4c4',d:"Pour l'eau salée et les poissons de fond."},
+{id:'r11',n:'Lancer long Grève',price:12500,lv:11,kg:110,cast:96,col:'#2b4fb3',d:"Presque cent mètres de lancer depuis le bord."},
+{id:'r6',n:'Grand Large 180',price:22000,lv:13,kg:190,cast:72,col:'#c79a2e',d:"Canne hauturière. Le thon n'a qu'à bien se tenir."},
+{id:'r12',n:'Trône 300',price:58000,lv:17,kg:310,cast:76,col:'#7a1fa0',bo:['traine','pieuvre'],d:"Pour la traîne au marlin : 35 % plus de touches derrière le bateau."},
+{id:'r13',n:'La Légende',price:180000,lv:22,kg:420,cast:105,col:'#e9e4d2',bo:['*'],d:"Faite à la main, une seule au monde. 35 % plus de touches avec tout."}];
+const REELS=[
+{id:'m0',n:'Moulinet grinçant',price:0,lv:1,kg:2.8,sp:1.1,col:'#7b7466',d:"Il grince, il tourne."},
+{id:'m1',n:'Tourbillon 1000',price:90,lv:2,kg:5,sp:1.4,col:'#3f8f6a',d:"Frein doux pour ligne fine."},
+{id:'m7',n:'Moulinet à mouche Cascapédia',price:210,lv:3,kg:7,sp:1.5,col:'#c9ccd0',d:"Léger et tout en aluminium."},
+{id:'m2',n:'Tourbillon 3000',price:320,lv:4,kg:9.5,sp:1.7,col:'#2b6cb3',d:"Bobine plus grosse, meilleur frein."},
+{id:'m3',n:'Rapide 5000',price:950,lv:6,kg:17,sp:2.1,col:'#262c31',d:"Ramène vite. Dix roulements."},
+{id:'m4',n:'Treuil 8000',price:2600,lv:8,kg:30,sp:2.2,col:'#b3202c',d:"De la puissance pour le maskinongé."},
+{id:'m5',n:'Marée 14000',price:7000,lv:10,kg:66,sp:2.5,col:'#dcd7c8',d:"Étanche au sel."},
+{id:'m6',n:'Titan 80W',price:19000,lv:13,kg:180,sp:3.1,col:'#c79a2e',d:"Tambour tournant à deux vitesses."},
+{id:'m8',n:'Titan 130W',price:52000,lv:17,kg:300,sp:3.6,col:'#7a1fa0',d:"Pour les marlins et les requins géants."},
+{id:'m9',n:'Électrique Abysse',price:95000,lv:20,kg:400,sp:5,col:'#e9e4d2',d:"Remonte tout seul ou presque."}];
+const LINES=[
+{id:'l0',n:'Monofilament 3 kg',price:0,lv:1,kg:3,len:90,vis:1,col:'#cfe8d8'},
+{id:'l1',n:'Monofilament 5 kg',price:25,lv:1,kg:5,len:120,vis:.98,col:'#9fd8ea'},
+{id:'l2',n:'Fluorocarbone 9 kg',price:80,lv:3,kg:9.5,len:140,vis:1.15,col:'#f3f3f0'},
+{id:'l7',n:'Fluorocarbone 14 kg',price:150,lv:5,kg:14,len:160,vis:1.15,col:'#dfe9ee'},
+{id:'l3',n:'Tresse 17 kg',price:210,lv:5,kg:17,len:180,vis:.95,col:'#4f9d4a'},
+{id:'l4',n:'Tresse 30 kg',price:540,lv:7,kg:31,len:230,vis:.95,col:'#e8d23a'},
+{id:'l5',n:'Tresse marine 68 kg',price:1600,lv:10,kg:68,len:340,vis:1,col:'#2f78c4'},
+{id:'l6',n:'Ligne hauturière 185 kg',price:4800,lv:13,kg:185,len:650,vis:1,col:'#e4572e'},
+{id:'l8',n:'Tresse titane 310 kg',price:14000,lv:17,kg:310,len:900,vis:1,col:'#b9bec4'},
+{id:'l9',n:'Fil invisible 420 kg',price:38000,lv:21,kg:420,len:1100,vis:1.2,col:'#eef7fb'}];
+const BOATS=[
+{id:'pedalo',n:'Pédalo Cygne',price:280,lv:1,sp:1.9,acc:1.2,turn:1,dr:.25,cap:25,mass:200,eye:[0,1.25,.3],cat:'Petits',d:"Pas vite, pas discret, mais tu vas faire jaser tout le lac."},
+{id:'canot',n:'Canot Algonquin',price:700,lv:3,sp:3.4,acc:1.8,turn:1.1,dr:.2,cap:60,mass:140,eye:[0,1.05,.9],cat:'Petits',d:"Cèdre et toile, avironné à l'ancienne. Beaucoup de place pour le poisson."},
+{id:'kayak',n:'Kayak Mésange',price:450,lv:2,sp:2.8,acc:1.6,turn:1.2,dr:.2,cap:20,mass:110,eye:[0,.95,.35],cat:'Kayaks',d:"Ton premier pas loin du quai. Silencieux, passe partout."},
+{id:'kayak2',n:'Kayak Martin-pêcheur',price:1400,lv:4,sp:4.2,acc:2.2,turn:1.25,dr:.25,cap:45,mass:150,eye:[0,1.15,.4],cat:'Kayaks',d:"Large et stable, à pédales. Porte-cannes et bac à l'arrière."},
+{id:'chaloupe',n:'Chaloupe 9,9 ch',price:3200,lv:5,sp:8,acc:3,turn:1,dr:.4,cap:120,mass:380,eye:[0,1.35,.6],cat:'Petits',d:"L'aluminium classique avec son petit hors-bord."},
+{id:'zodiac',n:'Pneumatique 40 ch',price:5200,lv:6,sp:12,acc:5,turn:1.15,dr:.35,cap:110,mass:420,eye:[0,1.35,.5],cat:'Petits',d:"Léger, nerveux, à l'aise dans les vagues du fjord."},
+{id:'jet',n:'Motomarine de pêche',price:9000,lv:7,sp:21,acc:9,turn:1.5,dr:.3,cap:70,mass:380,eye:[0,1.4,.3],cat:'Petits',d:"Porte-cannes et glacière à l'arrière. La plus rapide de sa gamme."},
+{id:'bass',n:'Bass boat 200 ch',price:14500,lv:7,sp:17,acc:6,turn:.95,dr:.5,cap:220,mass:900,eye:[0,1.75,-.9],cat:'Petits',d:"Pont plat, gros moteur. Traverse le réservoir en un rien de temps."},
+{id:'ponton',n:'Ponton Dimanche',price:19000,lv:8,sp:9,acc:2.5,turn:.75,dr:.45,cap:380,mass:1500,eye:[0,2.05,-1.6],cat:'Petits',d:"Un salon flottant : banquettes, auvent et barbecue."},
+{id:'hauturier',n:'Hauturier Cap-Chat',price:42000,lv:10,sp:12,acc:3,turn:.55,dr:1.2,cap:900,mass:7000,eye:[0,2.75,-3.2],cat:'Gros',big:1,d:"Un vrai bateau de pêche en mer, avec cabine et cale à glace."},
+{id:'yacht',n:'Yacht Belle-Prise',price:110000,lv:14,sp:19,acc:4,turn:.5,dr:1.4,cap:2500,mass:16000,eye:[0,3.2,-5],cat:'Gros',big:1,d:"Seize mètres de luxe. Marcel va être jaloux."},
+{id:'cata',n:'Catamaran Alizé',price:72000,lv:12,sp:15,acc:3.4,turn:.6,dr:.9,cap:1400,mass:8000,eye:[0,2.6,-3],cat:'Gros',big:1,d:"Deux coques, deux moteurs, un filet de proue au-dessus de l'eau."},
+{id:'chalutier',n:'Chalutier Vieux-Loup',price:165000,lv:16,sp:10,acc:2,turn:.4,dr:2,cap:8000,mass:60000,eye:[0,4.2,-7],cat:'Gros',big:1,d:"Vingt mètres d'acier rouillé qui en ont vu d'autres. Une cale immense."},
+{id:'mega',n:'Mégayacht Impératrice',price:480000,lv:22,sp:22,acc:4,turn:.4,dr:1.8,cap:12000,mass:90000,eye:[0,5,-11],cat:'Gros',big:1,d:"Trente mètres, héliport, jacuzzi. Tu as gagné la pêche."}];
+// Véhicules terrestres. eye : position des yeux du conducteur, avant vers -z ; clim : pente max ; cap : kg transportés
+const VEHICLES=[
+{id:'velo',n:'Vélo de montagne',price:90,lv:1,sp:7,acc:2.4,turn:1.5,grip:.9,cap:0,wb:1.1,eye:[0,1.52,.42],d:"Pas de gaz, pas de bruit. Fait le tour du lac en quelques minutes."},
+{id:'ebike',n:'Vélo électrique cargo',price:950,lv:3,sp:10,acc:4,turn:1.4,grip:.9,cap:15,wb:1.3,eye:[0,1.55,.42],d:"Un gros panier à l'avant pour la glacière."},
+{id:'vtt',n:'Quatre-roues Orignal 450',price:2800,lv:4,sp:17,acc:7,turn:1.35,grip:1,cap:40,wb:1.3,eye:[0,1.45,.38],mot:.8,d:"Passe partout, même hors sentier. Porte-bagages avant et arrière."},
+{id:'moto',n:'Motocross Tonnerre 250',price:4600,lv:5,sp:25,acc:11,turn:1.45,grip:.95,cap:0,wb:1.45,eye:[0,1.58,.4],mot:1.3,d:"Légère et violente. Tiens-toi bien dans les côtes."},
+{id:'moto2',n:'Motocyclette Boréale 900',price:11000,lv:8,sp:33,acc:12,turn:1.2,grip:.8,cap:10,wb:1.6,eye:[0,1.45,.38],mot:.7,d:"Chromes, sacoches et gros moteur. Reine des sentiers."},
+{id:'sxs',n:'Côte-à-côte Carcajou',price:18000,lv:10,sp:27,acc:9,turn:1.15,grip:1.05,cap:150,wb:2.1,eye:[-.38,1.56,.42],mot:1,d:"Arceau, suspension longue et benne à l'arrière."},
+{id:'pickup',n:'Pick-up Bûcheron',price:42000,lv:12,sp:31,acc:7,turn:.85,grip:1,cap:600,wb:3.4,eye:[-.42,1.63,.4],mot:.6,d:"La boîte pleine de glace, tu rentres au marché sans te presser."}];
+const EXTRAS=[
+{id:'g1',n:'Glacière 40 kg',price:140,lv:2,cap:40,d:"Garde plus de poisson avant de rentrer au marché."},
+{id:'g2',n:'Glacière 120 kg',price:900,lv:5,cap:120,d:"Avec roulettes. Remplace la petite."},
+{id:'g3',n:'Congélateur 450 kg',price:5000,lv:9,cap:450,d:"Pour les gros morceaux de l'estuaire."},
+{id:'g4',n:'Chambre froide 2 000 kg',price:28000,lv:15,cap:2000,d:"Louée chez Marcel. Il ne pose pas de questions."},
+{id:'casque',n:'Casquette chanceuse',price:1200,lv:6,d:"10 % plus de touches. Personne ne sait pourquoi."},
+{id:'gants',n:'Gants de combat',price:2200,lv:9,d:"La ligne encaisse 12 % de plus avant de casser."},
+{id:'porte1',n:'Porte-canne de quai',price:75,lv:1,d:"Lance ta ligne, appuie sur O : la canne pêche toute seule pendant que tu fais autre chose."},
+{id:'porte2',n:'Deuxième porte-canne',price:450,lv:4,d:"Une canne de plus qui travaille pour toi."},
+{id:'porte3',n:'Troisième porte-canne',price:2400,lv:8,d:"Trois lignes à l'eau en plus de la tienne."},
+{id:'porte4',n:'Râtelier complet',price:9000,lv:12,d:"Quatre supports. Le quai t'appartient."},
+{id:'grelot',n:'Grelots',price:30,lv:1,d:"Ils sonnent dès qu'un poisson est ferré sur un support. Tu as 40 secondes pour arriver."},
+{id:'grelot2',n:'Grelots lumineux',price:320,lv:5,d:"Ils clignotent et tiennent le poisson une minute. Parfaits la nuit."},
+{id:'treuil',n:'Treuil automatique',price:15000,lv:11,d:"Remonte tout seul les prises des supports et les met dans la glacière."},
+{id:'filet',n:'Épuisette',price:95,lv:2,d:"Sort le poisson plus tôt, avant qu'il soit épuisé."},
+{id:'polar',n:'Lunettes polarisées',price:180,lv:3,d:"Coupe les reflets : tu vois mieux sous la surface."},
+{id:'lampe',n:'Lampe frontale',price:60,lv:2,d:"S'allume toute seule la nuit."},
+{id:'sonar1',n:'Sonar de poche',price:350,lv:4,d:"Profondeur, fond et activité sous ton leurre ou ton bateau."},
+{id:'sonar2',n:'Sonar pro',price:2400,lv:7,d:"Comme le petit, mais il nomme les espèces présentes."}];
+// docks : noms des quais (le premier a la boutique et le marché) ; spots : fosses nommées, sp = espèces favorisées ; biome : décor
+const PLACES={
+lac:{n:'Lac des Cèdres',lv:1,cost:0,D:11,len:26,d:"Petit lac des Laurentides. Perchaude, crapet, achigan.",tree:[2300,.72],leaf:['#4f7f2e','#6d9a38','#3f6f2c'],deep:'#0b3b3f',shal:'#5f8a63',hill:46,mtn:1,biome:'foret',
+ docks:['Quai du village','Quai du Vieux-Moulin','Quai des Bouleaux','Quai de la Pointe'],spots:[{n:'Baie aux Nénuphars',sp:['grande','crapet','marigane']},{n:'Fosse du Curé',sp:['dore','barbotte','brochet']},{n:'Roche à Ti-Paul',sp:['petite','mouchetee']}]},
+marais:{n:'Marais des Outardes',lv:3,cost:20,D:3.6,len:20,d:"Eau brune, quenouilles et brume. Carpe, poisson-castor, lépisosté.",tree:[1500,.12],leaf:['#7f8a3a','#5f7430','#93954a'],deep:'#2a3218',shal:'#7f8350',hill:12,mtn:.35,biome:'marais',
+ docks:['Quai du Héron','Passerelle des Quenouilles','Cache à canards'],spots:[{n:'Trou à Carpes',sp:['carpe']},{n:'Chenal des Lépisostés',sp:['lepisoste','brochet']},{n:'Souches noires',sp:['castor','anguille','grande']}]},
+riviere:{n:'Rivière aux Saumons',lv:4,cost:40,D:5,len:9,d:"Eau vive et couleurs d'automne. Truites et saumon.",tree:[2600,.35],leaf:['#d9682a','#e2a42f','#b8322a','#c98a2c'],deep:'#12403c',shal:'#7d8a58',hill:70,mtn:1.4,cur:.35,biome:'automne',
+ docks:['Quai de la Passe','Quai du Pont couvert','Quai du Camp de drave','Quai de la Rive nord'],spots:[{n:'Fosse à Saumon',sp:['saumon']},{n:'Rapides du Diable',sp:['arc','mouchetee']},{n:'Remous de la Brune',sp:['brune','anguille']}]},
+reservoir:{n:'Réservoir du Nord',lv:6,cost:120,D:28,len:40,d:"Immense et creux. Doré, brochet, touladi, maskinongé.",tree:[2500,.95],leaf:['#7f8f3a','#96a044'],deep:'#082c40',shal:'#50786c',hill:34,mtn:.7,big:1,biome:'boreal',
+ docks:['Quai de la Pourvoirie','Quai du Barrage','Quai des Épinettes','Quai de la Grande Île'],spots:[{n:'Fosse des Touladis',sp:['touladi','coregone','lotte']},{n:'Herbier du Maski',sp:['maski','brochet']},{n:'Barre à Dorés',sp:['dore','perchaude']},{n:'Passe des Ouananiches',sp:['ouananiche']}]},
+fjord:{n:'Fjord du Saguenay',lv:8,cost:220,D:82,len:34,d:"Des falaises qui tombent à pic dans l'eau noire. Sébaste, truite de mer, requin du Groenland.",tree:[2300,.8],leaf:['#5f8038','#7b9340'],deep:'#051c2b',shal:'#4a6f6a',hill:190,mtn:2.2,big:1,sea:1,biome:'fjord',
+ docks:["Quai de l'Anse","Quai du Cap Trinité","Quai de la Baie Éternité"],spots:[{n:'Mur du Sébaste',sp:['sebaste']},{n:'Gouffre du Dormeur',sp:['groenland','fletan']},{n:'Embouchure',sp:['mer','chevalier']}]},
+estuaire:{n:'Estuaire du Saint-Laurent',lv:9,cost:300,D:60,len:62,d:"Eau salée. Bar rayé près du bord, flétan et thon au large.",tree:[1300,.9],leaf:['#6f8a3f'],deep:'#062e4a',shal:'#5b8f86',hill:60,mtn:1.2,big:1,sea:1,biome:'cote',
+ docks:['Quai de Marcel','Quai du Phare','Quai de la Grève','Quai aux Bigorneaux'],spots:[{n:'Batture du Bar',sp:['bar']},{n:'Banc des Flétans',sp:['fletan','morue']},{n:'Route du Thon',sp:['thon','requin']}]},
+toundra:{n:'Lac du Nunavik',lv:12,cost:900,D:36,len:36,d:"Toundra, neige sur les sommets et aurores boréales la nuit. Omble chevalier et ombre arctique.",tree:[60,1],leaf:['#8a7f3a'],deep:'#0a3a52',shal:'#6ba0a0',hill:52,mtn:1.8,big:1,biome:'toundra',
+ docks:["Quai de l'hydravion",'Quai du Camp inuit','Quai du Glacier'],spots:[{n:'Rivière des Ombles',sp:['chevalier']},{n:'Haut-fond des Ombres',sp:['ombre']},{n:'Fosse du Géant',sp:['touladi','lotte']}]},
+tropique:{n:'Îles du Sud',lv:15,cost:3500,D:64,len:70,d:"Lagon turquoise, palmiers et grand large. Mahi-mahi, voilier et marlin bleu.",tree:[900,0],leaf:['#4f9a35','#6bb04a'],deep:'#04457a',shal:'#5fd6c4',hill:36,mtn:.5,big:1,sea:1,biome:'tropique',
+ docks:['Quai de la Marina','Quai du Lagon','Quai des Palétuviers','Quai du Bar de la plage'],spots:[{n:'Récif Corail',sp:['vivaneau','merou','barracuda']},{n:'Passe aux Tarpons',sp:['tarpon','carangue']},{n:'Fosse au Marlin',sp:['marlin','voilier']},{n:'Ligne de sargasses',sp:['mahi','wahoo']}]}};
+const RANK=['Débutant','Pêcheur du dimanche','Habitué du quai','Bon lanceur','Guide en herbe','Guide','Vieux loup','Maître pêcheur','Capitaine','Loup de mer','Chasseur de trophées','Maître des quais','Roi du large','Mythe vivant','Légende du fleuve'];

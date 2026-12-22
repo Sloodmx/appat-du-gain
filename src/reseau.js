@@ -1,0 +1,32 @@
+// Branche le multijoueur du jeu sur ce serveur (même interface que la salle de claude.ai).
+self.PECHE_WS = async () => {
+  const url = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws';
+  let ws = null, room = 'commun', last = null, tries = 0, me = null, up = false, turn = 0;
+  const subs = { peers: new Set(), conn: new Set() };
+  const conn = v => { up = v; subs.conn.forEach(f => f(v)); };
+  const join = () => { me = null; ws.send(JSON.stringify({ t: 'join', room })); };
+  function open() {
+    ws = new WebSocket(url);
+    ws.onopen = () => { tries = 0; join(); };
+    ws.onmessage = e => {
+      let m; try { m = JSON.parse(e.data); } catch { return; }
+      if (m.t === 'joined') { me = m.id; conn(true); if (last) ws.send(JSON.stringify({ t: 'state', s: last })); }
+      else if (m.t === 'full') { conn(false); setTimeout(() => ws.readyState === 1 && join(), 4000); }
+      else if (m.t === 'peers' && me) subs.peers.forEach(f => f({ peers: m.p.map(([peer, presence]) => ({ peer, presence: presence || {}, kind: 'user', sameTab: peer === me })) }));
+    };
+    ws.onclose = () => { if (up) conn(false); setTimeout(open, Math.min(10000, 800 * 1.6 ** tries++)); };
+  }
+  open();
+  const make = name => {
+    const t = ++turn;
+    const go = () => { if (room !== name) { room = name; last = null; if (ws.readyState === 1) { conn(false); join(); } } };
+    return {
+      go, presence: async s => { if (t !== api.cur) return; last = { ...(last || {}), ...s }; if (ws.readyState === 1 && me) ws.send(JSON.stringify({ t: 'state', s: last })); },
+      onPeers(f) { subs.peers.add(f); return () => subs.peers.delete(f); },
+      onConnection(f) { subs.conn.add(f); if (up) setTimeout(() => subs.conn.has(f) && f(up), 0); return () => subs.conn.delete(f); },
+      join: async n => { const r = make(n); api.cur = turn; r.go(); r.leave = async () => { api.cur = t; go(); }; return r; }
+    };
+  };
+  const api = { cur: 1 };
+  return make('commun');
+};

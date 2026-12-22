@@ -1,0 +1,278 @@
+/* ============ ÉTAT, ÉCONOMIE ============ */
+const $=id=>document.getElementById(id);
+const SAVE='appat-du-gain-1',MAXLV=30;
+const fresh=()=>({v:1,money:60,xp:0,lv:1,rod:'r0',reel:'m0',line:'l0',lure:'ver',own:{r0:1,m0:1,l0:1},qty:{ver:-1},boat:null,riding:null,last:null,lastVeh:null,dock:0,place:'lac',day:1,hour:6.5,weather:'Ensoleillé',nextW:12,cooler:[],log:{},orders:[],oday:0,trophies:0,opt:{sens:1,vol:.6,mus:.35,q:1,dif:1,adm:0}});
+let S=fresh();
+const byId=(arr,id)=>arr.find(o=>o.id===id);
+const num=(v,d,a=-1e9,b=1e9)=>{v=+v;return Number.isFinite(v)?Math.min(b,Math.max(a,v)):d};
+let saveT=0;
+function saveNow(){clearTimeout(saveT);saveT=0;try{localStorage.setItem(SAVE,JSON.stringify(S))}catch(e){}}
+function save(){if(!saveT)saveT=setTimeout(saveNow,700)}
+addEventListener('pagehide',()=>{if(saveT)saveNow()});
+// Ne garde que des identifiants connus et des nombres : une sauvegarde collée ne peut rien injecter.
+function clean(o){
+  if(!o||typeof o!=='object'||o.v!==1)return null;
+  const s=fresh(),obj=x=>x&&typeof x==='object'?x:{};
+  s.money=Math.round(num(o.money,60,0));s.lv=Math.round(num(o.lv,1,1,MAXLV));s.xp=Math.round(num(o.xp,0,0));
+  for(const id of Object.keys(obj(o.own)))if([RODS,REELS,LINES,BOATS,EXTRAS,VEHICLES].some(a=>byId(a,id))&&o.own[id])s.own[id]=1;
+  for(const l of LURES)if(l.id!=='ver'){const q=Math.round(num(obj(o.qty)[l.id],0,0,9999));if(q)s.qty[l.id]=q}
+  for(const [k,a] of [['rod',RODS],['reel',REELS],['line',LINES]])if(byId(a,o[k])&&s.own[o[k]])s[k]=o[k];
+  if(L[o.lure]&&s.qty[o.lure])s.lure=o.lure;
+  if(byId(BOATS,o.last)&&s.own[o.last])s.last=o.last;if(byId(VEHICLES,o.lastVeh)&&s.own[o.lastVeh])s.lastVeh=o.lastVeh;s.dock=Math.round(num(o.dock,0,0,9));
+  if(Object.hasOwn(PLACES,o.place)&&PLACES[o.place].lv<=s.lv)s.place=o.place;
+  s.day=Math.round(num(o.day,1,1));s.hour=num(o.hour,6.5,0,23.99);s.nextW=num(o.nextW,12);
+  if(['Ensoleillé','Nuageux','Pluie','Brume'].includes(o.weather))s.weather=o.weather;
+  const fish=f=>f&&Object.hasOwn(F,f.sp)?{sp:f.sp,w:num(f.w,F[f.sp].w[0],.01,F[f.sp].w[1]*1.2),cm:Math.round(num(f.cm,10,1,900)),...(+f.m>1?{m:Math.min(32,+f.m)}:{})}:null;
+  if(Array.isArray(o.cooler))s.cooler=o.cooler.slice(0,2000).map(fish).filter(Boolean);
+  for(const f of FISH){const g=obj(o.log)[f.id];if(g)s.log[f.id]={n:Math.round(num(g.n,1,1)),max:num(g.max,f.w[0],0,f.w[1]*1.2),cm:Math.round(num(g.cm,1,1,900))}}
+  if(Array.isArray(o.orders))s.orders=o.orders.slice(0,3).filter(q=>q&&Object.hasOwn(F,q.sp)).map(q=>({sp:q.sp,min:num(q.min,1,0),n:Math.round(num(q.n,1,1,9)),pay:Math.round(num(q.pay,10,0)),xp:Math.round(num(q.xp,10,0)),done:q.done?1:0}));
+  s.qt=qtClean(o.qt);if(o.cs&&typeof o.cs==='object')s.cs=typeof csClean==='function'?csClean(o.cs):undefined;
+  s.oday=Math.round(num(o.oday,0));s.trophies=Math.round(num(o.trophies,0,0));
+  const p=obj(o.opt);s.opt={sens:num(p.sens,1,.1,3),vol:num(p.vol,.6,0,1),q:Math.round(num(p.q,1,0,2)),mus:num(p.mus,.35,0,1),dif:[0,1,2].includes(p.dif)?p.dif:1,adm:p.adm?1:0};
+  return s;
+}
+function load(){try{const s=clean(JSON.parse(localStorage.getItem(SAVE)));if(s){S=s;return true}}catch(e){}return false}
+function newGame(){const opt=S.opt;S=fresh();S.opt=opt;saveNow();return S}
+const exportSave=()=>btoa(JSON.stringify(S));
+function importSave(t){try{const s=clean(JSON.parse(atob(String(t).trim())));if(s){S=s;saveNow();return true}}catch(e){}return false}
+
+const gear=()=>({rod:byId(RODS,S.rod),reel:byId(REELS,S.reel),line:byId(LINES,S.line),lure:L[S.lure]});
+const boat=()=>byId(BOATS,S.boat)||null;
+const coolerCap=()=>Math.max(15,...EXTRAS.map(e=>S.own[e.id]&&e.cap||0))+Math.max(0,...BOATS.map(b=>S.own[b.id]?b.cap:0))+Math.max(0,...VEHICLES.map(v=>S.own[v.id]?v.cap:0));
+const coolerKg=()=>S.cooler.reduce((a,f)=>a+f.w,0);
+const xpNeed=lv=>Math.round(80*lv**1.5);
+const rank=()=>RANK[Math.min(RANK.length-1,Math.floor((S.lv-1)/2))];
+function addXp(n){
+  S.xp+=Math.round(n);let up=0;
+  while(S.lv<MAXLV&&S.xp>=xpNeed(S.lv)){S.xp-=xpNeed(S.lv);S.lv++;up=1}
+  if(S.lv>=MAXLV)S.xp=Math.min(S.xp,xpNeed(MAXLV));
+  if(up){const p=Object.values(PLACES).find(p=>p.lv===S.lv);toast(`Niveau ${S.lv} : ${rank()}`+(p?`. ${p.n} est maintenant ouvert !`:''),4200);sfx('level')}
+  save();
+}
+const demand=(day,sp)=>{let h=2166136261;for(const c of day+'|'+sp)h=Math.imul(h^c.charCodeAt(0),16777619);h^=h>>>13;h=Math.imul(h,1540483477);h^=h>>>15;return .75+.75*((h>>>0)/4294967296)};
+const isTrophy=(sp,w)=>w>F[sp].w[0]+.62*(F[sp].w[1]-F[sp].w[0]);
+const price=(sp,w)=>Math.max(2,Math.round(w*F[sp].p*demand(S.day,sp)*(isTrophy(sp,w)?1.5:1)));
+const nf=(n,d=0)=>Number(n).toLocaleString('fr-CA',{minimumFractionDigits:d,maximumFractionDigits:d});
+const fmt=n=>nf(Math.round(n))+'\u00a0$';
+const kg=w=>w<1?nf(Math.round(w*1000))+'\u00a0g':nf(w,w<100?2:0)+'\u00a0kg';
+let toastT=0;
+function toast(t,ms=2200){const m=$('msg');m.textContent=t;m.style.opacity=1;clearTimeout(toastT);toastT=setTimeout(()=>m.style.opacity=0,ms)}
+
+/* ============ AFFICHAGE TÊTE HAUTE ============ */
+const hudC={};
+const put=(id,t)=>{if(hudC[id]!==t){hudC[id]=t;$(id).textContent=t}};
+const hhmm=h=>{const m=Math.floor(h*60+.01);return Math.floor(m/60)%24+' h '+String(m%60).padStart(2,'0')};
+function hud(){
+  put('place',PLACES[S.place].n);
+  put('clock',`Jour ${S.day}, ${hhmm(S.hour)} · ${S.weather}`);
+  put('cash',fmt(S.money));put('lvl',`Niveau ${S.lv} · ${rank()}`);
+  const w=(S.lv>=MAXLV?100:S.xp/xpNeed(S.lv)*100).toFixed(1)+'%';if(hudC.x!==w){hudC.x=w;$('xpb').style.width=w}
+}
+const ownedLures=()=>LURES.filter(l=>S.qty[l.id]);
+const pic=(k,id)=>{try{return thumb(k,id)}catch(e){return ''}};
+const img=(src,alt='',cls='')=>src?`<img src="${src}" alt="${alt}" class="${cls}">`:'';
+function hotbar(){
+  const o=ownedLures(),sc=$('hot').scrollLeft;
+  $('hot').innerHTML=o.map((l,i)=>`<button data-l="${l.id}" class="${l.id===S.lure?'on':''}" aria-pressed="${l.id===S.lure}" title="${l.n}" aria-label="${l.n}">${img(pic('lure',l.id))}<span>${i<9?i+1:''}${l.id==='ver'?'':(i<9?' · ':'')+'x'+S.qty[l.id]}</span></button>`).join('');
+  $('hot').scrollLeft=sc;
+}
+$('hot').addEventListener('click',e=>{const b=e.target.closest('[data-l]');if(b){sfx('ui');G.selectLure(b.dataset.l)}});
+
+/* ============ PANNEAUX ============ */
+let panelOpen=false,tab='shop',shopTab='lures',ask=false,ioMsg='';
+const SHOP=[['lures','Leurres et appâts'],['rods','Cannes'],['reels','Moulinets'],['lines','Lignes'],['boats','Embarcations'],['vehicles','Véhicules'],['extras','Équipement']];
+const TITLES={shop:'Boutique de Josée',market:'Marché de Marcel',map:'Carte',log:"Carnet de pêche",admin:'Mode admin',quests:'Défis',casino:'Casino du Vieux Quai',amis:'Pêcher avec des amis',set:'Réglages',opt:'Aide'};
+const TNAME={shop:'Boutique',market:'Marché',map:'Carte',log:'Carnet',quests:'Défis',casino:'Casino',amis:'Amis',admin:'Admin',set:'Réglages',opt:'Aide'};
+const MODE={flotteur:'Flotteur',fond:'Posé au fond',leurre:'À mouliner',surface:'Surface'};
+const pick=a=>a[(S.day*7+S.cooler.length*3+Math.floor(S.hour))%a.length];
+const st=a=>`<div class="st">${a.filter(Boolean).map(x=>`<span>${x}</span>`).join('')}</div>`;
+
+function card(o,kind,stats,act){ // act: {t,a,go,dis,note}
+  const eq=act.eq;
+  return `<article class="it${eq?' eq':''}"><div class="pic">${img(pic(kind,o.id))}</div><div class="tx"><h3>${o.n}</h3>${o.d?`<p>${o.d}</p>`:''}${st(stats)}<div class="buy"><b>${act.price}</b><div class="row">${act.b}</div></div></div></article>`;
+}
+const btn=(a,id,t,go,dis)=>`<button data-act="${a}" data-id="${id}"${go?' class="go"':''}${dis?' disabled':''}>${t}</button>`;
+function buyBtn(o,a='buy',t='Acheter'){
+  if(S.lv<o.lv)return btn(a,o.id,'Niveau '+o.lv,0,1);
+  if(S.money<o.price)return btn(a,o.id,'Il manque '+fmt(o.price-S.money),0,1);
+  return btn(a,o.id,t,1);
+}
+const cost=o=>o.price?fmt(o.price):'Gratuit';
+
+function vShop(){
+  const LINE={lures:"« Regarde bien le mode d'emploi. Un bon leurre à la mauvaise profondeur, ça pogne rien. »",rods:"« La canne, c'est la force. Mais la ligne la plus faible des deux casse en premier. »",reels:"« Le frein, c'est ce qui te sauve quand le poisson part en fou. »",lines:"« Prends une ligne au moins aussi forte que ta canne, sinon tu gaspilles. »",boats:"« Avec une embarcation, t'as accès à l'eau creuse. C'est là que les gros sont. »",vehicles:"« Fais le tour du lac par les sentiers. Mets ton casque, pis ralentis dans les courbes. »",extras:"« Commence par une glacière. Tu vas me remercier au marché. »"};
+  let h=ppTalk('josee','Josée, à la caisse',LINE[shopTab]);
+  const g=gear(),grid=a=>`<div class="grid">${a.join('')}</div>`;
+  if(shopTab==='lures')h+=grid(LURES.map(l=>{
+    const q=S.qty[l.id],eq=S.lure===l.id,has=l.id==='ver'||q>0;
+    const v=l.v?(l.v[0]?`Vitesse ${nf(l.v[0],1)} à ${nf(l.v[1],1)} m/s`:`Presque immobile`):'';
+    return card(l,'lure',[MODE[l.m],v,l.run?`Nage vers ${nf(l.run,l.run%1?1:0)} m`:'',l.stop?'Aime les pauses':'',l.id==='ver'?'Illimité':q?`En stock : ${q}`:''],{eq,price:cost(l)+(l.q?` <small style="font:600 15px Barlow,sans-serif">les ${l.q}</small>`:''),b:(l.price?buyBtn(l,'lure',has?'Racheter':'Acheter'):'')+(has?btn('uselure',l.id,eq?'Équipé':'Équiper',0,eq):'')});
+  }));
+  const own=(a,kind,slot,stats)=>grid(a.map(o=>{const eq=S[slot]===o.id;return card(o,kind,stats(o),{eq,price:S.own[o.id]?'Acheté':cost(o),b:S.own[o.id]?btn('eq',o.id,eq?'Équipé':'Équiper',!eq,eq):buyBtn(o)})}));
+  if(shopTab==='rods')h+=own(RODS,'rod','rod',o=>[`Résistance ${nf(o.kg,o.kg%1?1:0)} kg`,`Lancer ${o.cast} m`,o.bo?(o.bo[0]==='*'?'Favorise tous les leurres':'Favorise : '+o.bo.map(b=>L[b].n.toLowerCase()).join(', ')):'']);
+  if(shopTab==='reels')h+=own(REELS,'reel','reel',o=>[`Frein max. ${nf(o.kg,o.kg%1?1:0)} kg`,`Vitesse ${nf(o.sp,1)} m/s`]);
+  if(shopTab==='lines')h+=own(LINES,'line','line',o=>[`Casse à ${nf(o.kg,o.kg%1?1:0)} kg`,`${o.len} m`,o.vis>1.05?'Presque invisible':o.vis<.97?'Un peu visible':'Discrétion normale']);
+  if(shopTab==='boats')for(const [k,t] of [['Kayaks','Kayaks'],['Petits','Petits bateaux'],['Gros','Gros bateaux']]){
+    h+=`<h3 class="sec">${t}</h3>`+grid(BOATS.filter(b=>b.cat===k).map(b=>{
+      const o=S.own[b.id],eq=S.boat===b.id,no=b.big&&!PLACES[S.place].big;
+      return card(b,'boat',[`${nf(b.sp*3.6)} km/h`,`Cale ${nf(b.cap)} kg`,`Tirant d'eau ${nf(b.dr,1)} m`,b.big?'Grands plans d\'eau seulement':''],{eq,price:o?'Acheté':cost(b),b:o?btn('launch',b.id,eq?"À l'eau":no?'Trop gros pour ici':"Mettre à l'eau",!eq&&!no,eq||no):buyBtn(b)});
+    }));
+  }
+  if(shopTab==='vehicles')h+=grid(VEHICLES.map(v=>{const o=S.own[v.id];return card(v,'veh',[`${nf(v.sp*3.6)} km/h`,v.cap?`Porte ${nf(v.cap)} kg`:'',v.mot?'À moteur':'Silencieux'],{eq:S.riding===v.id,price:o?'Acheté':cost(v),b:o?btn('ride',v.id,'Conduire',1):buyBtn(v)})}));
+  if(shopTab==='extras')h+=grid(EXTRAS.map(e=>card(e,'extra',[e.cap?`Capacité ${nf(e.cap)} kg`:''],{eq:0,price:S.own[e.id]?'Acheté':cost(e),b:S.own[e.id]?btn('x',e.id,'En service',0,1):buyBtn(e)})));
+  return h;
+}
+
+function makeOrders(){
+  if(S.oday===S.day&&S.orders.length)return;
+  const pool=FISH.filter(f=>f.pl.some(p=>PLACES[p].lv<=S.lv)&&f.x<=60+S.lv*90),o=[];
+  while(o.length<3&&pool.length){
+    const f=pool.splice(Math.floor(Math.random()*pool.length),1)[0],big=f.w[1]>20;
+    const n=big?1:1+Math.floor(Math.random()*3),raw=f.w[0]+(f.w[1]-f.w[0])*(.04+Math.random()*.2);
+    const min=raw<1?Math.round(raw*20)/20:Math.round(raw*2)/2;
+    o.push({sp:f.id,min,n,pay:Math.max(15,Math.round(min*1.25*f.p*n*2.2/5)*5),xp:Math.round(f.x*n*.8),done:0});
+  }
+  S.orders=o;S.oday=S.day;save();
+}
+// Les plus petits poissons admissibles d'abord : on garde les gros pour les vendre au poids.
+const fits=o=>S.cooler.filter(f=>f.sp===o.sp&&f.w>=o.min).sort((a,b)=>a.w-b.w).slice(0,o.n);
+const trend=sp=>{const p=Math.round((demand(S.day,sp)-1)*100);return `<span class="${p>=0?'up':'dn'}">${p>=0?'+':'−'}${Math.abs(p)} %</span>`};
+function vMarket(){
+  makeOrders();
+  const n=S.cooler.length,cap=`<div class="pp-cap"><span>Glacière : ${n} poisson${n>1?'s':''}, ${nf(coolerKg(),1)} kg sur ${nf(coolerCap())} kg</span><div><i style="width:${Math.min(100,coolerKg()/coolerCap()*100)}%"></i></div></div>`;
+  const hero=(say,b,ice)=>{const u=npcImg('marcel');return `<div class="pp-shop"><div class="pp-aw"></div><div class="pp-in">${u?`<img src="${u}" alt="Marcel, le poissonnier">`:'<i></i>'}<div class="pp-r"><div class="pp-say"><b>Marcel, poissonnier</b>${say}</div>${cap}${b}</div></div><div class="pp-ice">${ice}</div></div>`};
+  const sorted=S.cooler.map((f,i)=>({f,i,v:fishVal(f)})).sort((a,b)=>b.v-a.v),ice=n?sorted.slice(0,9).map(q=>fimg(q.f.sp)).join(''):"<p>L'étal attend tes prises.</p>";
+  if(!G.nearQuay())return hero("« Crie pas, je t'entends pas d'ici. Rapporte-moi ça au quai, on va jaser prix. »",btn('quay','','Rentrer au quai',1),ice);
+  const tot=sorted.reduce((a,q)=>a+q.v,0);
+  const say=n?pick(["« Ouin, c'est du beau poisson ça. Mets-le sur la balance. »","« Si t'en as d'autres de même, gêne-toi pas. »","« Y'est frais, au moins ? Je te niaise, je le vois ben. »","« T'as pas chômé à matin, toi. »"]):pick(["« La glacière est vide ? Ça arrive aux meilleurs. Moi, j'attends. »","« Reviens me voir quand ça sentira le poisson. »","« Pas de poisson, pas d'argent. C'est de même. »"]);
+  let h=hero(say,n?btn('sellall','',`Tout vendre pour ${fmt(tot)}`,1):'',ice);
+  if(n){h+=`<h3 class="sec">Dans ta glacière</h3><div class="pp-fish">${sorted.slice(0,60).map(({f,i,v})=>`<article class="pp-f"><div class="p">${fimg(f.sp)}${isTrophy(f.sp,f.w)?'<span>Trophée</span>':''}</div><div class="t"><h4>${F[f.sp].n}</h4><span>${kg(f.w)}, ${f.cm} cm</span><div class="b"><b>${fmt(v)}</b>${btn('sell',i,'Vendre')}</div></div></article>`).join('')}</div>`;if(n>60)h+=`<p style="margin-top:10px">Et ${n-60} autres, de moindre valeur, compris dans « Tout vendre ».</p>`}
+  h+=`<h3 class="sec">Commandes du jour</h3><div class="pp-ord">${S.orders.map((o,i)=>{const k=fits(o).length,ok=!o.done&&k>=o.n;return `<article class="pp-o${ok||o.done?' ok':''}"><h4>${o.n>1?o.n+' × ':''}${F[o.sp].n}</h4>${fimg(o.sp)}<p>${kg(o.min)} ou plus${o.n>1?' chacun':''}, ${o.xp} XP</p><div class="k" role="img" aria-label="${o.done?o.n:k} sur ${o.n}">${Array.from({length:o.n},(_,q)=>`<i class="${o.done||q<k?'y':''}"></i>`).join('')}</div><div class="b"><b>${fmt(o.pay)}</b>${btn('deliver',i,o.done?'Livrée':'Livrer',ok,!ok)}</div></article>`}).join('')}</div>`;
+  h+=`<h3 class="sec">Cours du jour</h3><div class="pp-crs">${FISH.filter(f=>f.pl.some(p=>PLACES[p].lv<=S.lv)).sort((a,b)=>demand(S.day,b.id)-demand(S.day,a.id)).map(f=>{const p=Math.round((demand(S.day,f.id)-1)*100),up=p>=0;return `<div class="pp-c">${fimg(f.id)}<b>${f.n}</b><strong>${nf(f.p*demand(S.day,f.id),2)}\u00a0$/kg</strong><em class="${up?'up':'dn'}"><svg viewBox="0 0 12 12" aria-hidden="true"><path fill="currentColor" d="${up?'M6 1l5 9H1z':'M6 11L1 2h10z'}"/></svg>${up?'+':'−'}${Math.abs(p)}\u00a0%</em></div>`}).join('')}</div>`;
+  return h;
+}
+const fimg=(sp,c='')=>{let s='';try{s=fishImg(sp)}catch(e){}return img(s,'',c)||'<i></i>'};
+
+const mapC={},mapI={};
+// Image du lieu, 900 m de côté, nord en haut
+function mapCanvas(id){
+  if(mapC[id])return mapC[id];
+  const N=300,P=PLACES[id],c=document.createElement('canvas');c.width=c.height=N;const x=c.getContext('2d'),im=x.createImageData(N,N),old=W.place,here=old===id;
+  const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)),sh=hex(P.shal),dp=hex(P.deep),lf=hex(P.leaf[0]);W.place=id;
+  const H=new Float32Array(N*N);for(let j=0;j<N;j++)for(let i=0;i<N;i++)H[j*N+i]=height((i/N-.5)*900,(j/N-.5)*900);
+  for(let j=0;j<N;j++)for(let i=0;i<N;i++){const k=j*N+i,v=H[k],l=.86+Math.max(-.35,Math.min(.35,(v-(H[k-1]??v)+v-(H[k-N]??v))*.06));let q;
+    if(v<0){const e=1-Math.exp(v/P.D*2.4);q=sh.map((a,n)=>a+(dp[n]-a)*e)}else if(v<.6)q=[214,200,156];else{q=lf.map(a=>Math.min(255,(a+(190-a)*Math.min(.7,v/90))*l));if(here&&trail((i/N-.5)*900,(j/N-.5)*900)>.4)q=[205,178,128]}
+    im.data.set([...q,255],k*4)}
+  W.place=old;x.putImageData(im,0,0);if(here||1)mapC[id]=c;return c;
+}
+function mapImg(id){if(mapI[id])return mapI[id];const c=document.createElement('canvas');c.width=300;c.height=150;c.getContext('2d').drawImage(mapCanvas(id),20,85,260,130,0,0,300,150);return mapI[id]=c.toDataURL()}
+function vMap(){
+  delete mapC[S.place];const P=PLACES[S.place],pc=v=>(v/900+.5)*100,near=nearDock(pl.x,pl.z,60);
+  return `<style>#big{position:relative;width:100%;max-width:620px;aspect-ratio:1;background-size:cover;border-radius:12px;overflow:hidden}#big>*{position:absolute;transform:translate(-50%,-50%)}#big button{min-height:30px;padding:3px 9px;font-size:14px;background:#fff;box-shadow:0 1px 5px #0007;white-space:nowrap}#big button.on{background:var(--red);color:#fff;opacity:1}#big .f{border:2px dashed #ffd23f;border-radius:50%}#big .t{color:#fff;font:700 15px/1 var(--head);text-shadow:0 1px 3px #000,0 0 6px #000a;text-align:center;width:96px}#big .me{width:16px;height:16px;border-radius:50%;background:#ffd23f;border:3px solid #0b2f36}.mw{display:grid;grid-template-columns:minmax(0,620px) minmax(0,1fr);gap:22px;margin-bottom:26px}.mw p{margin:6px 0 12px}@media(max-width:820px){.mw{grid-template-columns:minmax(0,1fr)}}</style>
+  <div class="mw"><div id="big" style="background-image:url(${mapCanvas(S.place).toDataURL()})">${W.spots.map(s=>`<div class="f" style="left:${pc(s.x)}%;top:${pc(s.z)}%;width:${s.r/4.5}%;height:${s.r/4.5}%"></div><div class="t" style="left:${pc(s.x)}%;top:${pc(s.z)}%">${s.n}</div>`).join('')}<div class="me" style="left:${pc(pl.x)}%;top:${pc(pl.z)}%"></div>${W.docks.map(d=>`<button data-act="dock" data-id="${d.i}" class="${near===d?'on':''}" style="left:${Math.min(84,Math.max(16,pc(d.x-d.dx*48)))}%;top:${Math.min(95,Math.max(5,pc(d.z-d.dz*48)))}%">${d.n}</button>`).join('')}</div>
+  <div><h3 class="sec">${P.n}</h3><p>${P.d}</p><p>${S.weather}, ${hhmm(S.hour)}. L'aube et le soir sont souvent les meilleurs moments.</p><p>Touche un quai pour t'y rendre. Les cercles jaunes sont des fosses : certaines espèces y mordent beaucoup plus.</p>${W.spots.map(s=>`<p><b>${s.n}</b><br>${s.sp.map(k=>S.log[k]?F[k].n:'Espèce à découvrir').join(', ')}</p>`).join('')}<div class="row">${btn('sleep','',"Dormir jusqu'à 6 h",1)}</div></div></div>
+  <h3 class="sec">Voyager</h3><div class="grid">${Object.entries(PLACES).map(([id,p])=>{
+    const here=S.place===id,sp=FISH.filter(f=>f.pl.includes(id)).map(f=>f.n).join(', ');
+    const b=here?btn('x',id,'Tu es ici',0,1):S.lv<p.lv?btn('x',id,'Niveau '+p.lv,0,1):S.money<p.cost?btn('x',id,'Il manque '+fmt(p.cost-S.money),0,1):btn('travel',id,'Voyager',1);
+    return `<article class="it${here?' eq':''}"><div class="pic" style="overflow:hidden"><img src="${mapImg(id)}" alt="" style="width:100%;height:138px;max-width:none;max-height:none;object-fit:cover"></div><div class="tx"><h3>${p.n}</h3><p>${p.d}</p><p>${sp}.</p>${st([`${p.docks.length} quais`,`Jusqu'à ${p.D} m de creux`,p.big?'Gros bateaux permis':'Petites embarcations'])}<div class="buy"><b>${p.cost?fmt(p.cost):'Gratuit'}</b>${b}</div></div></article>`}).join('')}</div>`;
+}
+const WHEN={aube:"À l'aube et au crépuscule",jour:'Le jour',nuit:'La nuit',tous:'À toute heure'};
+function vLog(){
+  const k=Object.keys(S.log).length,n=Object.values(S.log).reduce((a,l)=>a+l.n,0);
+  return `<div class="tot"><span>${k} espèce${k>1?'s':''} sur ${FISH.length}</span><span>${nf(n)} prise${n>1?'s':''}</span><span>${S.trophies} trophée${S.trophies>1?'s':''}</span></div><div class="grid">${FISH.map(f=>{
+    const g=S.log[f.id],pl=f.pl.map(p=>PLACES[p].n).join(', '),top=Object.entries(f.like).sort((a,b)=>b[1]-a[1]).slice(0,3).map(e=>L[e[0]].n).join(', ');
+    return `<article class="it"><div class="pic">${fimg(f.id,g?'':'unk')}</div><div class="tx"><h3>${g?f.n:'Espèce inconnue'}</h3>${g?`${st([`Record ${kg(g.max)}`,`${g.cm} cm`,`${g.n} prise${g.n>1?'s':''}`])}<p>Aime : ${top}. ${WHEN[f.t]}, entre ${nf(f.d[0],f.d[0]%1?1:0)} et ${f.d[1]} m.</p>`:`<p>Attrapes-en un pour découvrir ses habitudes.</p>`}<p>${pl}</p></div></article>`}).join('')}</div>`;
+}
+const KEYS=[['Souris','Regarder autour (glisser le doigt sur un écran tactile)'],['Espace','Sauter à pied, mouliner quand la ligne est à l\'eau'],['F2','Mode admin, une fois activé dans les options'],['Clic gauche maintenu',"Charger le lancer, relâcher pour lancer, puis maintenir pour mouliner"],['Clic droit ou F','Ferrer quand ça mord'],['Maj','Mouliner plus vite'],['Molette, + et −','Frein pendant le combat, profondeur du flotteur le reste du temps'],['1 à 9','Changer de leurre'],['WASD ou flèches','Marcher, naviguer ou conduire'],['T','Monter ou descendre de ton véhicule'],['P','Vue à la première ou à la troisième personne'],['U','Panneau des amis'],['Manette',"RT lancer et mouliner, LT ferrer, sticks bouger et regarder, Y bateau, LB véhicule, X parler"],['S ou reculer, pendant le combat','Tirer le poisson vers toi avec la canne'],['O','Poser ta canne sur un porte-canne, elle pêche seule'],['L','Demander ou céder la barre à un ami'],['K','Phrases rapides aux amis'],['J, N','Défis, casino'],['B','Embarquer ou débarquer'],['E','Parler, prendre une canne, entrer au casino'],['R','Réglages : musique, volume, sensibilité, difficulté'],['I, V, M, C, H','Boutique, marché, carte, carnet, aide'],['G et R','Garder ou relâcher ta prise'],['Échap','Fermer le menu ou libérer la souris']];
+const TIPS=[['Tirer et mouliner',"Quand il se repose, recule pour lever la canne, puis mouline. Le poisson avance deux fois plus vite."],['Pêcher en double',"Plante un porte-canne, ajoute des grelots, et pêche avec une autre canne en attendant qu'ils sonnent."],['Pour commencer',"Monte un ver, lance à une vingtaine de mètres et attends que le flotteur cale. Ferre tout de suite. Trois ou quatre perchaudes paient ta première cuillère."],['Leurre et profondeur',"Chaque espèce a ses leurres et sa profondeur. Avec un flotteur, règle la profondeur à la molette. Avec un leurre, laisse-le couler plus longtemps pour pêcher creux. Le carnet se remplit après chaque nouvelle espèce."],['Récupération',"Un leurre immobile pogne peu. Garde une vitesse régulière, sauf pour les leurres qui aiment les pauses : mouline deux secondes, arrête une seconde."],['Combat',"Quand le poisson part, arrête de mouliner et laisse le frein travailler. Quand il se repose, ramène. Si la barre de tension passe au rouge trop longtemps, la ligne casse et tu perds ton leurre."],['Frein',"Garde-le autour des deux tiers de ce que ta ligne supporte. Trop serré, ça casse. Trop lousse, le poisson vide ta bobine."],['Où lancer',"Cherche les quenouilles, les roches et les ronds dans l'eau. Les gros poissons demandent de l'eau creuse, donc une embarcation."]];
+const pct=v=>Math.round(v*100)+' %';
+const rng=(id,t,a,b,st,v)=>`<label for="${id}"><span style="display:flex;justify-content:space-between"><span>${t}</span><output id="${id}v" for="${id}">${pct(v)}</output></span><input type="range" id="${id}" min="${a}" max="${b}" step="${st}" value="${v}"></label>`;
+let musPrev=.35;
+function vSet(){
+  return `<h3 class="sec">Son</h3>${rng('omus','Musique',0,1,.02,S.opt.mus)}${rng('ovol','Volume général',0,1,.02,S.opt.vol)}<div class="row" style="margin-bottom:8px">${btn('mute','',S.opt.mus>0?'Couper la musique':'Remettre la musique')}</div>
+  <h3 class="sec">Regard</h3>${rng('osens','Sensibilité de la souris et du doigt',.1,2.5,.05,S.opt.sens)}
+  <h3 class="sec">Jeu</h3>
+  <p style="font-weight:600;margin-bottom:4px">Difficulté de la pêche</p><div class="row seg" style="margin-bottom:6px">${['Facile','Normale','Réaliste'].map((t,v)=>`<button data-act="dif" data-id="${v}" class="${v===S.opt.dif?'on':''}" aria-pressed="${v===S.opt.dif}">${t}</button>`).join('')}</div><p style="max-width:560px;margin-bottom:14px">${['Beaucoup de temps pour ferrer, la ligne et la prise pardonnent presque tout.',"Si tu forces pendant que le poisson court, l'hameçon se déchire. Les poissons ont un second souffle.",'Le frein et la profondeur se règlent à la main, et la moindre erreur coûte le poisson.'][S.opt.dif]}</p>
+  <p style="font-weight:600;margin-bottom:4px">Mode admin</p><div class="row" style="margin-bottom:14px">${btn('admon','',S.opt.adm?'Désactiver':'Activer le mode admin')}</div>
+  <p style="font-weight:600;margin-bottom:4px">Qualité graphique</p><div class="row seg">${['Basse','Moyenne','Haute'].map((t,i)=>`<button data-act="q" data-id="${i}" class="${S.opt.q===i?'on':''}" aria-pressed="${S.opt.q===i}">${t}</button>`).join('')}</div>`;
+}
+function vOpt(){
+  return `<h3 class="sec">Commandes</h3><div class="keys">${KEYS.map(k=>`<b>${k[0]}</b><span>${k[1]}</span>`).join('')}</div>
+  <h3 class="sec">Conseils de Josée</h3><div class="grid">${TIPS.map(t=>`<div><b>${t[0]}</b><p>${t[1]}</p></div>`).join('')}</div>
+  ${PAD.view()}<h3 class="sec">Sauvegarde</h3><p>La partie s'enregistre toute seule dans ce navigateur. Pour la déplacer sur un autre appareil, copie ce code et colle-le là-bas.</p><label for="osave" style="max-width:none;margin:8px 0 0">Code de sauvegarde</label><textarea id="osave" spellcheck="false">${exportSave()}</textarea><div class="row">${btn('copy','','Copier')}${btn('import','','Charger le code collé')}</div><p role="status" style="margin-top:8px;font-weight:600">${ioMsg}</p>
+  <h3 class="sec">Nouvelle partie</h3>${ask?`<p style="margin-bottom:8px">Tout sera effacé : argent, équipement, bateaux et carnet.</p><div class="row">${btn('wipe','','Oui, tout effacer',1)}${btn('noask','','Garder ma partie')}</div>`:btn('ask','','Recommencer à zéro')}`;
+}
+
+function renderPanel(keep){
+  const b=$('pbody'),sc=b.scrollTop,a=document.activeElement,fk=a&&a.dataset&&a.dataset.act?[a.dataset.act,a.dataset.id||'']:null;
+  $('ptitle').textContent=TITLES[tab];$('pcash').textContent=fmt(S.money);
+  const main=Object.keys(TNAME).filter(k=>k!=='admin'||S.opt.adm).map(k=>`<button data-tab="${k}" class="${k===tab?'on':''}"${k===tab?' aria-current="page"':''}>${TNAME[k]}</button>`).join('');
+  $('tabs').innerHTML=main;
+  b.innerHTML=(tab==='shop'?`<div class="row seg" style="margin-bottom:18px">${SHOP.map(([k,t])=>`<button data-shop="${k}" class="${k===shopTab?'on':''}" aria-pressed="${k===shopTab}">${t}</button>`).join('')}</div>`:'')+({shop:vShop,market:vMarket,map:vMap,log:vLog,quests:()=>QUESTS.view(),casino:()=>CASINO.view(),admin:()=>adView(),amis:()=>NET.view(),set:vSet,opt:vOpt})[tab]();
+  b.scrollTop=keep?sc:0;
+  if(keep&&fk){const same=[...b.querySelectorAll('[data-act]')].filter(x=>x.dataset.act===fk[0]&&(x.dataset.id||'')===fk[1]&&!x.disabled)[0];(same||$('pclose')).focus({preventScroll:true})}
+}
+function openPanel(t){
+  if(!TITLES[t])t='shop';
+  tab=t;ask=false;ioMsg='';panelOpen=true;
+  if(document.pointerLockElement)document.exitPointerLock();
+  $('panel').classList.remove('hide');renderPanel();$('pclose').focus({preventScroll:true});sfx('ui');
+}
+function closePanel(){if(!panelOpen)return;panelOpen=false;$('panel').classList.add('hide');$('gl').focus({preventScroll:true});sfx('ui');save()}
+function refresh(){hud();hotbar();if(panelOpen)renderPanel(1);save()}
+function pay(o){if(S.lv<o.lv||S.money<o.price)return false;S.money-=o.price;sfx('cash');return true}
+const slotOf=id=>byId(RODS,id)?'rod':byId(REELS,id)?'reel':byId(LINES,id)?'line':null;
+function equip(id){const s=slotOf(id);if(s&&S.own[id]){S[s]=id;G.gearChanged?.()}}
+const ACT={
+  buy(id){const o=[RODS,REELS,LINES,BOATS,EXTRAS,VEHICLES].map(a=>byId(a,id)).find(Boolean);if(o&&!S.own[id]&&pay(o)){S.own[id]=1;QUESTS.on('buy',{id});equip(id);G.gearChanged?.()}},
+  eq(id){equip(id);sfx('ui')},
+  lure(id){const l=L[id];if(l&&l.price&&pay(l)){S.qty[id]=(S.qty[id]||0)+(l.q||1);QUESTS.on('buy',{id})}},
+  uselure(id){sfx('ui');G.selectLure(id)},
+  launch(id){closePanel();G.launch(id)},
+  ride(id){closePanel();if(S.riding)vehKey();vehKey(id)},
+  dock(i){G.toQuay(+i)},
+  casino(id,t){CASINO.act(t.dataset.sub,id,t);return 1},
+  quests(id,t){QUESTS.act(t.dataset.sub,id,t);renderPanel(1);return 1},
+  net(id,t){NET.act(t.dataset.sub,id,t);renderPanel(1);return 1},
+  sell(i){const f=S.cooler[i];if(f){const v=fishVal(f);S.money+=v;S.cooler.splice(i,1);sfx('cash');QUESTS.on('sell',{money:v,n:1})}},
+  sellall(){const v=S.cooler.reduce((a,f)=>a+fishVal(f),0),n=S.cooler.length;S.money+=v;S.cooler=[];QUESTS.on('sell',{money:v,n});sfx('cash')},
+  deliver(i){const o=S.orders[i],g=o&&fits(o);if(o&&!o.done&&g.length>=o.n){S.cooler=S.cooler.filter(f=>!g.includes(f));S.money+=o.pay;o.done=1;sfx('cash');addXp(o.xp)}},
+  quay(){G.toQuay()},
+  travel(id){closePanel();G.travel(id)},
+  sleep(){closePanel();G.sleep()},
+  mute(){if(S.opt.mus>0){musPrev=S.opt.mus;setMusVol(0)}else setMusVol(musPrev)},
+  dif(i){S.opt.dif=+i},
+  admon(){S.opt.adm=S.opt.adm?0:1;if(S.opt.adm)tab='admin'},
+  adm(id,t){adAct(t.dataset.sub,id);return 1},
+  q(i){S.opt.q=+i;if(typeof setQuality==='function')setQuality(+i)},
+  copy(){const t=$('osave');t.value=exportSave();t.select();const done=ok=>{ioMsg=ok?'Code copié.':'Copie refusée par le navigateur : le code est sélectionné, fais Ctrl+C.';const p=$('pbody').querySelector('[role=status]');if(p)p.textContent=ioMsg};try{navigator.clipboard.writeText(t.value).then(()=>done(1),()=>done(0))}catch(e){done(0)}return 1},
+  import(){const ok=importSave($('osave').value);ioMsg=ok?'Partie chargée.':"Ce code n'est pas valide. Vérifie qu'il est complet.";if(ok)G.reload?.()},
+  ask(){ask=true},noask(){ask=false},
+  wipe(){newGame();closePanel();G.reload?.()},
+  x(){}
+};
+$('panel').addEventListener('click',e=>{
+  const t=e.target.closest('button');if(!t||t.disabled)return;
+  if(t.id==='pclose')return closePanel();
+  if(t.dataset.tab){tab=t.dataset.tab;ask=false;ioMsg='';sfx('ui');renderPanel();$('tabs').querySelector('.on').focus();return}
+  if(t.dataset.shop){shopTab=t.dataset.shop;sfx('ui');renderPanel();$('pbody').querySelector('[data-shop].on').focus({preventScroll:true});return}
+  const f=ACT[t.dataset.act];if(f&&!f(t.dataset.id,t))refresh();
+});
+$('panel').addEventListener('input',e=>{
+  {const o=$(e.target.id+'v');if(o&&e.target.type==='range')o.textContent=pct(+e.target.value)}
+  if(e.target.id==='osens'){S.opt.sens=+e.target.value;save()}
+  if(e.target.id==='omus'){S.opt.mus=+e.target.value;setMusVol(+e.target.value);save()}
+  if(e.target.id==='ovol'){setVol(+e.target.value);save()}
+});
+
+/* ============ FICHE DE PRISE ============ */
+function catchCard(f,cb){
+  const g=S.log[f.sp],full=coolerKg()+f.w>coolerCap();
+  const tags=[!g&&'Première prise',isTrophy(f.sp,f.w)&&'Trophée',g&&f.w>g.max&&'Record personnel'].filter(Boolean).join(' · ');
+  $('catch').innerHTML=`${tags?`<div class="tag">${tags}</div>`:''}<h2>${F[f.sp].n}</h2><dl><div><dt>Poids</dt><dd>${kg(f.w)}</dd></div><div><dt>Longueur</dt><dd>${f.cm} cm</dd></div><div><dt>Valeur</dt><dd>${fmt(price(f.sp,f.w))}</dd></div></dl>${full?`<p style="margin-bottom:12px">Ta glacière est trop pleine : ${nf(coolerKg(),1)} kg sur ${nf(coolerCap())} kg. Passe au marché ou achète-en une plus grosse.</p>`:''}<div class="row"><button class="go" id="ckeep"${full?' disabled':''}>Garder (G)</button><button id="crel">Relâcher, +50 % XP (R)</button></div>`;
+  $('catch').classList.remove('hide');
+  if(document.pointerLockElement)document.exitPointerLock();
+  let done=0;const end=k=>()=>{if(done++)return;$('catch').classList.add('hide');$('gl').focus({preventScroll:true});cb[k]()};
+  $('ckeep').onclick=end('keep');$('crel').onclick=end('release');
+  $(full?'crel':'ckeep').focus({preventScroll:true});
+}

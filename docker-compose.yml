@@ -1,0 +1,14 @@
+services:
+  appat-du-gain:
+    image: ghcr.io/sloodmx/appat-du-gain:latest
+    container_name: appat-du-gain
+    restart: unless-stopped
+    ports:
+      - "8420:8420"
+    environment:
+      MAX_JOUEURS: 12        # players per room
+      MAX_CONNEXIONS: 100    # total connections
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m

@@ -3,12 +3,19 @@ services:
     image: ghcr.io/sloodmx/appat-du-gain:latest
     container_name: appat-du-gain
     restart: unless-stopped
+    user: "1000:1000"          # must own ./data
     ports:
       - "8420:8420"
     environment:
-      MAX_JOUEURS: 12        # players per room
-      MAX_CONNEXIONS: 100    # total connections
+      ADMIN_UTILISATEUR: ${ADMIN_UTILISATEUR:-}      # first start only
+      ADMIN_MOT_DE_PASSE: ${ADMIN_MOT_DE_PASSE:-}    # first start only, 8 characters or more
+      INSCRIPTIONS: ${INSCRIPTIONS:-ouvertes}        # ouvertes | code | fermees, first start only
+      CODE_INSCRIPTION: ${CODE_INSCRIPTION:-}
+      TRUST_PROXY: ${TRUST_PROXY:-0}                 # number of reverse proxies in front
+      TZ_JEU: America/Toronto
+    volumes:
+      - ./data:/data
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
-    mem_limit: 256m
+    mem_limit: 384m

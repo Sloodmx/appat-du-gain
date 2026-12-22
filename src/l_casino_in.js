@@ -79,9 +79,8 @@ const jumpY=()=>JP.y;
 function jump(){if(!playing||panelOpen||S.boat||S.riding||G.ride||FS.st!=='idle'||JP.y>.01)return;JP.v=4.7;sfx('step')}
 function jumpTick(dt){if(JP.v||JP.y>0){JP.v-=12.5*dt;JP.y+=JP.v*dt;if(JP.y<=0){JP.y=0;JP.v=0;sfx('step')}}}
 
-/* ---- difficulté : 0 facile, 1 normale, 2 réaliste ---- */
-const DIF=[{win:1.7,luck:.85,strain:.42,slack:5,endu:.72,tear:.12,heave:1,wind:0},{win:1.2,luck:.5,strain:.8,slack:3.1,endu:1,tear:.36,heave:.7,wind:.22},{win:1,luck:.25,strain:1.05,slack:2.3,endu:1.15,tear:.55,heave:.6,wind:.34}];
-const dif=()=>DIF[S.opt.dif]||DIF[1];
+/* ---- réglage unique du combat ---- */
+const DIF={win:1.2,luck:.5,strain:.8,slack:3.1,endu:1,tear:.36,heave:.7,wind:.22},dif=()=>DIF;
 
 /* ---- mode admin, pour les tests ---- */
 const AD={msg:''};
@@ -99,5 +98,5 @@ function adAct(sub,id){if(!adOk())return;AD.msg='';const give=()=>{const f=F[AD.
   else if(sub==='bait'){for(const l of LURES)if(l.id!=='ver')S.qty[l.id]=Math.max(S.qty[l.id]||0,50);AD.msg='50 de chaque leurre.'}
   else if(sub==='hour')S.hour=+id;else if(sub==='wx'){S.weather=id;S.nextW=8}else if(sub==='go'){G.travel(id,true);return}
   else if(sub==='cool'){S.cooler.push(give());AD.msg='Ajouté à la glacière.'}
-  else if(sub==='fish'){const f=give();if(S.riding||IN.on){AD.msg="Descends du véhicule ou sors du casino d'abord.";renderPanel(1);return}if(FS.st!=='idle')recall();closePanel();const a=pl.yaw;let d=6;while(d<30&&height(pl.x-Math.sin(a)*d,pl.z-Math.cos(a)*d)>-1)d+=1;d=Math.min(30,d+8);FS.x=pl.x-Math.sin(a)*d;FS.z=pl.z-Math.cos(a)*d;if(height(FS.x,FS.z)>-.5){toast("Regarde vers l'eau pour faire apparaître le poisson.",2600);return}FS.y=-.4;FS.st='water';FS.ph='bite';FS.bite=f;FS.noBait=true;strike();return}
+  else if(sub==='fish'){const f=give();f.adm=1;if(S.riding||IN.on){AD.msg="Descends du véhicule ou sors du casino d'abord.";renderPanel(1);return}if(FS.st!=='idle')recall();closePanel();const a=pl.yaw;let d=6;while(d<30&&height(pl.x-Math.sin(a)*d,pl.z-Math.cos(a)*d)>-1)d+=1;d=Math.min(30,d+8);FS.x=pl.x-Math.sin(a)*d;FS.z=pl.z-Math.cos(a)*d;if(height(FS.x,FS.z)>-.5){toast("Regarde vers l'eau pour faire apparaître le poisson.",2600);return}FS.y=-.4;FS.st='water';FS.ph='bite';FS.bite=f;FS.noBait=true;strike();return}
   save();hud();hotbar();renderPanel(1)}

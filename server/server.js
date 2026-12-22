@@ -1,70 +1,371 @@
-// Serveur de « L'appât du gain » : fichiers du jeu et relais multijoueur (WebSocket).
-// Le relais ne garde rien : il redonne à chaque joueur l'état des autres joueurs du même salon.
-const http = require('http'), fs = require('fs'), path = require('path');
+// Serveur de « L'appât du gain » : comptes, rôles, sauvegardes, classement et relais multijoueur.
+// Toutes les permissions sont vérifiées ici ; l'interface du jeu ne fait que les refléter.
+const http = require('http'), fs = require('fs'), path = require('path'), zlib = require('zlib'), crypto = require('crypto'), vm = require('vm');
 const { WebSocketServer } = require('ws');
 
-const PORT = +process.env.PORT || 8420;
-const MAX_ROOM = +process.env.MAX_JOUEURS || 12;   // joueurs par salon
-const MAX_CLIENTS = +process.env.MAX_CONNEXIONS || 100;
-const MAX_IP = +process.env.MAX_PAR_IP || 100;     // derrière un proxy, tous ont la même IP
-const HZ = 12, MAX_MSG = 4096;
+/* ---- réglages ---- */
+const E = process.env, int = (v, d) => Number.isFinite(+v) && v !== undefined && v !== '' ? +v : d;
+const PORT = int(E.PORT, 8420), DATA = path.resolve(E.DATA_DIR || '/data');
+const PUB = [path.join(__dirname, '..', 'public'), path.join(__dirname, '..', 'public')].find(p => fs.existsSync(p));
+const MAX_ROOM = int(E.MAX_JOUEURS, 12), MAX_CLIENTS = int(E.MAX_CONNEXIONS, 100), MAX_COMPTES = int(E.MAX_COMPTES, 500);
+const PROXIES = int(E.TRUST_PROXY, 0);                       // nombre de proxys devant le serveur ; 0 = ignorer X-Forwarded-For
+const ORIGINES = (E.ORIGINES || '').split(',').map(s => s.trim().replace(/\/$/, '')).filter(Boolean);
+const TZ = E.TZ_JEU || 'America/Toronto', DECAL = int(E.HORLOGE_DECALAGE_MS, 0); // décalage : pour les tests
+const now = () => Date.now() + DECAL;
+const DAY = 864e5, SESSION = 30 * DAY, MAX_SAVE = 256 * 1024, HZ = 12;
+const ROLES = ['joueur', 'moderateur', 'admin'], INS = ['ouvertes', 'code', 'fermees'];
 
-const PUB = path.join(__dirname, '..', 'public');
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8' };
-const files = new Map(fs.readdirSync(PUB).filter(f => TYPES[path.extname(f)]).map(f => ['/' + f, { body: fs.readFileSync(path.join(PUB, f)), type: TYPES[path.extname(f)] }]));
-const zlib = require('zlib');
-for (const f of files.values()) f.gz = zlib.gzipSync(f.body);
+/* ---- fichiers : écriture atomique, secours si le fichier est abîmé ---- */
+fs.mkdirSync(path.join(DATA, 'saves'), { recursive: true, mode: 0o700 });
+const file = n => path.join(DATA, n);
+function writeAtomic(f, text) {
+  const tmp = f + '.' + crypto.randomBytes(4).toString('hex') + '.tmp', fd = fs.openSync(tmp, 'wx', 0o600);
+  try { fs.writeSync(fd, text); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+  fs.renameSync(tmp, f);
+  try { const d = fs.openSync(path.dirname(f), 'r'); fs.fsyncSync(d); fs.closeSync(d); } catch { }
+}
+function readJson(f, bak) {
+  for (const p of [f, bak].filter(Boolean)) {
+    let t; try { t = fs.readFileSync(p, 'utf8'); } catch (e) { if (e.code === 'ENOENT') continue; throw e; }
+    try { const o = JSON.parse(t); if (o && typeof o === 'object') return o; } catch { }
+    const bad = p + '.abime-' + Date.now(); try { fs.renameSync(p, bad); } catch { }
+    console.error('Fichier abîmé mis de côté :', path.basename(bad));
+  }
+  return null;
+}
+// petit magasin JSON : garde toujours la version précédente en .bak
+function store(name, def) {
+  const f = file(name + '.json'), b = file(name + '.bak.json'), had = fs.existsSync(f) || fs.existsSync(b), d = readJson(f, b);
+  if (had && !d && name === 'comptes') { console.error('Les comptes sont illisibles. Restaure comptes.json avant de redémarrer.'); process.exit(1); }
+  let t = null;
+  const s = { d: { ...def, ...(d || {}) }, save() { clearTimeout(t); t = null; try { if (fs.existsSync(f)) { fs.copyFileSync(f, b); fs.chmodSync(b, 0o600); } } catch { } writeAtomic(f, JSON.stringify(s.d)); }, soon(ms = 2000) { if (!t) t = setTimeout(() => s.save(), ms); }, flush() { if (t) s.save(); } };
+  return s;
+}
+for (const f of fs.readdirSync(DATA).concat(fs.readdirSync(path.join(DATA, 'saves')).map(f => 'saves/' + f))) if (f.endsWith('.tmp')) fs.rmSync(file(f), { force: true });
+const comptes = store('comptes', { users: {} }), sessions = store('sessions', { s: {} }), reglages = store('reglages', {}), scores = store('scores', { u: {} }), concours = store('concours', { sem: null, hist: [], boite: {}, tro: {} });
+const users = comptes.d.users, byKey = new Map(Object.values(users).map(u => [u.key, u]));
+if (!INS.includes(reglages.d.ins)) { reglages.d.ins = INS.includes(E.INSCRIPTIONS) ? E.INSCRIPTIONS : 'ouvertes'; reglages.d.code = String(E.CODE_INSCRIPTION || ''); }
+if (reglages.d.ins === 'code' && !reglages.d.code) { console.error('INSCRIPTIONS=code sans CODE_INSCRIPTION : inscriptions fermées.'); reglages.d.ins = 'fermees'; }
+if (!Array.isArray(reglages.d.prix)) reglages.d.prix = [25000, 10000, 5000];
+reglages.save();
 
-const server = http.createServer((req, res) => {
-  const p = req.url.split('?')[0];
-  if (p === '/health') { res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify({ ok: true, joueurs: wss.clients.size })); }
-  const f = files.get(p === '/' ? '/index.html' : p);
-  if (!f || (req.method !== 'GET' && req.method !== 'HEAD')) { res.writeHead(f ? 405 : 404); return res.end(); }
-  const gz = /\bgzip\b/.test(req.headers['accept-encoding'] || ''), body = gz ? f.gz : f.body;
-  res.writeHead(200, { 'content-type': f.type, 'content-length': body.length, 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', vary: 'accept-encoding', ...(gz ? { 'content-encoding': 'gzip' } : {}) });
-  res.end(req.method === 'HEAD' ? undefined : body);
-});
+function audit(qui, quoi, cible = '', plus = '') {
+  const f = file('journal.log');
+  try { if (fs.existsSync(f) && fs.statSync(f).size > 1e6) fs.renameSync(f, f + '.1'); fs.appendFileSync(f, JSON.stringify({ t: new Date(now()).toISOString(), qui, quoi, cible, plus }) + '\n', { mode: 0o600 }); } catch (e) { console.error('journal', e.code); }
+}
 
-const wss = new WebSocketServer({ server, path: '/ws', maxPayload: MAX_MSG });
-const rooms = new Map(), perIp = new Map();
-let seq = 0;
+/* ---- mots de passe ---- */
+const SC = { N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
+let busy = 0; const wait = [];
+async function scrypt(pw, salt) { // deux à la fois au maximum, pour ne pas vider la mémoire
+  if (busy >= 2) { if (wait.length > 24) throw http503(); await new Promise(r => wait.push(r)); } else busy++;
+  try { return await new Promise((ok, no) => crypto.scrypt(pw.normalize('NFKC'), salt, 32, SC, (e, k) => e ? no(e) : ok(k))); }
+  finally { const n = wait.shift(); n ? n() : busy--; }
+}
+const http503 = () => Object.assign(new Error('occupé'), { http: 503 });
+const hashPw = async pw => { const salt = crypto.randomBytes(16); return { salt: salt.toString('base64'), hash: (await scrypt(pw, salt)).toString('base64') }; };
+const FAUX = { salt: crypto.randomBytes(16).toString('base64'), hash: crypto.randomBytes(32).toString('base64') };
+const checkPw = async (u, pw) => { const c = u || FAUX, k = await scrypt(pw, Buffer.from(c.salt, 'base64')); return crypto.timingSafeEqual(k, Buffer.from(c.hash, 'base64')) && !!u; };
+const pwOk = p => typeof p === 'string' && p.length >= 8 && p.length <= 128;
 
-wss.on('connection', (ws, req) => {
-  // Même origine seulement : un autre site ne peut pas se brancher sur ton serveur.
-  const o = req.headers.origin, host = req.headers['x-forwarded-host'] || req.headers.host;
-  let same = !o; try { same = same || new URL(o).host === host; } catch { }
-  const ip = req.socket.remoteAddress, n = perIp.get(ip) || 0;
-  if (!same || wss.clients.size > MAX_CLIENTS || n >= MAX_IP) return ws.close(1008);
-  perIp.set(ip, n + 1);
-  ws.id = (++seq).toString(36).padStart(6, '0') + Math.random().toString(36).slice(2, 8);
-  ws.room = null; ws.state = null; ws.alive = true; ws.tokens = 60; ws.last = Date.now();
-  ws.on('pong', () => { ws.alive = true; });
-  ws.on('error', () => { });
-  ws.on('message', raw => {
-    const t = Date.now(); ws.tokens = Math.min(60, ws.tokens + (t - ws.last) * .03); ws.last = t;
-    if (--ws.tokens < 0) return ws.tokens < -200 ? ws.close(1008) : undefined;
-    let m; try { m = JSON.parse(raw); } catch { return; }
-    if (!m || typeof m !== 'object') return;
-    if (m.t === 'join') {
-      const name = String(m.room || '').slice(0, 40).replace(/[^\w-]/g, '') || 'commun';
-      leave(ws);
-      const r = rooms.get(name) || new Set();
-      if (r.size >= MAX_ROOM) return send(ws, { t: 'full' });
-      rooms.set(name, r); r.add(ws); r.dirty = true; ws.room = name; ws.state = null;
-      send(ws, { t: 'joined', id: ws.id });
-    } else if (m.t === 'state' && ws.room && m.s && typeof m.s === 'object' && !Array.isArray(m.s)) {
-      ws.state = m.s; rooms.get(ws.room).dirty = true;
+/* ---- comptes ---- */
+const NOM = /^[\p{Script=Latin}\p{Nd}][\p{Script=Latin}\p{Nd}_-]{2,15}$/u;
+const nameOf = n => typeof n === 'string' ? n.normalize('NFKC').trim() : '';
+const keyOf = n => nameOf(n).normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase();
+async function addUser(nom, pw, role, must = false) {
+  const h = await hashPw(pw), key = keyOf(nom); if (byKey.has(key)) return null;
+  const u = { id: crypto.randomBytes(8).toString('hex'), nom: nameOf(nom), key, role, ...h, cree: now(), vu: 0, sus: false, must };
+  users[u.id] = u; byKey.set(key, u); comptes.save(); return u;
+}
+const admins = () => Object.values(users).filter(u => u.role === 'admin' && !u.sus);
+
+/* ---- sessions ---- */
+const sha = t => crypto.createHash('sha256').update(t).digest('hex');
+function newSession(u, req) { const t = crypto.randomBytes(32).toString('base64url'); sessions.d.s[sha(t)] = { u: u.id, c: now(), v: now(), a: String(req.headers['user-agent'] || '').slice(0, 120) }; sessions.save(); return t; }
+function cookieTok(req) { const m = /(?:^|;\s*)peche=([\w-]{43})(?:;|$)/.exec(req.headers.cookie || ''); return m ? m[1] : null; }
+function auth(req) {
+  const t = cookieTok(req); if (!t) return null; const h = sha(t), s = sessions.d.s[h]; if (!s) return null;
+  const u = users[s.u]; if (!u || u.sus || now() - s.v > SESSION) { delete sessions.d.s[h]; sessions.soon(); return null; }
+  if (now() - s.v > 3600e3) { s.v = now(); sessions.soon(); s.renew = 1; } u.vu = now(); return { u, h, t, s };
+}
+function revoke(uid, keep) { let n = 0; for (const [h, s] of Object.entries(sessions.d.s)) if (s.u === uid && h !== keep) { delete sessions.d.s[h]; n++; } if (n) sessions.save(); return n; }
+setInterval(() => { let n = 0; for (const [h, s] of Object.entries(sessions.d.s)) if (now() - s.v > SESSION || !users[s.u]) { delete sessions.d.s[h]; n++; } if (n) sessions.save(); }, 3600e3).unref();
+
+/* ---- anti-force brute ---- */
+const hits = new Map(); // clé -> {n, t (fin de fenêtre), b (bloqué jusqu'à)}
+const blocked = k => { const h = hits.get(k); return h && h.b > Date.now() ? Math.ceil((h.b - Date.now()) / 1000) : 0; };
+function hit(k, max, win) { const t = Date.now(); let h = hits.get(k); if (!h || (h.t < t && h.b < t)) hits.set(k, h = { n: 0, t: t + win, b: 0, k: h && t - h.t < win ? h.k || 0 : 0 }); if (++h.n >= max) { h.k = (h.k || 0) + 1; h.b = t + Math.min(900e3, 30e3 * 2 ** (h.k - 1)); h.t = h.b; h.n = 0; } }
+setInterval(() => { const t = Date.now(); for (const [k, h] of hits) if (h.t < t - 1800e3 && h.b < t) hits.delete(k); }, 300e3).unref();
+function ipOf(req) { if (PROXIES > 0) { const l = String(req.headers['x-forwarded-for'] || '').split(',').map(s => s.trim()).filter(Boolean), v = l[l.length - PROXIES]; if (v) return v.slice(0, 64); } return req.socket.remoteAddress || '?'; }
+
+/* ---- espèces : lues dans le jeu lui-même ---- */
+const HTML = fs.readFileSync(path.join(PUB, 'index.html'), 'utf8');
+function lit(name, close) { const i = HTML.indexOf('\nconst ' + name + '='); if (i < 0) return null; const j = HTML.indexOf('\n' + close + ';', i), k = HTML.indexOf(close + ';\n', i), e = Math.min(j < 0 ? 1e9 : j + 1, k < 0 ? 1e9 : k); try { return vm.runInNewContext('(' + HTML.slice(i + 8 + name.length, e + 1) + ')', {}, { timeout: 500 }); } catch { return null; } }
+const FISH = lit('FISH', ']'), PLACES = lit('PLACES', '}');
+if (!Array.isArray(FISH) || !FISH.length || !PLACES) { console.error('Impossible de lire les espèces dans public/index.html'); process.exit(1); }
+const F = new Map(FISH.map(f => [f.id, f]));
+
+/* ---- sauvegardes ---- */
+const savF = id => path.join(DATA, 'saves', id + '.json'), savB = id => path.join(DATA, 'saves', id + '.bak.json');
+const getSave = id => { const r = readJson(savF(id), savB(id)); return r && Number.isInteger(r.rev) && r.data ? r : { rev: 0, at: 0, data: null, prix: [] }; };
+function putSave(id, rec) { try { if (fs.existsSync(savF(id))) { fs.copyFileSync(savF(id), savB(id)); fs.chmodSync(savB(id), 0o600); } } catch { } writeAtomic(savF(id), JSON.stringify(rec)); }
+const isObj = o => !!o && typeof o === 'object' && !Array.isArray(o);
+// structure générale : clés sûres, textes courts, nombres finis, profondeur limitée
+function sane(v, d = 0) {
+  if (v === null || typeof v === 'boolean') return true;
+  if (typeof v === 'number') return Number.isFinite(v) && Math.abs(v) <= 1e13;
+  if (typeof v === 'string') return v.length <= 400;
+  if (typeof v !== 'object' || d > 8) return false;
+  if (Array.isArray(v)) return v.length <= 3000 && v.every(x => sane(x, d + 1));
+  const k = Object.keys(v); return k.length <= 2000 && k.every(x => x.length <= 80 && !['__proto__', 'constructor', 'prototype'].includes(x) && sane(v[x], d + 1));
+}
+const inR = (v, a, b) => typeof v === 'number' && v >= a && v <= b;
+function saveOk(s) {
+  if (!isObj(s) || s.v !== 1 || !sane(s)) return false;
+  if (!inR(s.money, 0, 1e12) || !inR(s.lv, 1, 100) || !Number.isInteger(s.lv) || !inR(s.xp, 0, 1e9) || !inR(s.day, 1, 1e7) || !isObj(s.own) || !isObj(s.qty) || !isObj(s.log) || !isObj(s.opt) || !Array.isArray(s.cooler)) return false;
+  for (const f of s.cooler) if (!isObj(f) || !F.has(f.sp) || !inR(f.w, 0, F.get(f.sp).w[1] * 1.25)) return false;
+  for (const [k, g] of Object.entries(s.log)) if (F.has(k) && (!isObj(g) || !inR(g.max, 0, F.get(k).w[1] * 1.25) || !inR(g.n, 0, 1e7))) return false;
+  return Object.values(s.qty).every(n => inR(n, -1, 1e6));
+}
+// Garde-fou contre les bonds évidents. Le jeu tourne chez le joueur : ça ne remplace pas un vrai serveur de jeu.
+function jump(old, s, sec) {
+  if (!old) return s.money > 5e6 || s.lv > 30;
+  return s.money - old.money > 5e6 + 5e4 * Math.min(sec, 3600) || s.lv - old.lv > 6 + sec / 15;
+}
+const cheatOn = u => u.triche && u.triche >= (concours.d.sem ? concours.d.sem.deb : 0);
+function summary(u, s, triche) { const q = scores.d.u[u.id] || (scores.d.u[u.id] = { pr: {} }); q.argent = Math.round(s.money); q.lv = s.lv; q.esp = Object.keys(s.log).filter(k => F.has(k)).length; q.triche = !!triche; scores.soon(); }
+
+/* ---- concours de la semaine, du lundi 0 h au dimanche 23 h 59, heure de TZ ---- */
+const dtf = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
+const parts = t => Object.fromEntries(dtf.formatToParts(t).map(p => [p.type, +p.value]));
+const offs = t => { const p = parts(t); return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - Math.floor(t / 1000) * 1000; };
+const midnight = (y, m, d) => { const g = Date.UTC(y, m, d); let t = g - offs(g); t = g - offs(t); return t; };
+function weekOf(t) { const p = parts(t), wd = (new Date(Date.UTC(p.year, p.month - 1, p.day)).getUTCDay() + 6) % 7, a = midnight(p.year, p.month - 1, p.day - wd), b = midnight(p.year, p.month - 1, p.day - wd + 7), q = parts(a); return { id: `${q.year}-${String(q.month).padStart(2, '0')}-${String(q.day).padStart(2, '0')}`, deb: a, fin: b, e: {} }; }
+const better = (a, b) => b.r - a.r || b.w - a.w || a.at - b.at;
+const eligible = (id, sem) => { const u = users[id]; return u && !u.sus && !(u.triche && u.triche >= sem.deb); };
+const rankWeek = sem => Object.entries(sem.e).filter(([id]) => eligible(id, sem)).map(([id, f]) => ({ id, ...f })).sort(better);
+// La clôture, l'historique, les prix et les trophées tiennent dans un seul fichier : une écriture, donc tout ou rien.
+function weekTick() {
+  const c = concours.d;
+  if (c.sem && now() < c.sem.fin) return;
+  if (c.sem) {
+    const top = rankWeek(c.sem).slice(0, 3), id = c.sem.id;
+    if (!c.hist.some(h => h.id === id)) {
+      top.forEach((f, i) => {
+        const p = { id: id + ':' + (i + 1), rang: i + 1, argent: reglages.d.prix[i], sp: f.sp, w: f.w, cm: f.cm, sem: id };
+        (c.boite[f.id] || (c.boite[f.id] = [])).push(p); (c.tro[f.id] || (c.tro[f.id] = [])).push({ rang: i + 1, sem: id, sp: f.sp, w: f.w });
+      });
+      c.hist.unshift({ id, g: top.map((f, i) => ({ u: f.id, nom: users[f.id].nom, sp: f.sp, w: f.w, cm: f.cm, r: f.r, argent: reglages.d.prix[i] })) }); c.hist = c.hist.slice(0, 12);
+      audit('serveur', 'clôture du concours', id, top.map(f => users[f.id].nom).join(', '));
     }
+  }
+  c.sem = weekOf(now()); concours.save();
+}
+weekTick(); setInterval(weekTick, 10e3).unref();
+
+/* ---- HTTP ---- */
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8' };
+const index = HTML.replace(/<script src="reseau\.js"><\/script>/, '<script src="session.js"></script>\n<script src="reseau.js"></script>');
+if (index === HTML) { console.error('public/index.html ne charge pas reseau.js'); process.exit(1); }
+const files = new Map();
+for (const f of fs.readdirSync(PUB)) { const t = TYPES[path.extname(f)]; if (!t) continue; const body = f === 'index.html' ? Buffer.from(index) : fs.readFileSync(path.join(PUB, f)); files.set('/' + f, { body, gz: zlib.gzipSync(body), type: t }); }
+const inline = [...index.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => `'sha256-${crypto.createHash('sha256').update(m[1]).digest('base64')}'`).join(' ');
+const OPEN = new Set(['/connexion.html', '/connexion.js']);
+function heads(req) {
+  const h = /^[\w.:[\]-]{1,255}$/.test(req.headers.host || '') ? req.headers.host : '';
+  return {
+    'content-security-policy': `default-src 'none'; script-src 'self' ${inline}; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src 'self' data: blob:; media-src 'self' data: blob:; worker-src blob:; connect-src 'self'${h ? ` ws://${h} wss://${h}` : ''}; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`,
+    'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'referrer-policy': 'same-origin', 'cross-origin-resource-policy': 'same-origin', 'cross-origin-opener-policy': 'same-origin',
+    'permissions-policy': 'camera=(), microphone=(), geolocation=(), payment=()', ...(isHttps(req) ? { 'strict-transport-security': 'max-age=15552000' } : {})
+  };
+}
+const isHttps = req => String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https';
+const cookie = (req, t, age) => `peche=${t}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${age}${isHttps(req) ? '; Secure' : ''}`;
+function sameOrigin(req) {
+  const o = req.headers.origin; if (!o || o === 'null') return false; if (ORIGINES.includes(o)) return true;
+  try { return new URL(o).host === req.headers.host; } catch { return false; }
+}
+function body(req, max) {
+  return new Promise((ok, no) => {
+    if (!/^application\/json\b/i.test(req.headers['content-type'] || '')) return no(Object.assign(new Error('type'), { http: 415 }));
+    if (+req.headers['content-length'] > max) return no(Object.assign(new Error('taille'), { http: 413 }));
+    let n = 0; const c = [];
+    req.on('data', d => { n += d.length; if (n > max) { no(Object.assign(new Error('taille'), { http: 413 })); req.removeAllListeners('data'); req.resume(); } else c.push(d); });
+    req.on('end', () => { try { const o = JSON.parse(Buffer.concat(c).toString('utf8')); isObj(o) ? ok(o) : no(Object.assign(new Error('json'), { http: 400 })); } catch { no(Object.assign(new Error('json'), { http: 400 })); } });
+    req.on('error', no);
   });
-  ws.on('close', () => { leave(ws); const k = (perIp.get(ip) || 1) - 1; k > 0 ? perIp.set(ip, k) : perIp.delete(ip); });
+}
+const pub = u => ({ id: u.id, nom: u.nom, role: u.role, must: !!u.must, triche: !!u.triche });
+const GENERIC = "Nom d'utilisateur ou mot de passe incorrect.";
+const err = (http, m, plus) => Object.assign(new Error(m), { http, m, plus });
+
+const server = http.createServer(async (req, res) => {
+  const send = (code, o, h = {}) => { if (res.headersSent) return; const b = Buffer.from(JSON.stringify(o)); res.writeHead(code, { ...heads(req), 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'content-length': b.length, ...(code === 413 ? { connection: 'close' } : {}), ...h }); res.end(b); };
+  const go = to => { res.writeHead(302, { ...heads(req), location: to, 'cache-control': 'no-store' }); res.end(); };
+  try {
+    const p = req.url.split('?')[0], M = req.method;
+    if (p === '/health') return send(200, { ok: true, joueurs: wss.clients.size });
+    if (p.startsWith('/api/')) return await api(p.slice(5), M, req, send);
+    if (M !== 'GET' && M !== 'HEAD') return send(405, { erreur: 'Méthode refusée' });
+    const a = auth(req);
+    const static_ = f => { const gz = /\bgzip\b/.test(req.headers['accept-encoding'] || ''), b = gz ? f.gz : f.body; res.writeHead(200, { ...heads(req), 'content-type': f.type, 'content-length': b.length, 'cache-control': 'private, no-cache', vary: 'accept-encoding', ...(gz ? { 'content-encoding': 'gzip' } : {}), ...(a && a.s.renew ? { 'set-cookie': cookie(req, a.t, SESSION / 1000) } : {}) }); if (a) delete a.s.renew; res.end(M === 'HEAD' ? undefined : b); };
+    if (p === '/connexion') return a && !a.u.must ? go('/') : static_(files.get('/connexion.html'));
+    if (p === '/' || p === '/index.html') return a && !a.u.must ? static_(files.get('/index.html')) : go('/connexion');
+    if (p === '/session.js') {
+      if (!a || a.u.must) return send(401, { erreur: 'Connexion requise' });
+      const r = getSave(a.u.id), o = { moi: pub(a.u), rev: r.rev, data: r.data, prix: concours.d.boite[a.u.id] || [] };
+      const b = Buffer.from('self.PECHE_SRV=' + JSON.stringify(o).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029') + ';');
+      res.writeHead(200, { ...heads(req), 'content-type': TYPES['.js'], 'content-length': b.length, 'cache-control': 'no-store' }); return res.end(b);
+    }
+    const f = files.get(p); if (!f) return send(404, { erreur: 'Introuvable' });
+    if (!OPEN.has(p) && (!a || a.u.must)) return send(401, { erreur: 'Connexion requise' });
+    static_(f);
+  } catch (e) {
+    if (!e.http) console.error('erreur', req.method, req.url.split('?')[0], e.message);
+    send(e.http || 500, { erreur: e.m || { 400: 'Demande illisible', 413: 'Trop gros', 415: 'Type refusé', 503: 'Serveur occupé, réessaie dans un instant' }[e.http] || 'Erreur du serveur', ...(e.plus || {}) });
+  }
 });
-const send = (ws, o) => { if (ws.readyState === 1 && ws.bufferedAmount < 262144) ws.send(typeof o === 'string' ? o : JSON.stringify(o)); };
-function leave(ws) { const r = rooms.get(ws.room); if (!r) return; r.delete(ws); r.dirty = true; ws.room = null; if (!r.size) for (const [k, v] of rooms) if (v === r) rooms.delete(k); }
+server.requestTimeout = 30e3; server.headersTimeout = 15e3; server.maxHeadersCount = 60;
 
-setInterval(() => {
-  for (const r of rooms.values()) if (r.dirty) { r.dirty = false; const msg = JSON.stringify({ t: 'peers', p: [...r].map(w => [w.id, w.state]) }); for (const w of r) send(w, msg); }
-}, 1000 / HZ);
-setInterval(() => { for (const ws of wss.clients) { if (!ws.alive) { ws.terminate(); continue; } ws.alive = false; ws.ping(); } }, 25000);
+const need = (a, role) => { if (!a) throw err(401, 'Connexion requise'); if (a.u.must) throw err(403, 'Change ton mot de passe avant de continuer'); if (role && ROLES.indexOf(a.u.role) < ROLES.indexOf(role)) { audit(a.u.nom, 'accès refusé', role); throw err(403, "Tu n'as pas la permission"); } return a.u; };
+const topN = (l, id, f) => { const t = l.map((x, i) => ({ rang: i + 1, ...f(x), ...(x.id === id ? { moi: 1 } : {}) })); return { top: t.slice(0, 20), moi: t.find(x => x.moi) || null, total: t.length }; };
 
-server.listen(PORT, () => console.log(`L'appât du gain : http://0.0.0.0:${PORT}`));
-for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => process.exit(0));
+async function api(p, M, req, send) {
+  const wr = M !== 'GET' && M !== 'HEAD'; if (wr && !sameOrigin(req)) throw err(403, 'Origine refusée');
+  const ip = ipOf(req), a = auth(req), R = M + ' ' + p;
+  switch (R) {
+    case 'GET etat': return send(200, { inscriptions: reglages.d.ins, must: !!(a && a.u.must) });
+    case 'GET moi': if (!a) throw err(401, 'Connexion requise'); return send(200, { ...pub(a.u), sessions: Object.entries(sessions.d.s).filter(([, s]) => s.u === a.u.id).map(([h, s]) => ({ ici: h === a.h, cree: s.c, vu: s.v, appareil: s.a })), trophees: concours.d.tro[a.u.id] || [] });
+    case 'POST connexion': {
+      const b = await body(req, 4096), key = keyOf(b.nom).slice(0, 32), kc = 'c:' + key + '|' + ip, kg = 'g:' + key, ki = 'i:' + ip, w = Math.max(blocked(kc), blocked(kg), blocked(ki));
+      if (w) throw err(429, `Trop d'essais. Réessaie dans ${w < 90 ? w + ' secondes' : Math.ceil(w / 60) + ' minutes'}.`);
+      hit(kc, 5, 900e3); hit(kg, 25, 900e3); hit(ki, 40, 900e3);   // compté avant la vérification : des essais simultanés ne passent pas
+      const u = byKey.get(key), ok = typeof b.mdp === 'string' && b.mdp.length <= 128 && await checkPw(u, b.mdp);
+      if (!ok || u.sus) { audit(key, 'connexion refusée', '', ip); if (ok) throw err(403, 'Ce compte est suspendu.'); throw err(401, GENERIC); }
+      hits.delete(kc); if (a) { delete sessions.d.s[a.h]; } const t = newSession(u, req); audit(u.nom, 'connexion', '', ip);
+      return send(200, { ok: true, must: !!u.must }, { 'set-cookie': cookie(req, t, SESSION / 1000) });
+    }
+    case 'POST inscription': {
+      const b = await body(req, 4096), ki = 'n:' + ip, w = blocked(ki); if (w) throw err(429, 'Trop de comptes créés ou de codes essayés. Réessaie plus tard.');
+      if (reglages.d.ins === 'fermees') throw err(403, 'Les inscriptions sont fermées. Demande à la personne qui gère le serveur.');
+      if (reglages.d.ins === 'code') { const x = sha(String(b.code || '')), y = sha(reglages.d.code); if (!crypto.timingSafeEqual(Buffer.from(x), Buffer.from(y))) { hit(ki, 10, 3600e3); throw err(403, "Le code d'inscription n'est pas bon."); } }
+      const nom = nameOf(b.nom); if (!NOM.test(nom)) throw err(422, 'Le nom doit avoir de 3 à 16 lettres, chiffres, tirets ou soulignés.');
+      if (!pwOk(b.mdp)) throw err(422, 'Le mot de passe doit avoir au moins 8 caractères.');
+      if (keyOf(b.mdp) === keyOf(nom)) throw err(422, 'Le mot de passe ne peut pas être ton nom.');
+      hit(ki, 10, 3600e3);
+      if (byKey.has(keyOf(nom))) throw err(409, 'Ce nom est déjà pris.'); if (Object.keys(users).length >= MAX_COMPTES) throw err(403, 'Le serveur est plein.');
+      const u = await addUser(nom, b.mdp, 'joueur'); if (!u) throw err(409, 'Ce nom est déjà pris.');
+      const t = newSession(u, req); audit(u.nom, 'inscription', '', ip); return send(200, { ok: true }, { 'set-cookie': cookie(req, t, SESSION / 1000) });
+    }
+    case 'POST deconnexion': if (a) { delete sessions.d.s[a.h]; sessions.save(); drop(a.u.id, 4003, a.h); } return send(200, { ok: true }, { 'set-cookie': cookie(req, 'x', 0) });
+    case 'POST deconnexion-partout': if (!a) throw err(401, 'Connexion requise'); revoke(a.u.id); drop(a.u.id, 4003); audit(a.u.nom, 'déconnexion partout'); return send(200, { ok: true }, { 'set-cookie': cookie(req, 'x', 0) });
+    case 'POST mot-de-passe': {
+      if (!a) throw err(401, 'Connexion requise'); const b = await body(req, 4096), k = 'p:' + a.u.id; if (blocked(k)) throw err(429, "Trop d'essais. Réessaie plus tard.");
+      hit(k, 6, 900e3); if (typeof b.actuel !== 'string' || b.actuel.length > 128 || !await checkPw(a.u, b.actuel)) throw err(403, "Le mot de passe actuel n'est pas bon.");
+      if (!pwOk(b.nouveau)) throw err(422, 'Le nouveau mot de passe doit avoir au moins 8 caractères.'); if (b.nouveau === b.actuel) throw err(422, "Choisis un mot de passe différent de l'ancien.");
+      Object.assign(a.u, await hashPw(b.nouveau), { must: false }); comptes.save(); hits.delete(k); revoke(a.u.id, a.h); audit(a.u.nom, 'mot de passe changé'); return send(200, { ok: true });
+    }
+    case 'GET sauvegarde': { const u = need(a), r = getSave(u.id); return send(200, { rev: r.rev, data: r.data }); }
+    case 'PUT sauvegarde': case 'POST sauvegarde': {
+      const u = need(a), b = await body(req, MAX_SAVE + 512), r = getSave(u.id);
+      if (!Number.isInteger(b.rev) || b.rev !== r.rev) return send(409, { erreur: 'Ta partie a été sauvegardée ailleurs.', rev: r.rev });
+      const s = b.data; if (!saveOk(s)) throw err(422, "Cette sauvegarde n'est pas valide.");
+      if (Buffer.byteLength(JSON.stringify(s)) > MAX_SAVE) throw err(413, 'Sauvegarde trop grosse');
+      const sec = r.at ? (now() - r.at) / 1000 : 0, big = jump(r.data, s, sec), neuf = s.lv === 1 && s.money <= 60 && !Object.keys(s.log).length;
+      if (big && u.role !== 'admin') { audit(u.nom, 'sauvegarde refusée', '', `${r.data ? r.data.money : 0} -> ${s.money}, niveau ${r.data ? r.data.lv : 1} -> ${s.lv}`); throw err(422, 'Progression impossible : sauvegarde refusée.', { refuse: 1 }); }
+      s.opt.adm = 0; const triche = !neuf && !!(r.triche || big || (u.role === 'admin' && cheatOn(u)));
+      const rec = { rev: r.rev + 1, at: now(), triche, prix: r.prix || [], data: s }; putSave(u.id, rec); summary(u, s, triche); return send(200, { rev: rec.rev });
+    }
+    case 'POST triche': { const u = need(a, 'admin'); u.triche = now(); comptes.save(); const r = getSave(u.id); if (r.data && !r.triche) { r.triche = true; putSave(u.id, r); summary(u, r.data, true); } audit(u.nom, 'mode triche utilisé'); return send(200, { ok: true }); }
+    case 'POST prise': {
+      const u = need(a), b = await body(req, 1024), f = F.get(b.sp); weekTick();
+      if (b.adm || (u.role === 'admin' && cheatOn(u))) return send(200, { ok: true, compte: false });
+      if (!f || !inR(b.w, f.w[0] * .99, f.w[1] * 1.001) || !inR(b.cm, f.k * Math.cbrt(b.w) * .94 - 1, f.k * Math.cbrt(b.w) * 1.06 + 1) || !Object.hasOwn(PLACES, String(b.place)) || !f.pl.includes(b.place)) { audit(u.nom, 'prise refusée', String(b.sp).slice(0, 20), String(b.w).slice(0, 12)); throw err(422, 'Prise impossible'); }
+      const t = now(), k = rate.get(u.id) || { n: 5, t }; k.n = Math.min(5, k.n + (t - k.t) / 5000); k.t = t; rate.set(u.id, k); if (k.n < 1) throw err(429, 'Trop de prises'); k.n--;
+      const q = scores.d.u[u.id] || (scores.d.u[u.id] = { pr: {} }), w = Math.round(b.w * 100) / 100, cm = Math.round(b.cm); let rec = false;
+      if (!q.pr[f.id] || w > q.pr[f.id][0]) { q.pr[f.id] = [w, cm, t]; rec = true; scores.soon(); }
+      const e = { sp: f.id, w, cm, r: Math.round(Math.min(1, w / f.w[1]) * 1e4) / 1e4, at: t, place: b.place }, o = concours.d.sem.e[u.id]; let sem = false;
+      if (!o || better(e, o) < 0) { concours.d.sem.e[u.id] = e; concours.save(); sem = true; }
+      const l = rankWeek(concours.d.sem); return send(200, { ok: true, compte: true, record: rec, semaine: sem, rang: l.findIndex(x => x.id === u.id) + 1, total: l.length });
+    }
+    case 'GET classement': {
+      const u = need(a); weekTick(); const L = Object.entries(scores.d.u).filter(([id]) => users[id] && !users[id].sus).map(([id, q]) => ({ id, nom: users[id].nom, ...q })), H = L.filter(q => !q.triche && q.argent !== undefined), c = concours.d;
+      const big = L.map(q => { const e = Object.entries(q.pr || {}).sort((x, y) => y[1][0] - x[1][0])[0]; return e && { id: q.id, nom: q.nom, sp: e[0], w: e[1][0], cm: e[1][1] }; }).filter(Boolean).sort((x, y) => y.w - x.w);
+      const esp = FISH.map(f => { let b = null; for (const q of L) { const v = q.pr && q.pr[f.id]; if (v && (!b || v[0] > b.w)) b = { sp: f.id, nom: q.nom, w: v[0], cm: v[1], ...(q.id === u.id ? { moi: 1 } : {}) }; } return b; }).filter(Boolean), sem = rankWeek(c.sem);
+      return send(200, {
+        argent: topN(H.slice().sort((x, y) => y.argent - x.argent), u.id, q => ({ nom: q.nom, v: q.argent })), niveau: topN(H.slice().sort((x, y) => y.lv - x.lv || y.argent - x.argent), u.id, q => ({ nom: q.nom, v: q.lv })), especes: topN(H.slice().sort((x, y) => y.esp - x.esp), u.id, q => ({ nom: q.nom, v: q.esp })),
+        gros: topN(big, u.id, q => ({ nom: q.nom, sp: q.sp, w: q.w, cm: q.cm })), parEspece: esp, semaine: { ...topN(sem, u.id, q => ({ nom: users[q.id].nom, sp: q.sp, w: q.w, cm: q.cm, r: q.r })), id: c.sem.id, reste: Math.max(0, c.sem.fin - now()), prix: reglages.d.prix, exclu: !!cheatOn(u) },
+        historique: c.hist.map(h => ({ id: h.id, g: h.g.map(({ u: _, ...g }) => g) })), trophees: c.tro[u.id] || [], boite: c.boite[u.id] || []
+      });
+    }
+    case 'POST prix': { // l'identifiant du prix est noté dans la sauvegarde avant d'être retiré de la boîte : jamais crédité deux fois
+      const u = need(a), b = await body(req, 1024), box = concours.d.boite[u.id] || [], x = box.find(q => q.id === b.id); if (!x) throw err(404, 'Ce prix a déjà été réclamé.');
+      const r = getSave(u.id); if (!r.data) throw err(409, "Commence d'abord une partie."); if (b.rev !== r.rev) return send(409, { erreur: 'Ta partie a changé, réessaie.', rev: r.rev });
+      let argent = 0; r.prix = r.prix || []; if (!r.prix.includes(x.id)) { r.data.money = Math.min(1e12, Math.round(r.data.money + x.argent)); r.prix.push(x.id); r.rev++; r.at = now(); putSave(u.id, r); summary(u, r.data, r.triche); argent = x.argent; }
+      concours.d.boite[u.id] = box.filter(q => q.id !== x.id); if (!concours.d.boite[u.id].length) delete concours.d.boite[u.id]; concours.save(); audit(u.nom, 'prix réclamé', x.id, String(argent)); return send(200, { ok: true, argent, rev: r.rev, money: r.data.money });
+    }
+    /* ---- gestion ---- */
+    case 'GET admin/joueurs': { const u = need(a, 'moderateur'), ad = u.role === 'admin', on = new Set([...wss.clients].map(w => w.uid));
+      return send(200, { moi: u.id, joueurs: Object.values(users).map(x => { const q = scores.d.u[x.id] || {}; return { id: x.id, nom: x.nom, role: x.role, sus: x.sus, cree: x.cree, vu: x.vu, enLigne: on.has(x.id), ...(ad ? { argent: q.argent ?? null, lv: q.lv ?? null, triche: !!q.triche } : {}) }; }).sort((x, y) => y.enLigne - x.enLigne || y.vu - x.vu), ...(ad ? { ins: reglages.d.ins, code: reglages.d.code, prix: reglages.d.prix } : {}) }); }
+    case 'GET admin/journal': { need(a, 'admin'); let l = []; try { l = fs.readFileSync(file('journal.log'), 'utf8').trim().split('\n').slice(-100).reverse().map(x => { try { return JSON.parse(x); } catch { return null; } }).filter(Boolean); } catch { } return send(200, { journal: l }); }
+    case 'POST admin/expulser': case 'POST admin/suspendre': case 'POST admin/role': case 'POST admin/mot-de-passe': case 'POST admin/supprimer': {
+      const what = p.slice(6), u = need(a, ['expulser', 'suspendre'].includes(what) ? 'moderateur' : 'admin'), b = await body(req, 4096), x = typeof b.id === 'string' && Object.hasOwn(users, b.id) ? users[b.id] : null;
+      if (!x) throw err(404, 'Compte introuvable'); if (u.role === 'moderateur' && x.role !== 'joueur') throw err(403, "Un modérateur ne peut agir que sur les joueurs."); if (x === u && what !== 'role') throw err(422, 'Tu ne peux pas faire ça sur ton propre compte.');
+      const last = x.role === 'admin' && !x.sus && admins().length <= 1;
+      if (what === 'expulser') { revoke(x.id); drop(x.id, 4003); }
+      else if (what === 'suspendre') { const v = b.oui !== false; if (v && last) throw err(422, 'Impossible : c\'est le dernier admin.'); x.sus = v; comptes.save(); if (v) { revoke(x.id); drop(x.id, 4003); } audit(u.nom, v ? 'suspension' : 'réactivation', x.nom); return send(200, { ok: true }); }
+      else if (what === 'role') { if (!ROLES.includes(b.role)) throw err(422, 'Rôle inconnu'); if (last && b.role !== 'admin') throw err(422, 'Impossible : c\'est le dernier admin.'); if (x.role !== b.role) { const old = x.role; x.role = b.role; comptes.save(); revoke(x.id, x === u ? a.h : undefined); drop(x.id, 4003); audit(u.nom, 'rôle', x.nom, old + ' -> ' + b.role); } return send(200, { ok: true }); }
+      else if (what === 'mot-de-passe') { const n = crypto.randomBytes(9).toString('base64url'); Object.assign(x, await hashPw(n), { must: true }); comptes.save(); revoke(x.id); drop(x.id, 4003); audit(u.nom, 'mot de passe réinitialisé', x.nom); return send(200, { ok: true, temporaire: n }); }
+      else { if (last) throw err(422, 'Impossible : c\'est le dernier admin.'); revoke(x.id); drop(x.id, 4003); delete users[x.id]; byKey.delete(x.key); comptes.save(); delete scores.d.u[x.id]; scores.save(); for (const k of ['boite', 'tro']) delete concours.d[k][x.id]; delete concours.d.sem.e[x.id]; concours.save(); for (const f of [savF(x.id), savB(x.id)]) fs.rmSync(f, { force: true }); }
+      audit(u.nom, what, x.nom); return send(200, { ok: true });
+    }
+    case 'POST admin/reglages': { const u = need(a, 'admin'), b = await body(req, 4096), d = reglages.d;
+      if (b.ins !== undefined) { if (!INS.includes(b.ins)) throw err(422, 'Réglage inconnu'); const code = b.code === undefined ? d.code : String(b.code).trim(); if (b.ins === 'code' && (code.length < 4 || code.length > 64)) throw err(422, "Le code d'inscription doit avoir de 4 à 64 caractères."); d.ins = b.ins; d.code = code; }
+      if (b.prix !== undefined) { if (!Array.isArray(b.prix) || b.prix.length !== 3 || !b.prix.every(n => Number.isInteger(n) && n >= 0 && n <= 1e7)) throw err(422, 'Les prix doivent être entre 0 et 10 000 000 $.'); d.prix = b.prix; }
+      reglages.save(); audit(u.nom, 'réglages', d.ins, d.prix.join('/')); return send(200, { ok: true, ins: d.ins, code: d.code, prix: d.prix }); }
+  }
+  throw err(404, 'Introuvable');
+}
+const rate = new Map();
+
+/* ---- relais multijoueur : le nom et le rôle viennent du compte, jamais du client ---- */
+const wss = new WebSocketServer({ noServer: true, maxPayload: 4096 });
+const rooms = new Map(); let seq = 0;
+server.on('upgrade', (req, sock, head) => {
+  const no = c => { sock.write(`HTTP/1.1 ${c} Refused\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`); sock.destroy(); };
+  sock.on('error', () => { });
+  if (req.url.split('?')[0] !== '/ws') return no(404); if (!sameOrigin(req)) return no(403);
+  const a = auth(req); if (!a || a.u.must) return no(401); if (wss.clients.size >= MAX_CLIENTS) return no(503);
+  drop(a.u.id, 4001); // un seul personnage par compte : la nouvelle fenêtre prend la place
+  wss.handleUpgrade(req, sock, head, ws => {
+    ws.uid = a.u.id; ws.sh = a.h; ws.id = (++seq).toString(36).padStart(6, '0') + crypto.randomBytes(3).toString('hex'); ws.room = null; ws.state = null; ws.alive = true; ws.tokens = 60; ws.last = Date.now();
+    ws.on('pong', () => { ws.alive = true; }); ws.on('error', () => { }); ws.on('close', () => leave(ws));
+    ws.on('message', raw => {
+      const t = Date.now(); ws.tokens = Math.min(60, ws.tokens + (t - ws.last) * .03); ws.last = t; if (--ws.tokens < 0) return ws.tokens < -200 ? ws.close(1008) : undefined;
+      let m; try { m = JSON.parse(raw); } catch { return; } if (!isObj(m) || ws.readyState !== 1) return;
+      if (m.t === 'join') { const name = String(m.room || '').slice(0, 40).replace(/[^\w-]/g, '') || 'commun'; leave(ws); const r = rooms.get(name) || new Set(); if (r.size >= MAX_ROOM) return say(ws, { t: 'full' }); rooms.set(name, r); r.add(ws); r.dirty = true; ws.room = name; ws.state = null; say(ws, { t: 'joined', id: ws.id }); }
+      else if (m.t === 'state' && ws.room && isObj(m.s)) { const u = users[ws.uid]; ws.state = { ...m.s, n: u.nom, role: u.role }; rooms.get(ws.room).dirty = true; }
+    });
+  });
+});
+const say = (ws, o) => { if (ws.readyState === 1 && ws.bufferedAmount < 262144) ws.send(typeof o === 'string' ? o : JSON.stringify(o)); };
+function leave(ws) { const r = rooms.get(ws.room); if (!r) return; r.delete(ws); r.dirty = true; if (!r.size) rooms.delete(ws.room); ws.room = null; }
+function drop(uid, code, h) { for (const w of wss.clients) if (w.uid === uid && (!h || w.sh === h)) { leave(w); w.close(code); setTimeout(() => w.terminate(), 2000).unref(); } }
+setInterval(() => { for (const r of rooms.values()) if (r.dirty) { r.dirty = false; const msg = JSON.stringify({ t: 'peers', p: [...r].map(w => [w.id, w.state]) }); for (const w of r) say(w, msg); } }, 1000 / HZ);
+setInterval(() => { for (const w of wss.clients) { const s = sessions.d.s[w.sh]; if (!s) { w.close(4003); continue; } s.v = now(); if (!w.alive) { w.terminate(); continue; } w.alive = false; w.ping(); } sessions.soon(30e3); }, 25e3);
+
+/* ---- démarrage ---- */
+const flush = () => { for (const s of [comptes, sessions, scores, concours]) try { s.flush(); } catch { } };
+for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => { flush(); process.exit(0); });
+setInterval(() => comptes.soon(), 300e3).unref();
+(async () => {
+  if (!admins().length) {
+    const nom = E.ADMIN_UTILISATEUR || 'admin', given = pwOk(E.ADMIN_MOT_DE_PASSE), pw = given ? E.ADMIN_MOT_DE_PASSE : crypto.randomBytes(12).toString('base64url');
+    if (!NOM.test(nameOf(nom))) { console.error('ADMIN_UTILISATEUR invalide : 3 à 16 lettres, chiffres, tirets ou soulignés.'); process.exit(1); }
+    if (E.ADMIN_MOT_DE_PASSE && !given) console.error('ADMIN_MOT_DE_PASSE ignoré : il faut au moins 8 caractères.');
+    if (byKey.has(keyOf(nom))) { console.error(`Aucun admin actif et le compte « ${nom} » existe déjà. Choisis un autre ADMIN_UTILISATEUR.`); process.exit(1); }
+    const u = await addUser(nom, pw, 'admin', !given); audit('serveur', 'premier admin', u.nom);
+    console.log(given ? `Compte admin « ${u.nom} » créé.` : `\n==================================================\n Compte admin créé\n Nom : ${u.nom}\n Mot de passe temporaire : ${pw}\n Affiché une seule fois. À changer à la connexion.\n==================================================\n`);
+  }
+  server.listen(PORT, () => console.log(`L'appât du gain : http://0.0.0.0:${PORT}`));
+})();

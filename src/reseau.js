@@ -14,7 +14,13 @@ self.PECHE_WS = async () => {
       else if (m.t === 'full') { conn(false); setTimeout(() => ws.readyState === 1 && join(), 4000); }
       else if (m.t === 'peers' && me) subs.peers.forEach(f => f({ peers: m.p.map(([peer, presence]) => ({ peer, presence: presence || {}, kind: 'user', sameTab: peer === me })) }));
     };
-    ws.onclose = () => { if (up) conn(false); setTimeout(open, Math.min(10000, 800 * 1.6 ** tries++)); };
+    ws.onclose = e => {
+      if (up) conn(false);
+      // 4001 : compte ouvert dans une autre fenêtre ; 4003 : déconnecté, expulsé ou suspendu
+      if (e.code === 4001 || e.code === 4003) { self.PECHE_FIN && self.PECHE_FIN(e.code); return; }
+      if (++tries % 4 === 0) fetch('/api/moi').then(r => { if (r.status === 401) self.PECHE_FIN && self.PECHE_FIN(4003); }, () => { });
+      setTimeout(open, Math.min(10000, 800 * 1.6 ** tries));
+    };
   }
   open();
   const make = name => {

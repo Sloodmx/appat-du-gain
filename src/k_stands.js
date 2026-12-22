@@ -55,8 +55,8 @@ function stTick(dt){
         o.fish=null}
     }else{
       u.tipG.rotation.x=lerp(u.tipG.rotation.x,-.06,dt*4);u.arm.rotation.z=0;if(u.gold)u.gold.emissiveIntensity=0;
-      const pas=l.m==='flotteur'||l.m==='fond'?.3:l.id==='mouche'?.25:.08;
-      const f=stAt(o,()=>Math.random()<dt*.085*Math.min(1.6,odds().sum)*spot(o.lx,o.lz)*pas*(S.own.casque?1.1:1)?newFish():null);
+      const pas=l.m==='flotteur'||l.m==='fond'?.3:l.v&&l.v[0]===0?.25:.08;
+      const f=stAt(o,()=>Math.random()<dt*.085*Math.min(1.6,odds().sum)*spot(o.lx,o.lz)*pas*(S.own.casque?1.1:1)*(S.own.thermos&&(S.hour>=20||S.hour<8)?1.12:1)*(S.own.amorce?1.4:1)?newFish():null);
       if(f&&(!l.q||S.qty[l.id]>0)){if(l.q){S.qty[l.id]--;hotbar()}o.fish=f;o.ft=S.own.treuil?9:S.own.grelot2?60:S.own.grelot?40:22;
         if(S.own.grelot||S.own.grelot2){sfx('bell');toast(`Grelot ! Ça mord sur le support ${o.n}.`,3200)}}
     }

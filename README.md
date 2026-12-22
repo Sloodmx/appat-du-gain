@@ -2,38 +2,70 @@
 
 A 3D first-person fishing game that runs in the browser, with online multiplayer. The game itself is in Quebec French.
 
-Eight maps, 42 fish species, 14 boats, 7 vehicles, a fish market, quests, tournaments, and a casino that uses in-game money only. Keyboard and mouse, gamepad, or touch.
+Large open maps with hidden ponds, licences, boats, vehicles, missions, secrets, a weekly contest, and a casino that uses in-game money only. Keyboard and mouse, gamepad, or touch.
 
-## Run it
+## Install
 
 ```bash
+mkdir -p data && sudo chown 1000:1000 data
 docker compose up -d
+docker logs appat-du-gain
 ```
 
-Then open `http://SERVER-IP:8420`. The image is built for `linux/amd64` and `linux/arm64`.
-
-If the package is private, log in first with a token that has the `read:packages` scope:
+If you set no admin credentials, the first start creates an `admin` account and prints a temporary password once in the logs. You must change it at first sign-in. To choose your own, put this in a `.env` file next to `docker-compose.yml` before the first start, then delete the password from it:
 
 ```bash
-docker login ghcr.io -u YOUR_GITHUB_USERNAME
+ADMIN_UTILISATEUR=YourName
+ADMIN_MOT_DE_PASSE=a-long-password
 ```
+
+If the package is private, log in first with a token that has the `read:packages` scope: `docker login ghcr.io -u YOUR_GITHUB_USERNAME`.
 
 ## Play with friends
 
-Everyone opens the same address, presses **U**, and enters the same room code. No account is needed. **B** boards a friend's boat, **L** asks for or hands over the helm.
+Everyone signs in, opens the friends panel (**U**) and enters the same room code. **B** boards a friend's boat, **L** asks for or hands over the helm.
 
-Behind a reverse proxy, forward WebSockets on `/ws` and use HTTPS, which browsers require for gamepads.
+## Accounts and roles
+
+Everything except the sign-in page requires an account.
+
+| Role | Can do |
+| --- | --- |
+| `joueur` | Play, manage their own account |
+| `moderateur` | Also kick and suspend players |
+| `admin` | Also change roles, reset passwords, delete accounts, control sign-ups, set contest prizes, read the log, use the in-game admin tools |
+
+Admins manage players in the game, under **Compte**. The last active admin cannot be removed.
 
 ## Configuration
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
+| `ADMIN_UTILISATEUR`, `ADMIN_MOT_DE_PASSE` | none | First admin, used only when no active admin exists |
+| `INSCRIPTIONS` | `ouvertes` | Sign-ups at first start: `ouvertes`, `code` or `fermees`. Later changes are made in the game |
+| `CODE_INSCRIPTION` | none | Code required when `INSCRIPTIONS=code` |
+| `TRUST_PROXY` | `0` | Number of reverse proxies in front. Needed for per-visitor rate limits. Leave at `0` if the port is reachable directly |
+| `ORIGINES` | none | Extra allowed origins, comma separated. Needed only if your proxy rewrites the `Host` header |
+| `DATA_DIR` | `/data` | Data folder |
+| `TZ_JEU` | `America/Toronto` | Time zone of the weekly contest |
 | `PORT` | `8420` | Listening port |
-| `MAX_JOUEURS` | `12` | Players per room |
-| `MAX_CONNEXIONS` | `100` | Total connections |
-| `MAX_PAR_IP` | `100` | Connections per IP address |
+| `MAX_JOUEURS`, `MAX_CONNEXIONS`, `MAX_COMPTES` | `12`, `100`, `500` | Players per room, connections, accounts |
 
-The server stores nothing. Each player's progress is saved in their own browser.
+## Behind a reverse proxy
+
+Use HTTPS: the session cookie is marked `Secure` when the proxy sends `X-Forwarded-Proto: https`. Keep the original `Host` header and forward WebSockets on `/ws`. With one proxy, set `TRUST_PROXY=1`.
+
+## Data and backups
+
+Everything is in `./data`: accounts, sessions, saves, scores, contest and log. Back up that folder. Files are written atomically and the previous version of each is kept as `.bak.json`.
+
+## Weekly contest
+
+It runs Monday 00:00 to Sunday 23:59 in `TZ_JEU`. Each player's best fish counts, as a percentage of the species' maximum weight. The top three win in-game money and a trophy. If the server is off at midnight, the week closes at the next start.
+
+## What the server can and cannot enforce
+
+Accounts, roles, sign-ups, names shown online, contest closing and prizes are enforced by the server. The game itself runs in the player's browser, so the server only rejects impossible saves and catches. Someone technical could still give themselves plausible money or fish in their own save. They cannot reach anyone else's account.
 
 ## Development
 

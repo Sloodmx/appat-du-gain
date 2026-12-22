@@ -12,6 +12,8 @@ ENV NODE_ENV=production
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/public ./public
 COPY server ./server
+RUN mkdir -p /data && chown node:node /data
+VOLUME /data
 USER node
 EXPOSE 8420
 HEALTHCHECK --interval=30s --timeout=4s CMD wget -qO- http://127.0.0.1:8420/health || exit 1

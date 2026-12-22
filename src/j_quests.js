@@ -73,7 +73,7 @@ function qtDaily(){
     if(k==='sp'){const f=pk(fs);a=f.id;g=f.r>.9?4:f.r>.55?3:2;h=1.2}
     else if(k==='gros'){const mx=byId(RODS,S.rod).kg*.55;a=Math.max(.5,Math.round(mx*(.45+R()*.4)*2)/2);h=1.15}
     else if(k==='poids'){a=pk(near);const f=FISH.filter(o=>o.pl.includes(a)&&o.wd<3&&hasP(o.id)).concat(F.perchaude),m=f.reduce((s,o)=>s+o.r*(o.w[0]+(o.w[1]-o.w[0])*.15),0)/f.reduce((s,o)=>s+o.r,0);g=Math.max(2,Math.round(m*6))}
-    else if(k==='leurre'){const o=LURES.filter(o=>o.lv<=lv&&o.price<=60+lv*25&&Object.keys(F).some(i=>hasP(i)&&(F[i].like[o.id]||0)>.7&&F[i].pl.some(p=>pls.includes(p))&&F[i].wd<20));a=pk(o).id;g=3;h=1.1}
+    else if(k==='leurre'){const o=LURES.filter(o=>o.lv<=lv&&o.price<=60+lv*25&&Object.keys(F).some(i=>hasP(i)&&lureAff(F[i],o)>.7&&F[i].pl.some(p=>pls.includes(p))&&F[i].wd<20));a=pk(o).id;g=3;h=1.1}
     else if(k==='rel'){g=3+Math.floor(R()*3);h=.8}
     else if(k==='vente'){g=Math.round((60+18*lv**1.9)/10)*10}
     else if(k==='nuit'||k==='fosse'){g=3+Math.floor(R()*2)}

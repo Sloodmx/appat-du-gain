@@ -51,7 +51,6 @@ h1,h2,h3,p{margin:0}h1,h2,h3{font-family:var(--head);line-height:1.05}
 #pow{left:50%;bottom:140px;width:240px;margin-left:-120px}#pow .bar{height:14px;border-radius:7px}
 #fight{left:50%;bottom:140px;width:min(440px,calc(100vw - 32px));transform:translateX(-50%);background:#0b2f36d9;border-radius:10px;padding:12px 16px 14px;text-shadow:none}
 #fight .r{display:flex;justify-content:space-between;font-weight:600;font-size:15px}#fight .bar{height:15px;border-radius:8px;margin:4px 0 9px;background:#ffffff2b}
-#cue{display:block;text-align:center;font:800 40px/1 var(--head);border-radius:8px;padding:6px;margin:-2px 0 8px;color:#062a22;background:#6fe08a}#cue.stop{background:#ff4b4b;color:#fff}
 #fname{font:700 22px/1.1 var(--head)}
 #hot{position:fixed;z-index:6;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:5px;max-width:calc(100vw - 32px);overflow-x:auto;padding:3px}
 #hot button{flex:none;width:76px;height:76px;padding:2px;background:#0b2f36b8;position:relative;border:2px solid #fff3;color:#fff}
@@ -59,7 +58,8 @@ h1,h2,h3,p{margin:0}h1,h2,h3{font-family:var(--head);line-height:1.05}
 #hot img{width:66px;height:46px;object-fit:contain;display:block;margin:auto;pointer-events:none}#hot span{font-size:13px;font-weight:600;display:block;line-height:1}
 #sonar{position:fixed;z-index:5;left:16px;top:70px;width:190px;background:#04222b;border:4px solid #20393f;border-radius:8px;color:#bff5e6;font-size:14px;font-weight:600;overflow:hidden}
 #sonar canvas{display:block;width:100%}#sonar div{padding:4px 8px 6px;line-height:1.25}
-#goal{left:16px;top:58px;max-width:300px;font-size:15px;font-weight:600;color:#ffe27a}#sonar{top:100px!important}.lock #nav{gap:0 10px}.lock #nav button{background:none;min-height:23px;padding:0 2px;font-size:14px;text-shadow:0 1px 3px #000;min-width:92px;text-align:right}.touch #goal{display:none}
+#goal{left:16px;top:58px;max-width:300px;font-size:15px;font-weight:600;color:#ffe27a}#sonar{top:100px!important}.touch #goal{display:none}
+#nav{display:none!important}.menu #nav{display:grid!important}#mhint{right:16px;top:88px;font-size:14px;font-weight:600;opacity:.8}#mbtn{display:none;position:fixed;z-index:6;right:16px;top:88px;background:#0b2f36cc;color:#fff}.touch #mbtn{display:block}.touch.menu #nav{top:140px!important;right:16px!important;grid-template-columns:auto auto!important}
 #mm{position:fixed;z-index:5;left:14px;bottom:14px;width:150px;text-align:center;pointer-events:none}#mini{display:block;width:150px;height:150px;border-radius:50%;border:4px solid #20393f}#zone{position:absolute;left:0;right:0;bottom:158px;color:#fff;font:700 18px/1.05 var(--head);text-shadow:0 1px 4px #000c}
 #nav{grid-template-columns:auto auto}@media(max-width:1000px) and (min-height:561px){#nav button{font-size:14px;padding:4px 9px;min-height:38px}}
 .touch #mm{left:16px;bottom:auto;top:70px;width:104px}.touch #mini{width:104px;height:104px}.touch #zone{bottom:-34px}.touch #sonar{left:130px}
@@ -77,8 +77,9 @@ h1,h2,h3,p{margin:0}h1,h2,h3{font-family:var(--head);line-height:1.05}
 <div id="hud" class="hide">
   <div class="hud" id="tl"><b id="place"></b><span id="clock"></span></div>
   <div class="hud" id="tr"><div id="cash"></div><div id="lvl"></div><div class="bar"><i id="xpb"></i></div></div>
+  <div class="hud" id="mhint"></div><button id="mbtn">Menu</button>
   <nav id="nav">
-    <button data-open="shop">Boutique<kbd>I</kbd></button><button data-open="market">Marché<kbd>V</kbd></button><button data-open="map">Carte<kbd>M</kbd></button><button data-open="log">Carnet<kbd>C</kbd></button><button data-open="quests">Défis<kbd>J</kbd></button><button data-open="casino">Casino<kbd>N</kbd></button><button data-open="amis">Amis<kbd>U</kbd></button><button data-open="set">Réglages<kbd>R</kbd></button><button data-open="opt">Aide<kbd>H</kbd></button><button id="boatb">Quai<kbd>B</kbd></button><button id="vehb">Véhicule<kbd>T</kbd></button>
+    <button data-open="shop">Boutique<kbd data-c="KeyI">I</kbd></button><button data-open="market">Marché<kbd data-c="KeyV">V</kbd></button><button data-open="map">Carte<kbd data-c="KeyM">M</kbd></button><button data-open="log">Carnet<kbd data-c="KeyC">C</kbd></button><button data-open="quests">Défis<kbd data-c="KeyJ">J</kbd></button><button data-open="casino">Casino<kbd data-c="KeyN">N</kbd></button><button data-open="amis">Amis<kbd data-c="KeyU">U</kbd></button><button data-open="set">Réglages<kbd data-c="KeyR">R</kbd></button><button data-open="opt">Aide<kbd data-c="KeyH">H</kbd></button><button id="boatb">Quai<kbd data-c="KeyB">B</kbd></button><button id="vehb">Véhicule<kbd data-c="KeyT">T</kbd></button>
   </nav>
   <div class="hud" id="cross"></div>
   <div class="hud" id="msg" role="status"></div>
@@ -86,7 +87,7 @@ h1,h2,h3,p{margin:0}h1,h2,h3{font-family:var(--head);line-height:1.05}
   <div class="hud" id="hint"></div>
   <div class="hud hide" id="pow"><div class="bar"><i id="powb"></i></div></div>
   <div class="hud hide" id="fight">
-    <b id="cue">MOULINE</b><div class="r"><span id="fname">Ça mord !</span><span id="fdist"></span></div>
+    <div class="r"><span id="fname">Ça mord !</span><span id="fdist"></span></div>
     <div class="r"><span>Tension de la ligne</span><span id="ften"></span></div><div class="bar"><i id="tenb"></i></div>
     <div class="r"><span>Énergie du poisson</span></div><div class="bar"><i id="stab" style="background:#7fe0d0"></i></div>
     <div class="r"><span>Solidité de la prise</span></div><div class="bar"><i id="hokb" style="background:#ffd23f"></i></div>
@@ -284,7 +285,7 @@ const EXTRAS=[
 {id:'g4',n:'Chambre froide 2 000 kg',price:28000,lv:15,cap:2000,d:"Louée chez Marcel. Il ne pose pas de questions."},
 {id:'casque',n:'Casquette chanceuse',price:1200,lv:6,d:"10 % plus de touches. Personne ne sait pourquoi."},
 {id:'gants',n:'Gants de combat',price:2200,lv:9,d:"La ligne encaisse 12 % de plus avant de casser."},
-{id:'porte1',n:'Porte-canne de quai',price:75,lv:1,d:"Lance ta ligne, appuie sur O : la canne pêche toute seule pendant que tu fais autre chose."},
+{id:'porte1',n:'Porte-canne de quai',price:75,lv:1,d:"Lance ta ligne, pose la canne dessus : elle pêche toute seule pendant que tu fais autre chose."},
 {id:'porte2',n:'Deuxième porte-canne',price:450,lv:4,d:"Une canne de plus qui travaille pour toi."},
 {id:'porte3',n:'Troisième porte-canne',price:2400,lv:8,d:"Trois lignes à l'eau en plus de la tienne."},
 {id:'porte4',n:'Râtelier complet',price:9000,lv:12,d:"Quatre supports. Le quai t'appartient."},

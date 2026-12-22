@@ -14,7 +14,8 @@ function ntVeh(a,list){if(!Array.isArray(a)||!list.some(o=>o.id===a[0]))return n
 function ntClean(o){ // null si l'état est inutilisable
   if(!o||typeof o!=='object'||!ntHAS(PLACES,o.p))return null;
   const x=ntNum(o.x,-600,600),y=ntNum(o.y,-20,250),z=ntNum(o.z,-600,600);if(x===null||y===null||z===null)return null;
-  const s={n:ntName(o.n)||'Pêcheur',look:ntInt(o.look,0,7)??0,p:o.p,x,y,z,w:ntNum(o.w,-1e5,1e5)??0,st:ntST.includes(o.st)?o.st:'idle',b:ntVeh(o.b,BOATS),v:ntVeh(o.v,VEHICLES),r:ntId(o.r),s:ntInt(o.s,0,8)??0,l:null,c:null,t:null,q:null,ask:null,give:null,took:null};
+  const s={n:ntName(o.n)||'Pêcheur',look:ntInt(o.look,0,7)??0,p:o.p,x,y,z,w:ntNum(o.w,-1e5,1e5)??0,st:ntST.includes(o.st)?o.st:'idle',b:ntVeh(o.b,BOATS),v:ntVeh(o.v,VEHICLES),r:ntId(o.r),s:ntInt(o.s,0,8)??0,l:null,c:null,t:null,q:null,ask:null,give:null,took:null,in:o.in===1};
+  if(s.in){s.b=s.v=s.r=s.l=null;if(Math.abs(x)>9||Math.abs(z)>7)return null}
   if(Array.isArray(o.l)){const l=[ntNum(o.l[0],-700,700),ntNum(o.l[1],-120,60),ntNum(o.l[2],-700,700)];if(!l.includes(null))s.l=l}
   if(Array.isArray(o.c)&&ntHAS(F,o.c[0])){const f=F[o.c[0]],w=ntNum(o.c[1],0,f.w[1]*1.2),cm=ntNum(o.c[2],0,2000),k=ntInt(o.c[3],0,1e9);if(w!==null&&cm!==null&&k!==null)s.c=[f.id,w,cm,k]}
   if(Array.isArray(o.t)){const d=ntInt(o.t[0],1,1e6),h=ntNum(o.t[1],0,24);if(d!==null&&h!==null&&ntWX.includes(o.t[2]))s.t=[d,h,o.t[2]]}
@@ -55,7 +56,7 @@ function ntPeers(ch){
       if(s.q&&(!o.q||o.q[1]!==s.q[1])&&t-(q.qT||-9)>.8){q.qT=t;toast(`${s.n} : ${ntPH[s.q[0]]}`,2600);q.say=ntPH[s.q[0]];q.sayT=t+4.5}}
     if(s.t)q.tT=t;
     q.raw=p.presence;q.s=s;q.first=false;for(const k of['id','n','look','p','b','v','r'])if(k!=='id')q[k]=s[k];
-    const e=s.b||s.v,L=q.snaps,a=L[L.length-1],n={t,x:s.x,y:s.y,z:s.z,w:s.w,e:e?e.slice():null,l:s.l,p:s.p};
+    const e=s.b||s.v,L=q.snaps,a=L[L.length-1],n={t,x:s.x,y:s.y,z:s.z,w:s.w,e:e?e.slice():null,l:s.l,p:s.p+(s.in?'*':'')};
     if(a&&(a.p!==n.p||Math.hypot(a.x-n.x,a.z-n.z)>40||(a.e&&a.e[0])!==(n.e&&n.e[0])))L.length=0; // téléporté : pas de glissade
     else if(a&&t-a.t>.45)a.t=t-.12;
     L.push(n);if(L.length>8)L.shift();
@@ -80,7 +81,7 @@ function ntSend(){
   const t=ntNow();if(!ntRoom||!NET.on||!NET.me||t-ntSentT<.1)return;let g;try{g=G.net()}catch(e){return}if(!g)return;
   const r=(v,k)=>Math.round((+v||0)*k)/k,en=a=>a?[a[0],r(a[1],100),r(a[2],100),r(a[3],1000),r(a[4],10)]:null;
   const s={n:ntCfg.n,look:ntCfg.look,p:g.p,x:r(g.x,100),y:r(g.y,100),z:r(g.z,100),w:r(g.w,50),st:g.st||'idle',b:en(g.b),v:en(g.v),r:g.r||null,s:g.r?NET.seat:0,l:g.l?g.l.map(v=>r(v,20)):null,c:g.c||null,q:ntMine.q,ask:ntMine.ask,give:ntMine.give,took:ntMine.took,
-    t:ntHost()===NET.me?[g.d,r(g.h,20),g.we]:null};
+    in:g.in?1:0,t:ntHost()===NET.me?[g.d,r(g.h,20),g.we]:null};
   const j=JSON.stringify(s);if(j===ntSent&&!((ntMine.ask||ntMine.give)&&t-ntSentT>.35))return;ntSent=j;ntSentT=t;
   ntRoom.presence(s).catch(()=>{ntSent=''});
 }
@@ -104,6 +105,7 @@ const ntSeats=(kind,id,eng)=>{let a=null;try{a=kind==='b'?boatSeats(id):eng&&eng
 function ntFeet(eng,kind,id,seat,out){const a=ntSeats(kind,id,eng),s=a[Math.min(seat,a.length-1)];eng.updateMatrixWorld(true);return eng.localToWorld(out.set(s[0],s[1],s[2]))}
 function ntDraw(q,dt,t){
   const v=q.view||ntView(q),s=q.s,o=ntPose(q);if(!o)return;q.pose=o;
+  {const sc=s.in?IN.scene:W.scene;if(!sc||s.in!==IN.on){v.g.visible=false;if(v.eng)v.eng.visible=false;v.lx=undefined;return}v.g.visible=true;if(v.eng)v.eng.visible=true;if(v.g.parent!==sc)sc.add(v.g)}
   if(v.look!==s.look){v.look=s.look;if(v.av)v.g.remove(v.av);try{v.av=avatarMesh(s.look)}catch(e){v.av=new THREE.Mesh(new THREE.CapsuleGeometry(.25,1.1,4,10).translate(0,.8,0),ntBobM)}v.g.add(v.av);v.anim=''}
   const e=o.e,kind=s.b?'b':s.v?'v':'',ek=e?kind+e[0]:'';
   if(v.ek!==ek){ntFree(v.eng);v.eng=null;v.ek=ek;if(ek)try{v.eng=kind==='b'?boatMesh(e[0]):vehicleMesh(e[0]);W.scene.add(v.eng)}catch(x){v.eng=null}}
@@ -123,7 +125,7 @@ function ntDraw(q,dt,t){
   if(v.av){v.av.position.copy(p);v.av.rotation.y=yaw;
     const fish=s.st==='water'||s.st==='fight'||s.st==='fly',an=s.st==='catch'?'cheer':s.st==='charge'||s.st==='fly'?'cast':s.st==='fight'||s.st==='water'?'reel':q.sayT>t?'wave':v.eng&&Math.abs(e[4])>.3||seated?'drive':ride?'sit':v.eng?'idle':v.sp>4.6?'run':v.sp>.4?'walk':'idle';
     const u=v.av.userData;if(an!==v.anim){v.anim=an;u.play&&u.play(an)}u.tick&&u.tick(dt);
-    v.rod.visible=!seated&&!(v.eng&&an==='drive');
+    v.rod.visible=!s.in&&!seated&&!(v.eng&&an==='drive');
     if(v.rod.visible){const sn=Math.sin(yaw),cs=Math.cos(yaw),up=s.st==='fight'?.75:s.st==='charge'?1.9:1.05;
       v.rod.position.set(p.x+cs*.24-sn*.34,p.y+1.08,p.z-sn*.24-cs*.34);v.rod.rotation.set(up-Math.PI/2,yaw,0,'YXZ');
       const tip=ntQ.set(0,2.1,0).applyEuler(v.rod.rotation).add(v.rod.position);
@@ -213,7 +215,7 @@ const NET={ready:false,on:false,peers:new Map(),me:null,seat:1,askFrom:null,phra
     else if(a==='enter')NET.setCode(inp('ntcode'));else if(a==='lobby')NET.setCode('');
     else if(a==='new'){const A='abcdefghjkmnpqrstuvwxyz23456789';let c='';for(const v of crypto.getRandomValues(new Uint8Array(6)))c+=A[v%A.length];NET.setCode(c)}
     else if(a==='copy'){const done=t=>{ntMsg=t;ntRefresh()};try{navigator.clipboard.writeText(ntCfg.code.toUpperCase()).then(()=>done('Code copié.'),()=>done('Copie refusée. Note le code à la main.'))}catch(e){done('Copie refusée. Note le code à la main.')}}
-    else if(a==='join'||a==='board'){const q=NET.peers.get(id);if(q){closePanel();if(a==='join')G.visit(q.s.p,q.s.x,q.s.z);else{NET.pickSeat(id);if(NET.seat)G.board(id);else toast("Il n'y a plus de place à bord",1800)}}}
+    else if(a==='join'||a==='board'){const q=NET.peers.get(id);if(q){closePanel();if(a==='join')G.visit(q.s.p,q.s.x,q.s.z,q.s.in);else{NET.pickSeat(id);if(NET.seat)G.board(id);else toast("Il n'y a plus de place à bord",1800)}}}
     ntRefresh()}
 };
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-net]');if(b)NET.act(b.dataset.net,b.dataset.id)});

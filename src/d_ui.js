@@ -1,5 +1,9 @@
 /* ============ ÉTAT, ÉCONOMIE ============ */
 const $=id=>document.getElementById(id);
+// Mode admin : seule l'empreinte du code est ici, jamais le code.
+const ADH='1luodjt1ahkf8g',adHash=t=>{let a=0x9e3779b9,b=0x41c6ce57;const s='quai-'+t+'-appat';for(let n=0;n<60000;n++)for(let i=0;i<s.length;i++){const c=s.charCodeAt(i)+n;a=Math.imul(a^c,2654435761);b=Math.imul(b^c^(a>>>15),1597334677)}return(a>>>0).toString(36)+(b>>>0).toString(36)},adOk=()=>S.opt.adm===ADH;
+let adTry=0,adWait=0,adErr='';
+function adLogin(){const i=$('adpin'),v=i?i.value.trim():'';if(Date.now()<adWait)adErr=`Trop d'essais. Attends ${Math.ceil((adWait-Date.now())/1000)} secondes.`;else if(!/^\d{5}$/.test(v))adErr='Le code a 5 chiffres.';else if(adHash(v)===ADH){S.opt.adm=ADH;adTry=0;adErr='';tab='admin';setTimeout(()=>{$('pbody').scrollTop=0},0)}else{adErr='Mauvais code.';if(++adTry>=5){adTry=0;adWait=Date.now()+30000;adErr="Trop d'essais. Attends 30 secondes."}}}
 const SAVE='appat-du-gain-1',MAXLV=30;
 const fresh=()=>({v:1,money:60,xp:0,lv:1,rod:'r0',reel:'m0',line:'l0',lure:'ver',own:{r0:1,m0:1,l0:1},qty:{ver:-1},boat:null,riding:null,last:null,lastVeh:null,dock:0,place:'lac',day:1,hour:6.5,weather:'Ensoleillé',nextW:12,cooler:[],log:{},orders:[],oday:0,trophies:0,opt:{sens:1,vol:.6,mus:.35,q:1,dif:1,adm:0}});
 let S=fresh();
@@ -28,12 +32,12 @@ function clean(o){
   if(Array.isArray(o.orders))s.orders=o.orders.slice(0,3).filter(q=>q&&Object.hasOwn(F,q.sp)).map(q=>({sp:q.sp,min:num(q.min,1,0),n:Math.round(num(q.n,1,1,9)),pay:Math.round(num(q.pay,10,0)),xp:Math.round(num(q.xp,10,0)),done:q.done?1:0}));
   s.qt=qtClean(o.qt);if(o.cs&&typeof o.cs==='object')s.cs=typeof csClean==='function'?csClean(o.cs):undefined;
   s.oday=Math.round(num(o.oday,0));s.trophies=Math.round(num(o.trophies,0,0));
-  const p=obj(o.opt);s.opt={sens:num(p.sens,1,.1,3),vol:num(p.vol,.6,0,1),q:Math.round(num(p.q,1,0,2)),mus:num(p.mus,.35,0,1),dif:[0,1,2].includes(p.dif)?p.dif:1,adm:p.adm?1:0};
+  const p=obj(o.opt);s.opt={sens:num(p.sens,1,.1,3),vol:num(p.vol,.6,0,1),q:Math.round(num(p.q,1,0,2)),mus:num(p.mus,.35,0,1),dif:[0,1,2].includes(p.dif)?p.dif:1,adm:p.adm===ADH?ADH:0,keys:bindClean(p.keys)};
   return s;
 }
 function load(){try{const s=clean(JSON.parse(localStorage.getItem(SAVE)));if(s){S=s;return true}}catch(e){}return false}
 function newGame(){const opt=S.opt;S=fresh();S.opt=opt;saveNow();return S}
-const exportSave=()=>btoa(JSON.stringify(S));
+const exportSave=()=>btoa(JSON.stringify({...S,opt:{...S.opt,adm:0}}));
 function importSave(t){try{const s=clean(JSON.parse(atob(String(t).trim())));if(s){S=s;saveNow();return true}}catch(e){}return false}
 
 const gear=()=>({rod:byId(RODS,S.rod),reel:byId(REELS,S.reel),line:byId(LINES,S.line),lure:L[S.lure]});
@@ -183,21 +187,39 @@ function vLog(){
     const g=S.log[f.id],pl=f.pl.map(p=>PLACES[p].n).join(', '),top=Object.entries(f.like).sort((a,b)=>b[1]-a[1]).slice(0,3).map(e=>L[e[0]].n).join(', ');
     return `<article class="it"><div class="pic">${fimg(f.id,g?'':'unk')}</div><div class="tx"><h3>${g?f.n:'Espèce inconnue'}</h3>${g?`${st([`Record ${kg(g.max)}`,`${g.cm} cm`,`${g.n} prise${g.n>1?'s':''}`])}<p>Aime : ${top}. ${WHEN[f.t]}, entre ${nf(f.d[0],f.d[0]%1?1:0)} et ${f.d[1]} m.</p>`:`<p>Attrapes-en un pour découvrir ses habitudes.</p>`}<p>${pl}</p></div></article>`}).join('')}</div>`;
 }
-const KEYS=[['Souris','Regarder autour (glisser le doigt sur un écran tactile)'],['Espace','Sauter à pied, mouliner quand la ligne est à l\'eau'],['F2','Mode admin, une fois activé dans les options'],['Clic gauche maintenu',"Charger le lancer, relâcher pour lancer, puis maintenir pour mouliner"],['Clic droit ou F','Ferrer quand ça mord'],['Maj','Mouliner plus vite'],['Molette, + et −','Frein pendant le combat, profondeur du flotteur le reste du temps'],['1 à 9','Changer de leurre'],['WASD ou flèches','Marcher, naviguer ou conduire'],['T','Monter ou descendre de ton véhicule'],['P','Vue à la première ou à la troisième personne'],['U','Panneau des amis'],['Manette',"RT lancer et mouliner, LT ferrer, sticks bouger et regarder, Y bateau, LB véhicule, X parler"],['S ou reculer, pendant le combat','Tirer le poisson vers toi avec la canne'],['O','Poser ta canne sur un porte-canne, elle pêche seule'],['L','Demander ou céder la barre à un ami'],['K','Phrases rapides aux amis'],['J, N','Défis, casino'],['B','Embarquer ou débarquer'],['E','Parler, prendre une canne, entrer au casino'],['R','Réglages : musique, volume, sensibilité, difficulté'],['I, V, M, C, H','Boutique, marché, carte, carnet, aide'],['G et R','Garder ou relâcher ta prise'],['Échap','Fermer le menu ou libérer la souris']];
+const KEYS=()=>[['Souris','Regarder autour (glisser le doigt sur un écran tactile)'],['Échap','Afficher ou cacher le menu, fermer une page'],['Clic gauche maintenu','Charger le lancer, relâcher pour lancer, puis maintenir pour mouliner'],['Clic droit','Ferrer quand ça mord'],['Molette, + et −','Frein pendant le combat, profondeur du flotteur le reste du temps'],['1 à 9','Changer de leurre'],['G et R','Garder ou relâcher ta prise'],['F2','Mode admin, une fois déverrouillé dans Réglages'],['Manette','RT lancer et mouliner, LT ferrer, sticks bouger et regarder, Y bateau, LB véhicule, X agir'],...BINDS.flatMap(g=>g[1].map(([d,n])=>[esc5(kl(d)),n]))];
 const TIPS=[['Tirer et mouliner',"Quand il se repose, recule pour lever la canne, puis mouline. Le poisson avance deux fois plus vite."],['Pêcher en double',"Plante un porte-canne, ajoute des grelots, et pêche avec une autre canne en attendant qu'ils sonnent."],['Pour commencer',"Monte un ver, lance à une vingtaine de mètres et attends que le flotteur cale. Ferre tout de suite. Trois ou quatre perchaudes paient ta première cuillère."],['Leurre et profondeur',"Chaque espèce a ses leurres et sa profondeur. Avec un flotteur, règle la profondeur à la molette. Avec un leurre, laisse-le couler plus longtemps pour pêcher creux. Le carnet se remplit après chaque nouvelle espèce."],['Récupération',"Un leurre immobile pogne peu. Garde une vitesse régulière, sauf pour les leurres qui aiment les pauses : mouline deux secondes, arrête une seconde."],['Combat',"Quand le poisson part, arrête de mouliner et laisse le frein travailler. Quand il se repose, ramène. Si la barre de tension passe au rouge trop longtemps, la ligne casse et tu perds ton leurre."],['Frein',"Garde-le autour des deux tiers de ce que ta ligne supporte. Trop serré, ça casse. Trop lousse, le poisson vide ta bobine."],['Où lancer',"Cherche les quenouilles, les roches et les ronds dans l'eau. Les gros poissons demandent de l'eau creuse, donc une embarcation."]];
 const pct=v=>Math.round(v*100)+' %';
 const rng=(id,t,a,b,st,v)=>`<label for="${id}"><span style="display:flex;justify-content:space-between"><span>${t}</span><output id="${id}v" for="${id}">${pct(v)}</output></span><input type="range" id="${id}" min="${a}" max="${b}" step="${st}" value="${v}"></label>`;
 let musPrev=.35;
+/* touches : le jeu raisonne avec les codes d'origine ; canon() traduit la touche choisie par le joueur */
+const BINDS=[['Déplacement',[['KeyW','Avancer, accélérer'],['KeyS','Reculer, tirer le poisson'],['KeyA','Aller à gauche'],['KeyD','Aller à droite'],['ShiftLeft','Courir, mouliner vite'],['Space','Sauter, mouliner'],['KeyP','Changer de vue']]],
+['Pêche et actions',[['KeyF','Ferrer'],['KeyE','Agir, parler, monter'],['KeyO','Poser la canne sur un support'],['KeyB','Bateau'],['KeyT','Véhicule'],['KeyL','Demander ou céder la barre'],['KeyK','Phrases rapides']]],
+['Menus',[['KeyI','Boutique'],['KeyV','Marché'],['KeyM','Carte'],['KeyC','Carnet'],['KeyJ','Défis'],['KeyN','Casino'],['KeyU','Amis'],['KeyR','Réglages'],['KeyH','Aide']]]];
+const BSET=new Set(BINDS.flatMap(g=>g[1].map(b=>b[0]))),bindOf=d=>(S.opt.keys&&S.opt.keys[d])||d;
+const canon=c=>{for(const d of BSET)if(bindOf(d)===c)return d;return BSET.has(c)?'':c};
+const KN={Space:'Espace',ShiftLeft:'Maj',ShiftRight:'Maj droite',ControlLeft:'Ctrl',ControlRight:'Ctrl droite',AltLeft:'Alt',AltRight:'Alt droite',CapsLock:'Verr. maj',Backquote:'#',BracketLeft:'^',BracketRight:'¸',Semicolon:';',Quote:'`',Backslash:'<',IntlBackslash:'«',Comma:',',Period:'.',Slash:'é',Backspace:'Retour',Delete:'Suppr',Insert:'Inser',Home:'Début',End:'Fin',PageUp:'Page haut',PageDown:'Page bas'};
+const kName=c=>KN[c]||(/^Key[A-Z]$/.test(c)?c[3]:/^Numpad/.test(c)?'Pavé '+c.slice(6):/^F\d+$/.test(c)?c:c),kl=d=>kName(bindOf(d));
+const bindOk=c=>typeof c==='string'&&/^(Key[A-Z]|Space|Shift(Left|Right)|CapsLock|Backquote|Bracket(Left|Right)|Semicolon|Quote|Backslash|IntlBackslash|Comma|Period|Slash|Backspace|Delete|Insert|Home|End|Page(Up|Down)|Numpad[0-9])$/.test(c);
+let bindWait=null,bindMsg='';
+function bindKey(e){e.preventDefault();e.stopPropagation();const d=bindWait;
+  if(e.code==='Escape'){bindWait=null;bindMsg='';renderPanel(1);return}
+  if(!bindOk(e.code)){bindMsg='Cette touche est réservée. Choisis-en une autre, ou Échap pour annuler.';renderPanel(1);return}
+  const k={};for(const x of BSET)k[x]=bindOf(x);const o=[...BSET].find(x=>x!==d&&k[x]===e.code);bindMsg='';if(o){k[o]=k[d];bindMsg=kName(e.code)+' était déjà prise : les deux touches ont été échangées.'}k[d]=e.code;
+  S.opt.keys={};for(const x of BSET)if(k[x]!==x)S.opt.keys[x]=k[x];bindWait=null;for(const x in key)key[x]=0;navLabels();save();sfx('ui');renderPanel(1);const b=$('pbody').querySelector(`[data-act="bind"][data-id="${d}"]`);b&&b.focus({preventScroll:true})}
+const bindClean=o=>{const r={};if(o&&typeof o==='object'){for(const d of BSET)if(bindOk(o[d])&&o[d]!==d)r[d]=o[d];const v=[...BSET].map(d=>r[d]||d);if(new Set(v).size!==v.length)return{}}return r};
+const vKeys=()=>`<h3 class="sec">Touches du clavier</h3><style>.kb{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:6px 28px;margin-bottom:16px}.kb div{display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:1px solid var(--line);padding:3px 0}.kb button{min-width:118px}.kb .w{background:var(--red);color:#fff}</style><p style="margin-bottom:12px">Clique sur une touche, puis appuie sur la nouvelle. Les flèches marchent toujours pour te déplacer.</p>${bindMsg?`<p role="status" style="font-weight:700;margin-bottom:10px">${bindMsg}</p>`:''}${BINDS.map(([t,l])=>`<p style="font-weight:700;margin:4px 0">${t}</p><div class="kb">${l.map(([d,n])=>`<div><span>${n}</span><button data-act="bind" data-id="${d}" class="${bindWait===d?'w':''}" aria-label="${n}, touche ${esc5(kl(d))}">${bindWait===d?'Appuie…':esc5(kl(d))}</button></div>`).join('')}</div>`).join('')}${btn('bindreset','','Remettre les touches par défaut')}`;
+const esc5=t=>t.replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 function vSet(){
   return `<h3 class="sec">Son</h3>${rng('omus','Musique',0,1,.02,S.opt.mus)}${rng('ovol','Volume général',0,1,.02,S.opt.vol)}<div class="row" style="margin-bottom:8px">${btn('mute','',S.opt.mus>0?'Couper la musique':'Remettre la musique')}</div>
   <h3 class="sec">Regard</h3>${rng('osens','Sensibilité de la souris et du doigt',.1,2.5,.05,S.opt.sens)}
   <h3 class="sec">Jeu</h3>
   <p style="font-weight:600;margin-bottom:4px">Difficulté de la pêche</p><div class="row seg" style="margin-bottom:6px">${['Facile','Normale','Réaliste'].map((t,v)=>`<button data-act="dif" data-id="${v}" class="${v===S.opt.dif?'on':''}" aria-pressed="${v===S.opt.dif}">${t}</button>`).join('')}</div><p style="max-width:560px;margin-bottom:14px">${['Beaucoup de temps pour ferrer, la ligne et la prise pardonnent presque tout.',"Si tu forces pendant que le poisson court, l'hameçon se déchire. Les poissons ont un second souffle.",'Le frein et la profondeur se règlent à la main, et la moindre erreur coûte le poisson.'][S.opt.dif]}</p>
-  <p style="font-weight:600;margin-bottom:4px">Mode admin</p><div class="row" style="margin-bottom:14px">${btn('admon','',S.opt.adm?'Désactiver':'Activer le mode admin')}</div>
-  <p style="font-weight:600;margin-bottom:4px">Qualité graphique</p><div class="row seg">${['Basse','Moyenne','Haute'].map((t,i)=>`<button data-act="q" data-id="${i}" class="${S.opt.q===i?'on':''}" aria-pressed="${S.opt.q===i}">${t}</button>`).join('')}</div>`;
+  <p style="font-weight:600;margin-bottom:4px">Mode admin</p><div class="row" style="margin-bottom:14px">${adOk()?btn('admon','','Verrouiller le mode admin'):`<input id="adpin" type="password" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="Code à 5 chiffres" aria-label="Code admin à 5 chiffres" style="font:600 16px Barlow,sans-serif;width:170px;min-height:44px;border:1px solid var(--line);border-radius:6px;padding:6px 10px;color:var(--ink);background:#fff">${btn('admon','','Déverrouiller')}`}</div>${adErr?`<p role="status" class="dn" style="margin-bottom:14px">${adErr}</p>`:''}
+  <p style="font-weight:600;margin-bottom:4px">Qualité graphique</p><div class="row seg">${['Basse','Moyenne','Haute'].map((t,i)=>`<button data-act="q" data-id="${i}" class="${S.opt.q===i?'on':''}" aria-pressed="${S.opt.q===i}">${t}</button>`).join('')}</div>${vKeys()}`;
 }
 function vOpt(){
-  return `<h3 class="sec">Commandes</h3><div class="keys">${KEYS.map(k=>`<b>${k[0]}</b><span>${k[1]}</span>`).join('')}</div>
+  return `<h3 class="sec">Commandes</h3><p style="margin-bottom:10px">Tu peux changer les touches dans Réglages.</p><div class="keys">${KEYS().map(k=>`<b>${k[0]}</b><span>${k[1]}</span>`).join('')}</div>
   <h3 class="sec">Conseils de Josée</h3><div class="grid">${TIPS.map(t=>`<div><b>${t[0]}</b><p>${t[1]}</p></div>`).join('')}</div>
   ${PAD.view()}<h3 class="sec">Sauvegarde</h3><p>La partie s'enregistre toute seule dans ce navigateur. Pour la déplacer sur un autre appareil, copie ce code et colle-le là-bas.</p><label for="osave" style="max-width:none;margin:8px 0 0">Code de sauvegarde</label><textarea id="osave" spellcheck="false">${exportSave()}</textarea><div class="row">${btn('copy','','Copier')}${btn('import','','Charger le code collé')}</div><p role="status" style="margin-top:8px;font-weight:600">${ioMsg}</p>
   <h3 class="sec">Nouvelle partie</h3>${ask?`<p style="margin-bottom:8px">Tout sera effacé : argent, équipement, bateaux et carnet.</p><div class="row">${btn('wipe','','Oui, tout effacer',1)}${btn('noask','','Garder ma partie')}</div>`:btn('ask','','Recommencer à zéro')}`;
@@ -206,19 +228,19 @@ function vOpt(){
 function renderPanel(keep){
   const b=$('pbody'),sc=b.scrollTop,a=document.activeElement,fk=a&&a.dataset&&a.dataset.act?[a.dataset.act,a.dataset.id||'']:null;
   $('ptitle').textContent=TITLES[tab];$('pcash').textContent=fmt(S.money);
-  const main=Object.keys(TNAME).filter(k=>k!=='admin'||S.opt.adm).map(k=>`<button data-tab="${k}" class="${k===tab?'on':''}"${k===tab?' aria-current="page"':''}>${TNAME[k]}</button>`).join('');
+  const main=Object.keys(TNAME).filter(k=>k!=='admin'||adOk()).map(k=>`<button data-tab="${k}" class="${k===tab?'on':''}"${k===tab?' aria-current="page"':''}>${TNAME[k]}</button>`).join('');
   $('tabs').innerHTML=main;
   b.innerHTML=(tab==='shop'?`<div class="row seg" style="margin-bottom:18px">${SHOP.map(([k,t])=>`<button data-shop="${k}" class="${k===shopTab?'on':''}" aria-pressed="${k===shopTab}">${t}</button>`).join('')}</div>`:'')+({shop:vShop,market:vMarket,map:vMap,log:vLog,quests:()=>QUESTS.view(),casino:()=>CASINO.view(),admin:()=>adView(),amis:()=>NET.view(),set:vSet,opt:vOpt})[tab]();
   b.scrollTop=keep?sc:0;
   if(keep&&fk){const same=[...b.querySelectorAll('[data-act]')].filter(x=>x.dataset.act===fk[0]&&(x.dataset.id||'')===fk[1]&&!x.disabled)[0];(same||$('pclose')).focus({preventScroll:true})}
 }
 function openPanel(t){
-  if(!TITLES[t])t='shop';
+  if(!TITLES[t])t='shop';if(t==='admin'&&!adOk())t='set';adErr='';
   tab=t;ask=false;ioMsg='';panelOpen=true;
   if(document.pointerLockElement)document.exitPointerLock();
   $('panel').classList.remove('hide');renderPanel();$('pclose').focus({preventScroll:true});sfx('ui');
 }
-function closePanel(){if(!panelOpen)return;panelOpen=false;$('panel').classList.add('hide');$('gl').focus({preventScroll:true});sfx('ui');save()}
+function closePanel(){if(!panelOpen)return;panelOpen=false;bindWait=null;bindMsg='';$('panel').classList.add('hide');$('gl').focus({preventScroll:true});sfx('ui');save()}
 function refresh(){hud();hotbar();if(panelOpen)renderPanel(1);save()}
 function pay(o){if(S.lv<o.lv||S.money<o.price)return false;S.money-=o.price;sfx('cash');return true}
 const slotOf=id=>byId(RODS,id)?'rod':byId(REELS,id)?'reel':byId(LINES,id)?'line':null;
@@ -240,9 +262,11 @@ const ACT={
   quay(){G.toQuay()},
   travel(id){closePanel();G.travel(id)},
   sleep(){closePanel();G.sleep()},
+  bind(id){bindWait=BSET.has(id)?id:null;bindMsg=''},
+  bindreset(){S.opt.keys={};bindMsg='Touches par défaut remises.';navLabels()},
   mute(){if(S.opt.mus>0){musPrev=S.opt.mus;setMusVol(0)}else setMusVol(musPrev)},
   dif(i){S.opt.dif=+i},
-  admon(){S.opt.adm=S.opt.adm?0:1;if(S.opt.adm)tab='admin'},
+  admon(){if(adOk())S.opt.adm=0;else adLogin()},
   adm(id,t){adAct(t.dataset.sub,id);return 1},
   q(i){S.opt.q=+i;if(typeof setQuality==='function')setQuality(+i)},
   copy(){const t=$('osave');t.value=exportSave();t.select();const done=ok=>{ioMsg=ok?'Code copié.':'Copie refusée par le navigateur : le code est sélectionné, fais Ctrl+C.';const p=$('pbody').querySelector('[role=status]');if(p)p.textContent=ioMsg};try{navigator.clipboard.writeText(t.value).then(()=>done(1),()=>done(0))}catch(e){done(0)}return 1},
@@ -253,11 +277,12 @@ const ACT={
 };
 $('panel').addEventListener('click',e=>{
   const t=e.target.closest('button');if(!t||t.disabled)return;
-  if(t.id==='pclose')return closePanel();
+  bindWait=t.dataset.act==='bind'?bindWait:null;if(t.id==='pclose'){closePanel();wantLock();return}
   if(t.dataset.tab){tab=t.dataset.tab;ask=false;ioMsg='';sfx('ui');renderPanel();$('tabs').querySelector('.on').focus();return}
   if(t.dataset.shop){shopTab=t.dataset.shop;sfx('ui');renderPanel();$('pbody').querySelector('[data-shop].on').focus({preventScroll:true});return}
   const f=ACT[t.dataset.act];if(f&&!f(t.dataset.id,t))refresh();
 });
+$('panel').addEventListener('keydown',e=>{if(e.target.id==='adpin'&&e.key==='Enter'){e.preventDefault();adLogin();refresh();$('adpin')?.focus()}});
 $('panel').addEventListener('input',e=>{
   {const o=$(e.target.id+'v');if(o&&e.target.type==='range')o.textContent=pct(+e.target.value)}
   if(e.target.id==='osens'){S.opt.sens=+e.target.value;save()}

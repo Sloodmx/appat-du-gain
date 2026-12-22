@@ -20,7 +20,7 @@ function stModel(rod,line){
 }
 function stPlace(){
   if(!stMax()){toast('Achète un porte-canne à la boutique, dans Équipement.',2400);return}
-  if(IN.on)return;if(FS.st!=='water'){toast("Lance d'abord ta ligne, puis O pour poser la canne.",2200);return}
+  if(IN.on)return;if(FS.st!=='water'){toast("Lance d'abord ta ligne, puis "+kl('KeyO')+" pour poser la canne.",2200);return}
   if(S.boat||G.ride){toast('Le support se plante sur le quai ou la rive.',1800);return}
   const n=ST.list.filter(o=>o.place===S.place).length;if(ST.list.length>=stMax()){toast(`Tes ${stMax()} supports sont déjà en place.`,1800);return}
   const l=gear().lure;if(l.q&&S.qty[l.id]<1)return;

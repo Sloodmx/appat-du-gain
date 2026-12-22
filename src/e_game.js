@@ -284,6 +284,7 @@ const G={
   nearQuay,
   ride:null,last:null,seat:1,
   gearChanged(){},
+  sold(id){if(vh.id===id)setVeh(null);if(bt.id===id&&!S.boat)moor();if(/^porte/.test(id)&&ST.list.length>stMax())stRemove(ST.list[ST.list.length-1])},
   selectLure(id){if(FS.st!=='idle'&&FS.st!=='charge'){toast("Ramène ta ligne avant de changer.",1600);return}if(!S.qty[id])return;S.lure=id;FS.st='idle';hotbar();save();const l=gear().lure;toast(l.n,1100)},
   launch(id){const b=BOATS.find(q=>q.id===id);if(b.big&&!PLACES[S.place].big){toast("Trop gros pour ce plan d'eau.",2200);return}
     if(!nearQuay()){toast("Reviens d'abord près d'un quai.",2000);return}const d=nearDock(pl.x,pl.z,90)||theDock();recall();S.dock=d.i;S.riding=null;G.ride=null;S.last=id;S.boat=null;if(bt.g)W.scene.remove(bt.g);bt.id=null;moor();S.boat=id;pl.yaw=bt.h;pl.pitch=-.12;closePanel();sfx('splash');toast(b.n,1600);save()},

@@ -84,7 +84,7 @@ $('hot').addEventListener('click',e=>{const b=e.target.closest('[data-l]');if(b)
 
 /* ============ PANNEAUX ============ */
 let panelOpen=false,tab='shop',shopTab='lures',ask=false,ioMsg='';
-const SHOP=[['lures','Leurres et appâts'],['rods','Cannes'],['reels','Moulinets'],['lines','Lignes'],['boats','Embarcations'],['vehicles','Véhicules'],['extras','Équipement']];
+const SHOP=[['inv','Mon inventaire'],['lures','Leurres et appâts'],['rods','Cannes'],['reels','Moulinets'],['lines','Lignes'],['boats','Embarcations'],['vehicles','Véhicules'],['extras','Équipement']];
 const TITLES={shop:'Boutique de Josée',market:'Marché de Marcel',map:'Carte',log:"Carnet de pêche",admin:'Mode admin',quests:'Défis',casino:'Casino du Vieux Quai',amis:'Pêcher avec des amis',set:'Réglages',opt:'Aide'};
 const TNAME={shop:'Boutique',market:'Marché',map:'Carte',log:'Carnet',quests:'Défis',casino:'Casino',amis:'Amis',admin:'Admin',set:'Réglages',opt:'Aide'};
 const MODE={flotteur:'Flotteur',fond:'Posé au fond',leurre:'À mouliner',surface:'Surface'};
@@ -103,9 +103,27 @@ function buyBtn(o,a='buy',t='Acheter'){
 }
 const cost=o=>o.price?fmt(o.price):'Gratuit';
 
+/* inventaire : revente à moitié prix, ou jeter */
+const INV=[['Cannes',RODS,'rod'],['Moulinets',REELS,'reel'],['Lignes',LINES,'line'],['Embarcations',BOATS,'boat'],['Véhicules',VEHICLES,'veh'],['Équipement',EXTRAS,'extra']];
+let invAsk='',invMsg='';
+const lureVal=(l,n)=>Math.floor(n*l.price/(l.q||1)/2),itemVal=o=>Math.floor(o.price/2);
+const invBusy=id=>S.boat===id?"À l'eau":S.riding===id?'En route':ST.list.some(o=>o.rod===id)?'Sur un support':'';
+function vInv(){
+  const ab=(a,id,t,t2,go)=>invAsk===a+id?btn(a,id,t2,1):btn(a,id,t,go),row=(k,o,sub,val,b)=>`<li>${img(pic(k,o.id))}<div><b>${o.n}</b>${sub}</div><span class="v">${val}</span><div class="row" style="justify-content:flex-end">${b}</div></li>`;
+  const css=`<style>.iv li{grid-template-columns:110px minmax(0,1fr) auto minmax(0,auto)}.iv img{height:64px}@media(max-width:700px){.iv li{grid-template-columns:74px minmax(0,1fr) auto}.iv li .row{grid-column:1/4}}</style>`;
+  const ll=LURES.filter(l=>l.price&&S.qty[l.id]>0);let h=css+(invMsg?`<p role="status" style="font-weight:700;margin-bottom:12px">${invMsg}</p>`:'');
+  h+=`<h3 class="sec">Leurres et appâts</h3>`+(ll.length?`<ul class="fl iv">${ll.map(l=>{const q=S.qty[l.id];return row('lure',l,`${nf(q)} en stock${S.lure===l.id?' · équipé':''}`,fmt(lureVal(l,q)),
+    (!l.q?btn('sellone',l.id,`Revendre 1 (${fmt(lureVal(l,1))})`):'')+(l.q||q>1?ab('sellures',l.id,'Tout revendre',`Confirmer : ${fmt(lureVal(l,q))}`):'')+ab('junk',l.id,'Jeter','Confirmer, tout jeter'))}).join('')}</ul>`:'<p>Aucun leurre acheté pour le moment. Tes vers de terre sont gratuits et restent toujours là.</p>');
+  let any=0;for(const[t,a,k]of INV){const o=a.filter(x=>x.price&&S.own[x.id]);if(!o.length)continue;any=1;
+    h+=`<h3 class="sec">${t}</h3><ul class="fl iv">${o.map(x=>{const b=invBusy(x.id);return row(k,x,[S.rod,S.reel,S.line].includes(x.id)?'Équipé':b||'En réserve',fmt(itemVal(x)),b?btn('x',x.id,b,0,1):ab('sellitem',x.id,'Revendre',`Confirmer : ${fmt(itemVal(x))}`))}).join('')}</ul>`}
+  return h+(any?'':'<h3 class="sec">Équipement</h3><p>Tu as seulement ton équipement de départ. Il ne se revend pas.</p>');
+}
+function invDrop(id,n){if(S.lure===id&&n>=S.qty[id]&&FS.st!=='idle'&&FS.st!=='catch')recall();S.qty[id]-=n;if(S.qty[id]<=0){delete S.qty[id];if(S.lure===id)S.lure='ver'}}
+const invSure=k=>{if(invAsk===k){invAsk='';return true}invAsk=k;invMsg='';return false};
 function vShop(){
-  const LINE={lures:"« Regarde bien le mode d'emploi. Un bon leurre à la mauvaise profondeur, ça pogne rien. »",rods:"« La canne, c'est la force. Mais la ligne la plus faible des deux casse en premier. »",reels:"« Le frein, c'est ce qui te sauve quand le poisson part en fou. »",lines:"« Prends une ligne au moins aussi forte que ta canne, sinon tu gaspilles. »",boats:"« Avec une embarcation, t'as accès à l'eau creuse. C'est là que les gros sont. »",vehicles:"« Fais le tour du lac par les sentiers. Mets ton casque, pis ralentis dans les courbes. »",extras:"« Commence par une glacière. Tu vas me remercier au marché. »"};
+  const LINE={inv:"« Tu veux faire de la place ? Je te reprends ton stock à moitié prix, pas une cenne de plus. »",lures:"« Regarde bien le mode d'emploi. Un bon leurre à la mauvaise profondeur, ça pogne rien. »",rods:"« La canne, c'est la force. Mais la ligne la plus faible des deux casse en premier. »",reels:"« Le frein, c'est ce qui te sauve quand le poisson part en fou. »",lines:"« Prends une ligne au moins aussi forte que ta canne, sinon tu gaspilles. »",boats:"« Avec une embarcation, t'as accès à l'eau creuse. C'est là que les gros sont. »",vehicles:"« Fais le tour du lac par les sentiers. Mets ton casque, pis ralentis dans les courbes. »",extras:"« Commence par une glacière. Tu vas me remercier au marché. »"};
   let h=ppTalk('josee','Josée, à la caisse',LINE[shopTab]);
+  if(shopTab==='inv')return h+vInv();
   const g=gear(),grid=a=>`<div class="grid">${a.join('')}</div>`;
   if(shopTab==='lures')h+=grid(LURES.map(l=>{
     const q=S.qty[l.id],eq=S.lure===l.id,has=l.id==='ver'||q>0;
@@ -264,6 +282,12 @@ const ACT={
   sleep(){closePanel();G.sleep()},
   bind(id){bindWait=BSET.has(id)?id:null;bindMsg=''},
   bindreset(){S.opt.keys={};bindMsg='Touches par défaut remises.';navLabels()},
+  sellone(id){const l=L[id];if(!l||!l.price||l.q||!(S.qty[id]>0))return;const v=lureVal(l,1);S.money+=v;invDrop(id,1);invAsk='';invMsg=`${l.n} : revendu pour ${fmt(v)}.`;sfx('cash')},
+  sellures(id){const l=L[id],q=S.qty[id];if(!l||!l.price||!(q>0)||!invSure('sellures'+id))return;const v=lureVal(l,q);S.money+=v;invDrop(id,q);invMsg=`${l.n} : tout revendu pour ${fmt(v)}.`;sfx('cash')},
+  junk(id){const l=L[id],q=S.qty[id];if(!l||!l.price||!(q>0)||!invSure('junk'+id))return;invDrop(id,q);invMsg=`${l.n} : jeté.`;sfx('plop')},
+  sellitem(id){const o=INV.map(g=>byId(g[1],id)).find(Boolean);if(!o||!o.price||!S.own[id]||invBusy(id)||!invSure('sellitem'+id))return;
+    if([S.rod,S.reel,S.line].includes(id)&&FS.st!=='idle'&&FS.st!=='catch')recall();delete S.own[id];const s=slotOf(id);if(s&&S[s]===id)S[s]=[...{rod:RODS,reel:REELS,line:LINES}[s]].filter(x=>S.own[x.id]).pop().id;
+    if(S.last===id)S.last=null;if(S.lastVeh===id)S.lastVeh=null;G.sold(id);S.money+=itemVal(o);invMsg=`${o.n} : revendu pour ${fmt(itemVal(o))}.`;sfx('cash')},
   mute(){if(S.opt.mus>0){musPrev=S.opt.mus;setMusVol(0)}else setMusVol(musPrev)},
   dif(i){S.opt.dif=+i},
   admon(){if(adOk())S.opt.adm=0;else adLogin()},
@@ -279,6 +303,7 @@ $('panel').addEventListener('click',e=>{
   const t=e.target.closest('button');if(!t||t.disabled)return;
   bindWait=t.dataset.act==='bind'?bindWait:null;if(t.id==='pclose'){closePanel();wantLock();return}
   if(t.dataset.tab){tab=t.dataset.tab;ask=false;ioMsg='';sfx('ui');renderPanel();$('tabs').querySelector('.on').focus();return}
+  if(!/^(sell|junk)/.test(t.dataset.act||'')){invAsk='';invMsg=''}
   if(t.dataset.shop){shopTab=t.dataset.shop;sfx('ui');renderPanel();$('pbody').querySelector('[data-shop].on').focus({preventScroll:true});return}
   const f=ACT[t.dataset.act];if(f&&!f(t.dataset.id,t))refresh();
 });

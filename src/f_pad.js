@@ -51,7 +51,7 @@ const PAD={on:false,kind:'xbox',move:{x:0,y:0},throttle:0,fast:false,
     if(hit(12))adjust(1);if(hit(13))adjust(-1);if(hit(14))G.nextLure(-1);if(hit(15))G.nextLure(1);
     gpRep=(now[12]||now[13])?gpRep+dt:0;if(gpRep>.45){gpRep=.33;adjust(now[12]?1:-1)}
     if(hit(2))useKey();if(hit(3))boatKey();if(hit(4))vehKey();
-    if(hit(1)){if(G.ride)G.unboard();else if(drive)vehKey()}
+    if(hit(1)){if(FS.st==='water'||FS.st==='fight'||FS.st==='fly')quickBack();else if(G.ride)G.unboard();else if(drive)vehKey()}
     if(hit(9))openT('shop');if(hit(8))openT('map');
     if(typeof NET!=='undefined'){if(hit(11))NET.talk(true);if(hit(10)&&(G.ride||NET.askFrom))NET.helm()}
     gpFeel(dt);

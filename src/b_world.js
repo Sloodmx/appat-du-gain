@@ -71,7 +71,22 @@ function ground(x,z){
   for(const r of w_ramps){const X=x-r.x,Z=z-r.z;if(X*X+Z*Z>40)continue;const u=Math.abs(X*r.dx+Z*r.dz),v=Math.abs(X*r.dz-Z*r.dx);if(u<5&&v<1.6)h=Math.max(h,r.y+1.05*(1-u/5))}
   return h;
 }
-function solid(x,z,r=.4){const i=Math.floor(x/8),j=Math.floor(z/8);
+// Boîtes orientées (murs) et planchers (vérandas, marches). Repère local : x+u*c+v*s, z-u*s+v*c.
+let w_box2=[],w_flr=[];
+const w_addBox=(x,z,c,s,u0,v0,u1,v1,veh)=>w_box2.push({x,z,c,s,u0,v0,u1,v1,veh,R:Math.hypot(Math.max(Math.abs(u0),Math.abs(u1)),Math.max(Math.abs(v0),Math.abs(v1)))});
+const w_addFloor=(x,z,c,s,u0,v0,u1,v1,y)=>w_flr.push({x,z,c,s,u0,v0,u1,v1,y});
+function w_inBox(b,x,z,r){const a=x-b.x,d=z-b.z;if(a*a+d*d>(b.R+r)**2)return null;const u=a*b.c-d*b.s,v=a*b.s+d*b.c,p=Math.max(b.u0,Math.min(b.u1,u)),q=Math.max(b.v0,Math.min(b.v1,v)),du=u-p,dv=v-q;return du*du+dv*dv<r*r?{u,v,du,dv}:null}
+// repousse un cercle hors des murs et des troncs ; renvoie la position corrigée
+function pushOut(x,z,r){
+  for(let n=0;n<4;n++){let hit=false;
+    for(const b of w_box2){if(b.veh&&r<.5)continue;const h=w_inBox(b,x,z,r);if(!h)continue;hit=true;let{u,v,du,dv}=h;const d=Math.hypot(du,dv);
+      if(d>1e-5){u+=du/d*(r-d+.002);v+=dv/d*(r-d+.002)}else{const e=[[u-b.u0+r,-1,0],[b.u1-u+r,1,0],[v-b.v0+r,0,-1],[b.v1-v+r,0,1]].sort((a,b)=>a[0]-b[0])[0];u+=e[1]*e[0];v+=e[2]*e[0]}
+      x=b.x+u*b.c+v*b.s;z=b.z-u*b.s+v*b.c}
+    const i=Math.floor(x/8),j=Math.floor(z/8);for(let a=-1;a<2;a++)for(let b=-1;b<2;b++){const c=w_solid.get((i+a)*4096+j+b);if(c)for(const q of c){if(q[3]&&r<.5)continue;const X=x-q[0],Z=z-q[1],R=r+q[2],d2=X*X+Z*Z;if(d2<R*R){hit=true;const d=Math.sqrt(d2)||.001;x=q[0]+X/d*(R+.002);z=q[1]+Z/d*(R+.002)}}}
+    if(!hit)break}
+  return[x,z]}
+function solid(x,z,r=.4){for(const b of w_box2)if(!(b.veh&&r<.5)&&w_inBox(b,x,z,r))return true;
+const i=Math.floor(x/8),j=Math.floor(z/8);
   for(let a=-1;a<2;a++)for(let b=-1;b<2;b++){const c=w_solid.get((i+a)*4096+j+b);if(c)for(const q of c)if(!(q[3]&&r<.5)&&(x-q[0])**2+(z-q[1])**2<(r+q[2])**2)return true}
   return false}
 function w_addSolid(x,z,r,veh){const k=Math.floor(x/8)*4096+Math.floor(z/8);let c=w_solid.get(k);if(!c)w_solid.set(k,c=[]);c.push([x,z,r,veh])}
@@ -84,6 +99,7 @@ function w_casino(x,z){const s=W.casinoF;if(!s)return;const a=x-s.x,b=z-s.z;if(a
   return v<3.2?null:undefined}
 function walkHeight(x,z){
   {const k=w_casino(x,z);if(k!==undefined)return k}
+  {let y=null;for(const f of w_flr){const a=x-f.x,b=z-f.z;if(a*a+b*b>60)continue;const u=a*f.c-b*f.s,v=a*f.s+b*f.c;if(u>f.u0&&u<f.u1&&v>f.v0&&v<f.v1)y=Math.max(y??-99,f.y)}if(y!==null)return Math.max(y,ground(x,z))}
   for(const d of W.docks){const X=x-d.x,Z=z-d.z,u=X*d.dx+Z*d.dz;if(u>-2&&u<d.len-.15&&Math.abs(X*d.dz-Z*d.dx)<d.w/2-.12)return Math.max(d.y,w_HH?w_gh(x,z):0)}
   const br=w_brY(x,z);if(br!==null)return Math.abs(x-w_bridge.x)<w_bridge.w/2-.25?br:null;
   const h=ground(x,z);
@@ -509,8 +525,9 @@ function w_dockMesh(d,style,lamp,sign,add,noShelter){ // repère local : -z vers
   // panneau
   const px=w/2+1.15,pz=2.6,pb=at(px,pz);for(const s of[-1,1])P(w_cyl(.05,.06,2.2,7),'#6b4d30',px+s*.85,pb+1,pz);P(w_box(2.1,.08,.16),'#6b4d30',px,pb+2.12,pz);
   const sg=new THREE.Mesh(w_box(1.86,.52,.07),sign(d.n));sg.position.set(px,pb+1.72,pz);sg.castShadow=true;g.add(sg);
+  {const c=-d.dz,s=-d.dx,at2=(u,v)=>[d.x+u*c+v*s,d.z-u*s+v*c];for(const q of[-.85,.85])w_addSolid(...at2(px+q,pz),.1);for(const[x,z]of lp)w_addSolid(...at2(x,z),.07);if(!noShelter)w_addBox(d.x,d.z,c,s,-w/2-2.6-.97,5.2+.12,-w/2-2.6+.97,5.2+.64)}
   // abri ou banc
-  if(!noShelter){const ab=d.i%2===1,ax=-w/2-2.6,az=5.2,b=at(ax,az)+.02;if(ab){for(const[x,z]of[[-1.5,-.9],[1.5,-.9],[-1.5,.9],[1.5,.9]])P(w_box(.12,2.5,.12),'#7a5636',ax+x,b+1.15,az+z);P(w_box(3.7,.09,1.6),'#a8322b',ax,b+2.62,az-.68,.42);P(w_box(3.7,.09,1.6),'#a8322b',ax,b+2.62,az+.68,-.42);P(w_box(3.2,1.1,.07),'#9a7549',ax,b+.75,az+.9);w_addSolid(d.x-d.dz*ax-d.dx*az,d.z+d.dx*ax-d.dz*az,1.4)}
+  if(!noShelter){const ab=d.i%2===1,ax=-w/2-2.6,az=5.2,b=at(ax,az)+.02;if(ab){for(const[x,z]of[[-1.5,-.9],[1.5,-.9],[-1.5,.9],[1.5,.9]])P(w_box(.12,2.5,.12),'#7a5636',ax+x,b+1.15,az+z);P(w_box(3.7,.09,1.6),'#a8322b',ax,b+2.62,az-.68,.42);P(w_box(3.7,.09,1.6),'#a8322b',ax,b+2.62,az+.68,-.42);P(w_box(3.2,1.1,.07),'#9a7549',ax,b+.75,az+.9);{const c=-d.dz,s=-d.dx;for(const[u,v]of[[-1.5,-.9],[1.5,-.9]])w_addSolid(d.x+(ax+u)*c+(az+v)*s,d.z-(ax+u)*s+(az+v)*c,.09);w_addBox(d.x,d.z,c,s,ax-1.62,az+.84,ax+1.62,az+.97);w_addBox(d.x,d.z,c,s,ax-1.9,az-1,ax+1.9,az+1,1)}}
     P(w_box(1.9,.07,.42),'#b58a55',ax,b+.48,az+.35);P(w_box(1.9,.34,.06),'#b58a55',ax,b+.82,az+.58,.15);for(const s of[-.8,.8])P(w_box(.08,.5,.4),'#4a4f50',ax+s,b+.23,az+.35)}
   const m=new THREE.Mesh(w_merge(L),new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}));m.castShadow=m.receiveShadow=true;g.add(m)}
 
@@ -525,7 +542,7 @@ function buildPlace(id){
   if(w_grp){sc.remove(w_grp);w_grp.traverse(o=>{if(o.userData.keep)return;if(o.isInstancedMesh)o.dispose();if(o.geometry&&!o.isSkinnedMesh)o.geometry.dispose();if(o.material)[].concat(o.material).forEach(m=>{if(m.map&&m.userData.own)m.map.dispose();m.dispose()})})}
   if(w_WU.tH.value)w_WU.tH.value.dispose();
   w_grp=new THREE.Group();sc.add(w_grp);w_mtn=[];w_loons=[];w_npcs=[];w_ppl=[];w_anim=[];w_HH=null;w_ramps=[];w_bridge=null;w_tr=null;w_solid=new Map();w_build=[];W.spots=[];w_dredge=[];
-  W.casinoF=null;W.shopPos.set(9999,0,0);W.marketPos.set(9999,0,0);
+  W.casinoF=null;w_box2=[];w_flr=[];W.shopPos.set(9999,0,0);W.marketPos.set(9999,0,0);
   /* emplacement des quais */
   let z0=0;while(height(0,z0)>.4&&z0<400)z0+=.25;while(height(0,z0)<=.4&&z0<430)z0+=.25;
   const dk=W.dock;dk.x=0;dk.z0=z0;dk.z1=z0-(id==='riviere'?12.5:15.5);
@@ -590,8 +607,18 @@ function buildPlace(id){
   const sh=new THREE.Group();sh.position.set(sx,gh(sx,sz)+.12,sz);sh.rotation.y=face(sx,sz);w_grp.add(sh);
   const J={skin:'#e8b48e',hair:'#7a3b1c',shirt:'#c8442f',sleeve:'#c8442f',vest:'#5f6b3a',pants:'#33475e',cap:'#1f5a4a',pony:1},M={skin:'#dca27c',hair:'#8d8a84',shirt:'#2f5d8a',pants:'#3b3a38',cap:'#20262b',apron:'#f6f4ec',stache:1};
   if(typeof shopMesh==='function'){const m=shopMesh();sh.add(m);w_ppl.push(m)}else{add(sh,w_cabin(true),lam());add(sh,new THREE.PlaneGeometry(1.2,.95),w_lampM,1.35,1.62,2.09);add(sh,w_box(3.7,.74,.07),sgm('BOUTIQUE',1024,205,'#0e4a54','#ffffff'),0,2.72,2.62);npc(sh,'josee',J,-.33,.2,3.35)}
-  const stall=(x,z,ry,who)=>{const s=new THREE.Group();s.position.set(x,gh(x,z)+.05,z);s.rotation.y=ry;w_grp.add(s);if(typeof stallMesh==='function'){const m=stallMesh(who);s.add(m);w_ppl.push(m)}else{add(s,w_stall(),lam2());add(s,w_box(3.4,.46,.06),sgm('MARCHÉ AUX POISSONS',1280,174,'#ffffff','#d3222f'),0,3.12,.92);npc(s,who,M,-.2,.12,-.18)}w_addSolid(x,z,2.2);w_build.push([x,z,2.1]);s.updateMatrixWorld(true);return s.position.clone()};
-  sh.updateMatrixWorld(true);W.shopPos.copy(sh.position);W.marketPos.copy(stall(mx,mz,face(mx,mz),'marcel'));W.markets=[W.marketPos];w_addSolid(sx,sz,3.7);w_build.push([sx,sz,3.6]);
+  const stall=(x,z,ry,who)=>{const s=new THREE.Group();s.position.set(x,gh(x,z)+.05,z);s.rotation.y=ry;w_grp.add(s);{const c=Math.cos(ry),q=Math.sin(ry);w_addBox(x,z,c,q,-2.16,-1.56,2.16,.95);w_addBox(x,z,c,q,-2.35,-1.7,2.35,1.4,1)}if(typeof stallMesh==='function'){const m=stallMesh(who);s.add(m);w_ppl.push(m)}else{add(s,w_stall(),lam2());add(s,w_box(3.4,.46,.06),sgm('MARCHÉ AUX POISSONS',1280,174,'#ffffff','#d3222f'),0,3.12,.92);npc(s,who,M,-.2,.12,-.18)}w_addSolid(x,z,2.2);w_build.push([x,z,2.1]);s.updateMatrixWorld(true);return s.position.clone()};
+  sh.updateMatrixWorld(true);W.shopPos.copy(sh.position);W.shopRot=sh.rotation.y;W.marketPos.copy(stall(mx,mz,face(mx,mz),'marcel'));W.markets=[W.marketPos];
+  {const c=Math.cos(sh.rotation.y),s=Math.sin(sh.rotation.y),y=sh.position.y,B=(...a)=>w_addBox(sx,sz,c,s,...a),Fl=(...a)=>w_addFloor(sx,sz,c,s,...a);
+    B(-3.02,-2.27,3.02,2.2);B(3.02,-1.65,3.55,-.3);                       // murs, bois de chauffage
+    B(-2.78,3.66,-1.15,3.79);B(1.15,3.66,2.78,3.79);B(-2.8,2.2,-2.66,3.75);B(2.66,2.2,2.8,3.75); // garde-corps
+    B(-2.62,2.2,-1.25,2.42);B(.72,2.42,1.88,2.82);B(-2.62,3.1,-1.55,3.55);B(2.05,2.95,2.55,3.45); // râtelier, banc, caisses, tonneau
+    B(-3,2.2,3,4.7,1);                                                     // la véranda arrête les véhicules
+    Fl(-2.95,2,2.95,3.92,y+.365);Fl(-.78,3.9,.78,4.2,y+.255);Fl(-.78,4.18,.78,4.52,y+.125);
+    // marches de plus quand le terrain descend
+    {const st=[];for(let i=0;i<9;i++){const v=4.67+i*.3,h=-.02-i*.145,X=sx+v*s,Z=sz+v*c;if(h<gh(X,Z)-y-.02)break;Fl(-.78,v-.16,.78,v+.17,y+h);st.push({g:w_box(1.5,.07,.34),c:'#a8835a',m:w_M(0,h-.035,v)},{g:w_box(1.44,.5,.05),c:'#5f4630',m:w_M(0,h-.3,v-.13)})}
+      if(st.length){const m=new THREE.Mesh(w_merge(st),new THREE.MeshLambertMaterial({vertexColors:true}));m.castShadow=m.receiveShadow=true;sh.add(m);w_addBox(sx,sz,c,s,-.9,4.5,.9,4.5+st.length*.15,1)}}
+    const jx=.32,jz=3.12;w_addSolid(sx+jx*c+jz*s,sz-jx*s+jz*c,.27)}
   {const d=W.docks.slice(1).filter(d=>d.land).sort((a,b)=>Math.hypot(b.x,b.z-z0)-Math.hypot(a.x,a.z-z0))[0]||W.docks[1];let bx,bz,bq=-1e9;for(const s of[-1,1])for(const v of[6,7.5,9]){const x=d.x-d.dx*v-d.dz*s*6.5,z=d.z-d.dz*v+d.dx*s*6.5,q=-Math.abs(gh(x,z)-.9)-trail(x,z)*4-(gh(x,z)<.4?9:0);if(q>bq){bq=q;bx=x;bz=z}}W.markets.push(stall(bx,bz,Math.atan2(d.x-bx+d.dx*4,d.z-bz+d.dz*4),'gardien'));d.market=true}
   W.docks.forEach((d,i)=>w_dockMesh(d,w_STYLE[id][i],w_lampM,sign,add,i===0));
   /* fosses nommées */
@@ -611,7 +638,7 @@ function buildPlace(id){
   W.views=views.map(v=>({x:v.x,z:v.z}));
   const stp=(x,z)=>Math.hypot(gh(x+3,z)-gh(x-3,z),gh(x,z+3)-gh(x,z-3))/6;
   /* chalets, paillotes, tentes */
-  const homes=[];{const nH=BI==='tropique'?7:BI==='fjord'?3:4,cg=BI==='tropique'?w_hut():BI==='toundra'?w_tent():w_cabin(false),cm=lam2(),cc=w_cabin(false);let t=0;while(homes.length<nH&&t++<2500){const x=w_rr(-290,290),z=w_rr(-300,250),s=S(x,z);if(s<(BI==='tropique'?12:9)||s>19||Math.hypot(x,z-z0)<34||cl2(x,z)||gh(x,z)<.5||stp(x,z)>.35||homes.some(h=>Math.hypot(h[0]-x,h[1]-z)<(BI==='tropique'?22:60)))continue;const gx=S(x+3,z)-S(x-3,z),gz=S(x,z+3)-S(x,z-3),a=Math.atan2(-gx,-gz);homes.push([x,z]);w_addSolid(x,z,3);w_build.push([x,z,2.7]);
+  const homes=[];{const nH=BI==='tropique'?7:BI==='fjord'?3:4,cg=BI==='tropique'?w_hut():BI==='toundra'?w_tent():w_cabin(false),cm=lam2(),cc=w_cabin(false);let t=0;while(homes.length<nH&&t++<2500){const x=w_rr(-290,290),z=w_rr(-300,250),s=S(x,z);if(s<(BI==='tropique'?12:9)||s>19||Math.hypot(x,z-z0)<34||cl2(x,z)||gh(x,z)<.5||stp(x,z)>.35||homes.some(h=>Math.hypot(h[0]-x,h[1]-z)<(BI==='tropique'?22:60)))continue;const gx=S(x+3,z)-S(x-3,z),gz=S(x,z+3)-S(x,z-3),a=Math.atan2(-gx,-gz);homes.push([x,z]);if(BI==='tropique')w_addSolid(x,z,2.45);else{const c=Math.cos(a),q=Math.sin(a);if(BI==='toundra')w_addBox(x,z,c,q,-1.7,-2,1.7,2.05);else{w_addBox(x,z,c,q,-2.98,-2.4,2.98,2.3);w_addBox(x,z,c,q,-2.98,2.3,2.98,3.1,1);w_addFloor(x,z,c,q,-2.95,2.2,2.95,3,gh(x,z)+.2)}}
       const m=w_mesh(cg,cm,x,gh(x,z)+(BI==='tropique'||BI==='toundra'?.02:.35),z,a);if(BI==='tropique'||BI==='toundra')continue;m.scale.setScalar(1.35);const d=w_V(Math.sin(a),0,Math.cos(a)),w=w_mesh(new THREE.PlaneGeometry(1.7,1.3),w_lampM,x+d.x*2.9,gh(x,z)+2.55,z+d.z*2.9,a,false);w.translateX(1.8)}cc.dispose()}
   /* arbres */
   const bad=(x,z)=>cl2(x,z)||homes.some(h=>Math.hypot(h[0]-x,h[1]-z)<7),con=[],conF=[],lfN=[],lfF=[],trN=[],[nt,pc]=P.tree;let tries=0;const lc=P.leaf.map(w_C),tc=new THREE.Color(),near=(x,z)=>Math.hypot(x,z-z0)<48||W.docks.some(d=>!d.main&&Math.hypot(d.x-x,d.z-z)<20);

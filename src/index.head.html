@@ -49,8 +49,17 @@ h1,h2,h3,p{margin:0}h1,h2,h3{font-family:var(--head);line-height:1.05}
 #msg{left:0;right:0;top:19%;text-align:center;font:700 clamp(22px,3.4vw,34px)/1.1 var(--head);padding:0 220px;transition:opacity .3s;opacity:0}
 #hint{left:0;right:0;bottom:104px;text-align:center;font-weight:600;font-size:16px;padding:0 16px}
 #pow{left:50%;bottom:140px;width:240px;margin-left:-120px}#pow .bar{height:14px;border-radius:7px}
-#fight{left:50%;bottom:140px;width:min(440px,calc(100vw - 32px));transform:translateX(-50%);background:#0b2f36d9;border-radius:10px;padding:12px 16px 14px;text-shadow:none}
-#fight .r{display:flex;justify-content:space-between;font-weight:600;font-size:15px}#fight .bar{height:15px;border-radius:8px;margin:4px 0 9px;background:#ffffff2b}
+#fight{left:50%;bottom:104px;width:min(400px,calc(100vw - 32px));transform:translateX(-50%);background:#0b2f36b0;border-radius:10px;padding:8px 14px 10px;text-shadow:none}
+#fight .r{display:flex;justify-content:space-between;align-items:baseline;font-weight:600;font-size:15px}#fight .sm{font-size:13px;opacity:.9}
+.ten{position:relative;height:12px;border-radius:6px;margin:5px 0 3px;background:linear-gradient(90deg,#58b368 0 70%,#ffb23f 78% 90%,#ff4b4b 95%)}.ten i{position:absolute;top:-4px;width:6px;height:20px;margin-left:-3px;border-radius:3px;background:#fff;box-shadow:0 0 0 2px #0b2f36}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:16px;font-size:13px;font-weight:600;margin-top:4px}#fight .duo .bar{height:6px;border-radius:3px;margin:2px 0 0;background:#ffffff2b}
+#mk{position:fixed;z-index:6;left:0;top:0;pointer-events:none;display:grid;justify-items:center;width:200px;margin-left:-100px;margin-top:-38px;color:#fff;text-align:center;text-shadow:0 1px 4px #000,0 0 10px #000a;--c:#ffd23f;--p:100%}
+#mk .ring{width:64px;height:64px;border-radius:50%;background:conic-gradient(var(--c) var(--p),#ffffff30 0);-webkit-mask:radial-gradient(circle 25px,#0000 97%,#000);mask:radial-gradient(circle 25px,#0000 97%,#000)}
+#mk b{font:800 26px/1.05 var(--head);margin-top:2px}#mk span{font-size:14px;font-weight:600}
+#mk.app{--c:#ffffff90}#mk.app .ring{width:44px;height:44px;margin:10px;-webkit-mask:radial-gradient(circle 18px,#0000 97%,#000);mask:radial-gradient(circle 18px,#0000 97%,#000)}#mk.app b{font-size:17px;font-weight:700}
+#mk.nib .ring{animation:nib .5s ease-in-out infinite alternate}@keyframes nib{to{transform:scale(1.14)}}
+#mk.bite{--c:#ff3b3b}#mk.bite .ring{transform:scale(1.35);margin:11px}#mk.bite b{font-size:40px}#mk.ok{--c:#6fe08a}
+#mk.far .ring{display:none}#mk.far b{font:700 16px/1 var(--head)}
 #fname{font:700 22px/1.1 var(--head)}
 #hot{position:fixed;z-index:6;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:5px;max-width:calc(100vw - 32px);overflow-x:auto;padding:3px}
 #hot button{flex:none;width:76px;height:76px;padding:2px;background:#0b2f36b8;position:relative;border:2px solid #fff3;color:#fff}
@@ -69,7 +78,7 @@ h1,h2,h3,p{margin:0}h1,h2,h3{font-family:var(--head);line-height:1.05}
 #touch button{pointer-events:auto;background:#0b2f36b8;color:#fff;touch-action:none}
 #pad{display:grid;grid-template-columns:repeat(3,48px);gap:4px}#pad button{padding:0;height:48px;font-size:20px}
 #acts{display:grid;gap:8px;justify-items:end}#acts #tact{width:104px;height:104px;border-radius:50%;background:var(--red);font-size:18px;padding:4px}
-.touch #touch{display:flex}.touch #hint{bottom:316px;padding:0 60px}.touch #nav kbd{display:none}.touch #fight,.touch #pow{bottom:350px}
+.touch #touch{display:flex}.touch #hint{bottom:316px;padding:0 60px}.touch #nav kbd{display:none}.touch #fight,.touch #pow{bottom:364px}.touch #mk b{max-width:180px}
 #paused{left:0;right:0;top:44%;text-align:center;font:700 26px/1.2 var(--head)}
 @media(max-width:700px){#sonar{top:126px;width:140px;font-size:13px}#nav button{min-width:0}#msg{padding:0 112px 0 16px;text-align:left;top:230px}#tl b{font-size:22px}#cash{font-size:28px}#hot{left:16px;right:16px;transform:none}}
 @media(max-height:560px){#nav{grid-template-columns:auto auto;top:84px}#fight,#pow{bottom:104px}.touch #nav{top:8px;right:180px;grid-template-columns:repeat(3,auto);gap:4px}.touch #nav button{min-width:0;padding:4px 10px;min-height:40px}.touch #touch{bottom:10px}.touch #hot{left:190px;right:130px;transform:none;justify-content:safe center}.touch #fight,.touch #pow{bottom:96px}.touch #fight{width:340px;padding:6px 12px}.touch #hint{bottom:94px;padding:0 140px 0 190px}.touch #pow{bottom:140px}.touch #sonar{width:140px}.touch #sonar canvas{height:60px}#catch{bottom:8px;padding:12px 18px}}
@@ -86,12 +95,13 @@ h1,h2,h3,p{margin:0}h1,h2,h3{font-family:var(--head);line-height:1.05}
   <div class="hud" id="paused">Clique pour reprendre</div>
   <div class="hud" id="hint"></div>
   <div class="hud hide" id="pow"><div class="bar"><i id="powb"></i></div></div>
+  <div id="mk" class="hide" role="status"><div class="ring"><i></i></div><b id="mkt"></b><span id="mks"></span></div>
   <div class="hud hide" id="fight">
-    <div class="r"><span id="fname">Ça mord !</span><span id="fdist"></span></div>
-    <div class="r"><span>Tension de la ligne</span><span id="ften"></span></div><div class="bar"><i id="tenb"></i></div>
-    <div class="r"><span>Énergie du poisson</span></div><div class="bar"><i id="stab" style="background:#7fe0d0"></i></div>
-    <div class="r"><span>Solidité de la prise</span></div><div class="bar"><i id="hokb" style="background:#ffd23f"></i></div>
-    <div class="r"><span>Frein du moulinet</span><span id="fdrag"></span></div>
+    <div class="r"><span id="fname"></span><span id="fdist"></span></div>
+    <div class="ten"><i id="tenb"></i></div>
+    <div class="r sm"><span>Tension</span><span id="ften"></span></div>
+    <div class="duo"><div><span>Énergie du poisson</span><div class="bar"><i id="stab" style="background:#7fe0d0"></i></div></div><div><span>Solidité de la prise</span><div class="bar"><i id="hokb" style="background:#ffd23f"></i></div></div></div>
+    <div class="r sm" id="drow"><span>Frein du moulinet</span><span id="fdrag"></span></div>
   </div>
   <div id="sonar" class="hide"><canvas id="sonc" width="190" height="96"></canvas><div id="sont"></div></div>
   <div class="hud" id="goal"></div>
@@ -315,4 +325,21 @@ toundra:{n:'Lac du Nunavik',lv:12,cost:900,D:36,len:36,d:"Toundra, neige sur les
  docks:["Quai de l'hydravion",'Quai du Camp inuit','Quai du Glacier'],spots:[{n:'Rivière des Ombles',sp:['chevalier']},{n:'Haut-fond des Ombres',sp:['ombre']},{n:'Fosse du Géant',sp:['touladi','lotte']}]},
 tropique:{n:'Îles du Sud',lv:15,cost:3500,D:64,len:70,d:"Lagon turquoise, palmiers et grand large. Mahi-mahi, voilier et marlin bleu.",tree:[900,0],leaf:['#4f9a35','#6bb04a'],deep:'#04457a',shal:'#5fd6c4',hill:36,mtn:.5,big:1,sea:1,biome:'tropique',
  docks:['Quai de la Marina','Quai du Lagon','Quai des Palétuviers','Quai du Bar de la plage'],spots:[{n:'Récif Corail',sp:['vivaneau','merou','barracuda']},{n:'Passe aux Tarpons',sp:['tarpon','carangue']},{n:'Fosse au Marlin',sp:['marlin','voilier']},{n:'Ligne de sargasses',sp:['mahi','wahoo']}]}};
+// Permis : sans le bon permis, l'espèce ne mord pas
+const PERMITS=[
+{id:'p0',n:'Permis découverte',price:0,lv:1,sp:['perchaude','crapet','barbotte','marigane'],d:"Offert à tout le monde. Les petits poissons de lac."},
+{id:'p1',n:'Achigan et brochet',price:45,lv:1,sp:['grande','petite','brochet'],d:"Les premiers vrais combats, au lac, au marais et au réservoir."},
+{id:'p2',n:'Truites de rivière',price:80,lv:2,sp:['mouchetee','arc','brune'],d:"Truite mouchetée, arc-en-ciel et brune."},
+{id:'p3',n:'Marais et eaux brunes',price:90,lv:3,sp:['carpe','castor','lepisoste','anguille'],d:"Les drôles de bêtes du Marais des Outardes, et l'anguille partout."},
+{id:'p4',n:'Doré et grands lacs',price:180,lv:4,sp:['dore','touladi','coregone','lotte','ouananiche'],d:"Tout ce qui vit creux au Réservoir du Nord."},
+{id:'p5',n:'Saumon atlantique',price:400,lv:4,sp:['saumon'],d:"Un permis à part, comme dans la vraie vie."},
+{id:'p6',n:'Étiquette à maskinongé',price:650,lv:6,sp:['maski'],d:"Pour courir après le poisson aux dix mille lancers."},
+{id:'p7',n:'Eau salée côtière',price:700,lv:8,sp:['maquereau','bar','morue','sebaste','mer'],d:"Fjord et estuaire, du bord jusqu'aux bancs de morue."},
+{id:'p8',n:'Grands poissons de fond',price:1800,lv:9,sp:['fletan','esturgeon'],d:"Flétan et esturgeon. Prévois une grosse ligne."},
+{id:'p9',n:'Pêche hauturière',price:4500,lv:10,sp:['thon','requin','groenland'],d:"Thon rouge et requins, là où on ne voit plus la côte."},
+{id:'p10',n:'Permis du Nunavik',price:1400,lv:12,sp:['chevalier','ombre'],d:"Omble chevalier et ombre arctique."},
+{id:'p11',n:'Récifs tropicaux',price:4000,lv:15,sp:['vivaneau','barracuda','carangue','tarpon','merou'],d:"Le lagon et les récifs des Îles du Sud."},
+{id:'p12',n:'Pêche sportive au gros',price:14000,lv:15,sp:['mahi','wahoo','voilier','marlin'],d:"Mahi-mahi, thazard, voilier et marlin bleu."},
+{id:'pall',n:'Passe toutes eaux',price:32000,lv:12,sp:[],all:1,d:"Toutes les espèces, partout, sans se poser de question."}];
+const P_OF={};for(const p of PERMITS)for(const k of p.sp)P_OF[k]=p;
 const RANK=['Débutant','Pêcheur du dimanche','Habitué du quai','Bon lanceur','Guide en herbe','Guide','Vieux loup','Maître pêcheur','Capitaine','Loup de mer','Chasseur de trophées','Maître des quais','Roi du large','Mythe vivant','Légende du fleuve'];

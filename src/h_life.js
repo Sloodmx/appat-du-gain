@@ -162,8 +162,8 @@ function lifeBuild(){
   /* casino */
   {const s=lfSite(),g=lfCasinoAt(lfG);g.position.set(s.x,s.y+.02,s.z);g.rotation.y=s.ry;g.updateMatrixWorld(true);const c=Math.cos(s.ry),q=Math.sin(s.ry),at=(u,v)=>[s.x+u*c+v*q,s.z-u*q+v*c],p=at(0,6.4);W.casinoPos=w_V(p[0],ground(p[0],p[1]),p[1]);W.casinoRot=s.ry;
     lfClear(s.x,s.z,c,q,s);
-    for(const[u,v,r]of[[-5,-.6,1.7],[-3.4,-1,2],[-1.7,-1,2],[0,-1,2],[1.7,-1,2],[3.4,-1,2],[5.7,0,1.6],...[-4,-3,-2,-1,0,1,2,3,4].map(u=>[u,.5,.7])]){const[x,z]=at(u,v);w_addSolid(x,z,r)}
-    for(const[u,v,r]of[[-4.6,2.2,1.1],[-3,2.2,1.1],[-1.5,2.2,1.1],[0,2.2,1.1],[1.5,2.2,1.1],[3,2.2,1.1],[4.6,2.2,1.1],[0,3.6,1.1],[0,4.6,1]]){const[x,z]=at(u,v);w_addSolid(x,z,r,1)}
+    {const B=(...k)=>w_addBox(s.x,s.z,c,q,...k);B(-5.3,-2.5,5.3,1.44);B(-6,-1.6,-5.2,1.6);B(5.2,-1.45,7.45,1.45); // murs, étrave, roue à aubes
+      B(-5.3,1.4,-4.22,2.62);B(4.22,1.4,5.3,2.62);B(-5,2.5,-1.24,3.06);B(1.24,2.5,5,3.06);B(-4.5,3.3,-3.4,4.6);B(-5.4,1.4,5.4,3.2,1);B(-1.3,3,1.3,5.4,1)}
     W.casinoF={x:s.x,z:s.z,y:s.y+.02,c,q}
     // tapis et cordons suivent le terrain, marches prolongées jusqu'au sol
     {const gy=v=>{const[x,z]=at(0,v);return ground(x,z)-s.y},a=gy(4.75),b=gy(8),m=lfAdd(g.userData.mat,lfMat(),g),pc=Math.atan2(a-b,3.25);m.rotation.x=pc;m.position.set(0,(a+b)/2+.03+6.375*Math.sin(pc),6.375-6.375*Math.cos(pc));

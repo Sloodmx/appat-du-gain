@@ -66,14 +66,14 @@ const qtArgOk=x=>({sp:F,leurre:L,poids:PLACES})[x.k]?Object.hasOwn(({sp:F,leurre
 function qtDaily(){
   const q=qtS();if(q.d&&q.d.day===S.day)return q.d.l;
   let z=S.day*7919+31;const R=()=>{z=(z*16807+11)%2147483647;return z/2147483647},pk=a=>a[Math.floor(R()*a.length)];for(let i=0;i<4;i++)R();
-  const lv=S.lv,pls=Object.keys(PLACES).filter(k=>PLACES[k].lv<=lv),near=pls.slice(-3),fs=FISH.filter(f=>f.pl.some(p=>near.includes(p))&&f.r>=.3&&f.wd<20&&f.x<=40+lv*70);
+  const lv=S.lv,pls=Object.keys(PLACES).filter(k=>PLACES[k].lv<=lv),near=pls.slice(-3),fs=FISH.filter(f=>f.pl.some(p=>near.includes(p))&&f.r>=.3&&f.wd<20&&f.x<=40+lv*70&&hasP(f.id));if(!fs.length)fs.push(...FISH.filter(f=>hasP(f.id)).slice(0,4));
   const ks=['sp','gros','poids','rel','vente','nuit','fosse','quais','leurre'];if(VEHICLES.some(v=>S.own[v.id]))ks.push('route');if(BOATS.some(b=>S.own[b.id]))ks.push('eau');
   const base=50+28*lv**1.75,xb=18+.1*80*lv**1.5,l=[];
   while(l.length<3){const k=ks.splice(Math.floor(R()*ks.length),1)[0];let a=null,g=1,h=1;
     if(k==='sp'){const f=pk(fs);a=f.id;g=f.r>.9?4:f.r>.55?3:2;h=1.2}
     else if(k==='gros'){const mx=byId(RODS,S.rod).kg*.55;a=Math.max(.5,Math.round(mx*(.45+R()*.4)*2)/2);h=1.15}
-    else if(k==='poids'){a=pk(near);const f=FISH.filter(o=>o.pl.includes(a)&&o.wd<3),m=f.reduce((s,o)=>s+o.r*(o.w[0]+(o.w[1]-o.w[0])*.15),0)/f.reduce((s,o)=>s+o.r,0);g=Math.max(2,Math.round(m*6))}
-    else if(k==='leurre'){const o=LURES.filter(o=>o.lv<=lv&&o.price<=60+lv*25&&Object.keys(F).some(i=>(F[i].like[o.id]||0)>.7&&F[i].pl.some(p=>pls.includes(p))&&F[i].wd<20));a=pk(o).id;g=3;h=1.1}
+    else if(k==='poids'){a=pk(near);const f=FISH.filter(o=>o.pl.includes(a)&&o.wd<3&&hasP(o.id)).concat(F.perchaude),m=f.reduce((s,o)=>s+o.r*(o.w[0]+(o.w[1]-o.w[0])*.15),0)/f.reduce((s,o)=>s+o.r,0);g=Math.max(2,Math.round(m*6))}
+    else if(k==='leurre'){const o=LURES.filter(o=>o.lv<=lv&&o.price<=60+lv*25&&Object.keys(F).some(i=>hasP(i)&&(F[i].like[o.id]||0)>.7&&F[i].pl.some(p=>pls.includes(p))&&F[i].wd<20));a=pk(o).id;g=3;h=1.1}
     else if(k==='rel'){g=3+Math.floor(R()*3);h=.8}
     else if(k==='vente'){g=Math.round((60+18*lv**1.9)/10)*10}
     else if(k==='nuit'||k==='fosse'){g=3+Math.floor(R()*2)}

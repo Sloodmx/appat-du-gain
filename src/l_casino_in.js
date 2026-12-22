@@ -71,7 +71,7 @@ function inTick(dt){
   for(const p of IN.people)p.userData.tick?.(dt);for(const[m,v]of IN.spin)m.rotation.y+=v*dt;
   if(IN.ball){const[b,x,y,z]=IN.ball,a=-IN.t*2.3;b.position.set(x+Math.cos(a)*.54,y,z+Math.sin(a)*.54)}
 }
-function inCam(){W.cam.position.set(IN.x,1.68+jumpY()+(calm?0:Math.sin(IN.bob)*.025),IN.z);W.cam.rotation.set(pl.pitch,pl.yaw,0,'YXZ');if(fov!==65){fov=65;W.cam.fov=65;W.cam.updateProjectionMatrix()}W.cam.updateMatrixWorld()}
+function inCam(){W.cam.position.set(IN.x,1.68+jumpY()+(still()?0:Math.sin(IN.bob)*.025),IN.z);W.cam.rotation.set(pl.pitch,pl.yaw,0,'YXZ');if(fov!==S.opt.fov){fov=S.opt.fov;W.cam.fov=fov;W.cam.updateProjectionMatrix()}W.cam.updateMatrixWorld()}
 
 /* ---- saut ---- */
 const JP={y:0,v:0};
@@ -95,7 +95,7 @@ function adView(){const b=(sub,id,t,go)=>`<button data-act="adm" data-sub="${sub
   <h3 class="sec">Poisson au bout de la ligne</h3><label for="adsp">Espèce<select id="adsp" ${sel}>${opt(FISH.map(f=>[f.id,f.n]),AD.sp||'brochet')}</select></label><label for="adw">Taille, de petit à trophée<input id="adw" type="range" min="0" max="1" step=".05" value="${AD.w??.4}"></label><div class="row">${b('fish','','Le ferrer maintenant',1)}${b('cool','','Le mettre dans la glacière')}</div><p role="status" style="margin-top:10px;font-weight:600">${AD.msg}</p>`}
 function adAct(sub,id){if(!adOk())return;AD.msg='';const give=()=>{const f=F[AD.sp=$('adsp').value]||FISH[0],t=AD.w=clamp(+$('adw').value||0,0,1),w=Math.round((f.w[0]+(f.w[1]-f.w[0])*t)*100)/100;return{sp:f.id,w,cm:Math.round(f.k*Math.cbrt(w))}};
   if(sub==='cash')S.money=Math.min(1e9,S.money+ +id);else if(sub==='zero')S.money=60;else if(sub==='set')S.money=Math.round(clamp(+$('adcash').value||0,0,1e9));
-  else if(sub==='lv'){S.lv=Math.min(MAXLV,S.lv+ +id);S.xp=0}else if(sub==='all'){S.lv=Math.max(S.lv,MAXLV);for(const a of[RODS,REELS,LINES,BOATS,EXTRAS,VEHICLES])for(const o of a)S.own[o.id]=1;for(const l of LURES)if(l.id!=='ver')S.qty[l.id]=Math.max(S.qty[l.id]||0,50);AD.msg='Tout est à toi.'}
+  else if(sub==='lv'){S.lv=Math.min(MAXLV,S.lv+ +id);S.xp=0}else if(sub==='all'){S.lv=Math.max(S.lv,MAXLV);for(const a of[RODS,REELS,LINES,BOATS,EXTRAS,VEHICLES,PERMITS])for(const o of a)S.own[o.id]=1;for(const l of LURES)if(l.id!=='ver')S.qty[l.id]=Math.max(S.qty[l.id]||0,50);AD.msg='Tout est à toi.'}
   else if(sub==='bait'){for(const l of LURES)if(l.id!=='ver')S.qty[l.id]=Math.max(S.qty[l.id]||0,50);AD.msg='50 de chaque leurre.'}
   else if(sub==='hour')S.hour=+id;else if(sub==='wx'){S.weather=id;S.nextW=8}else if(sub==='go'){G.travel(id,true);return}
   else if(sub==='cool'){S.cooler.push(give());AD.msg='Ajouté à la glacière.'}

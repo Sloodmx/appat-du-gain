@@ -66,7 +66,7 @@ const demand=(day,sp)=>{let h=2166136261;for(const c of day+'|'+sp)h=Math.imul(h
 const isTrophy=(sp,w)=>w>F[sp].w[0]+.62*(F[sp].w[1]-F[sp].w[0]);
 const travCost=id=>{const c=PLACES[id].cost||0;return S.vus&&S.vus[id]?Math.round(c*.05):c}; // la première visite ouvre la destination, les suivantes paient l'essence
 // prime d'exportation : une prise faite sur une carte de haut niveau vaut plus, pour que le voyage rapporte dès les petits poissons
-const GPV=n=>.6*(14+4.2*n**1.9)*(1+.5*Math.min(1,n/12)),prime=f=>{const p=Object.hasOwn(PLACES,f.o||'')&&PLACES[f.o],a=F[f.sp];return p&&p.lv>1&&a?Math.round(.7*Math.min(1,p.lv/10)*GPV(p.lv)*(.35+.9*Math.min(1,f.w/a.w[1]))):0};
+const GPV=n=>.6*(14+4.2*n**1.9)*(1+.5*Math.min(1,n/12)),prime=f=>{const p=Object.hasOwn(PLACES,f.o||'')&&PLACES[f.o],a=F[f.sp];return p&&p.lv>1&&a?Math.round(.7*(p.pm||1)*Math.min(1,p.lv/10)*GPV(p.lv)*(.35+.9*Math.min(1,f.w/a.w[1]))):0};
 const ECO=.6; // tout ce que la pêche rapporte passe par ici
 const price=(sp,w)=>Math.max(2,Math.round(w*F[sp].p*ECO*demand(S.day,sp)*(isTrophy(sp,w)?1.5:1)*(S.own.balance?1.08:1)*(1+modStat('vente'))));
 const nf=(n,d=0)=>Number(n).toLocaleString('fr-CA',{minimumFractionDigits:d,maximumFractionDigits:d});
@@ -200,13 +200,13 @@ function makeOrders(){
   while(o.length<3&&pool.length){
     const f=pool.splice(Math.floor(Math.random()*pool.length),1)[0],big=f.w[1]>20;
     const n=big?1:1+Math.floor(Math.random()*3),raw=f.w[0]+(f.w[1]-f.w[0])*(.04+Math.random()*.2);
-    const min=raw<1?Math.round(raw*20)/20:Math.round(raw*2)/2;
-    o.push({sp:f.id,min,n,pay:Math.max(15,Math.round(min*1.25*f.p*ECO*n*1.8/5)*5),xp:Math.round(f.x*n*.8),done:0});
+    const min=raw<1?Math.round(raw*20)/20:Math.round(raw*2)/2;const op=f.pl.filter(p=>PLACES[p].lv<=S.lv).sort((a,b)=>PLACES[a].lv-PLACES[b].lv)[0];
+    o.push({sp:f.id,min,n,pay:Math.max(15,Math.round((min*1.25*f.p*ECO*1.8+1.4*prime({sp:f.id,w:min,o:op}))*n/5)*5),xp:Math.round(f.x*n*.8),done:0});
   }
   S.orders=o;S.oday=S.day;save();
 }
 // Les plus petits poissons admissibles d'abord : on garde les gros pour les vendre au poids.
-const fits=o=>S.cooler.filter(f=>!f.ill&&f.sp===o.sp&&f.w>=o.min).sort((a,b)=>a.w-b.w).slice(0,o.n);
+const fits=o=>S.cooler.filter(f=>!f.ill&&f.sp===o.sp&&f.w>=o.min).sort((a,b)=>fishVal(a)-fishVal(b)).slice(0,o.n);
 const trend=sp=>{const p=Math.round((demand(S.day,sp)-1)*100);return `<span class="${p>=0?'up':'dn'}">${p>=0?'+':'−'}${Math.abs(p)} %</span>`};
 function vMarket(){
   makeOrders();
@@ -319,7 +319,7 @@ const rng=(id,t,a,b,st,v)=>`<label for="${id}"><span style="display:flex;justify
 let musPrev=.35;
 /* touches : le jeu raisonne avec les codes d'origine ; canon() traduit la touche choisie par le joueur */
 const BINDS=[['Déplacement',[['KeyW','Avancer, accélérer'],['KeyS','Reculer, tirer le poisson'],['KeyA','Aller à gauche'],['KeyD','Aller à droite'],['ShiftLeft','Courir, mouliner vite'],['Space','Sauter, mouliner'],['KeyQ','S\'accroupir, se relever'],['KeyP','Changer de vue']]],
-['Pêche et actions',[['KeyF','Ferrer'],['KeyX','Ramener la ligne tout de suite'],['KeyE','Agir, parler, monter'],['KeyV','Changer d\'outil'],['KeyO','Poser la canne sur un support'],['KeyB','Embarquer, débarquer'],['KeyT','Véhicule, allure de traîne en bateau'],['KeyN','Action secondaire (appeau, café)'],['KeyL','Demander ou céder la barre'],['Enter','Écrire dans le chat'],['KeyZ','Parler (vocal)'],['KeyK','Phrases rapides']]],
+['Pêche et actions',[['KeyF','Ferrer'],['KeyX','Ramener la ligne tout de suite'],['KeyE','Agir, parler, monter'],['KeyV','Changer d\'outil'],['KeyO','Poser la canne sur un support'],['KeyB','Embarquer, débarquer'],['KeyT','Véhicule, allure de traîne en bateau'],['KeyN','Recharger, action secondaire'],['KeyL','Demander ou céder la barre'],['Enter','Écrire dans le chat'],['KeyZ','Parler (vocal)'],['KeyK','Phrases rapides']]],
 ['Menus',[['KeyI','Équipement'],['KeyM','Carte'],['KeyC','Carnet'],['KeyJ','Défis'],['KeyY','Missions'],['KeyG','Classement'],['KeyU','Amis'],['KeyR','Réglages'],['KeyH','Aide']]]];
 const BSET=new Set(BINDS.flatMap(g=>g[1].map(b=>b[0]))),bindOf=d=>(S.opt.keys&&S.opt.keys[d])||d;
 const canon=c=>{for(const d of BSET)if(bindOf(d)===c)return d;return BSET.has(c)?'':c};

@@ -11,7 +11,7 @@ const csS=()=>{if(!S.cs)S.cs=csNew();if(S.cs.day!==S.day){S.cs.day=S.day;S.cs.ne
 function csClean(o){
   if(!o||typeof o!=='object')return null;
   const n=(v,d,a,b)=>{v=+v;return Number.isFinite(v)?Math.min(b,Math.max(a,v)):d};
-  const fish=f=>f&&Object.hasOwn(F,f.sp)?{sp:f.sp,w:n(f.w,F[f.sp].w[0],.01,F[f.sp].w[1]*1.2),cm:Math.round(n(f.cm,10,1,900)),m:n(f.m,1,1,32)}:null;
+  const fish=f=>f&&Object.hasOwn(F,f.sp)?{sp:f.sp,w:n(f.w,F[f.sp].w[0],.01,F[f.sp].w[1]*1.2),cm:Math.round(n(f.cm,10,1,900)),m:n(f.m,1,1,32),...(f.ill?{ill:1}:{}),...(typeof f.o==='string'&&Object.hasOwn(PLACES,f.o)?{o:f.o}:{}),...(typeof f.ou==='string'&&Object.hasOwn(OUTF,f.ou)?{ou:f.ou}:{})}:null;
   const cards=a=>Array.isArray(a)?a.slice(0,22).filter(c=>Number.isInteger(c)&&c>=0&&c<52):[];
   const r={day:Math.round(n(o.day,1,1,1e9)),net:Math.round(n(o.net,0,-1e12,1e12)),shoe:/^[0-6]{52}$/.test(o.shoe)?o.shoe:'6'.repeat(52),bj:null},b=o.bj;
   if(b&&typeof b==='object'&&Array.isArray(b.h)&&b.h.length&&cards(b.d).length>=2){
@@ -27,7 +27,7 @@ const csStakeVal=b=>b.c+csSum(b.f);
 // Rend une mise multipliée par t (0 perdue, 1 rendue, 2 doublée...). Au-delà de x32, l'excédent d'un poisson est payé en argent.
 function csPay(b,t){
   let got=Math.ceil(b.c*t);S.money+=got;
-  if(t>0)for(const f of b.f){const w=csMult(f)*t,m=Math.min(32,w),before=S.money;f.m=m;if(w>32)S.money+=Math.round(price(f.sp,f.w)*(w-32));if(m===1)delete f.m;S.cooler.push(f);got+=fishVal(f)+S.money-before}
+  if(t>0)for(const f of b.f){const w=csMult(f)*t,m=Math.min(32,w),before=S.money;f.m=m;if(w>32)S.money+=Math.round(fishVal(f)/32*(w-32));if(m===1)delete f.m;S.cooler.push(f);got+=fishVal(f)+S.money-before}
   return got;
 }
 function csTake(b){S.money-=b.c;if(b.f.length){const x=new Set(b.f);S.cooler=S.cooler.filter(f=>!x.has(f))}saveNow()}

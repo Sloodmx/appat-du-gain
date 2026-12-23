@@ -97,7 +97,7 @@ function ntSend(){
 
 /* ---- rendu des amis ---- */
 function ntFree(m){if(!m)return;m.parent&&m.parent.remove(m);m.traverse(o=>o.geometry&&o.geometry.dispose())}
-function ntGone(q){ntStuffOff(q);modAll('netGone',q);const v=q.view;if(!v)return;q.view=null;v.g.parent&&v.g.parent.remove(v.g);if(v.av)v.av.parent&&v.av.parent.remove(v.av);ntFree(v.eng);v.line.geometry.dispose();v.tag.material.map&&v.tag.material.map.dispose();v.tag.material.dispose()}
+function ntGone(q){ntStuffOff(q);modAll('netGone',q);const v=q.view;if(!v)return;q.view=null;for(const m of[v.rod,v.lur])m&&m.traverse(o=>o.geometry&&o.geometry.dispose());if(q.chH){for(const s of[q.chH.b,q.chH.i]){if(s===q.chH.b&&s.material.map)s.material.map.dispose();s.material.dispose()}q.chH=null}v.g.parent&&v.g.parent.remove(v.g);if(v.av)v.av.parent&&v.av.parent.remove(v.av);ntFree(v.eng);v.line.geometry.dispose();v.tag.material.map&&v.tag.material.map.dispose();v.tag.material.dispose()}
 const ntRodG=new THREE.CylinderGeometry(.004,.014,2.1,6).translate(0,1.05,0),ntRodM=new THREE.MeshLambertMaterial({color:'#4a2f1c'}),ntLineM=new THREE.LineBasicMaterial({color:'#fff',transparent:true,opacity:.6}),ntBobG=new THREE.SphereGeometry(.1,10,8),ntBobM=new THREE.MeshLambertMaterial({color:'#d3222f'});
 function ntTag(sp,n,say){const c=document.createElement('canvas'),k=c.getContext('2d');c.width=512;c.height=160;k.textAlign='center';k.lineJoin='round';
   const w=(t,y,f,mx)=>{k.font=f;k.lineWidth=8;k.strokeStyle='#0b2f36';k.strokeText(t,256,y,mx);k.fillStyle='#fff';k.fillText(t,256,y,mx)};
@@ -113,7 +113,7 @@ function ntRodMk(rod,reel){const g=new THREE.Group(),m=rodMats(rod),cy=(a,b,h,mt
 function ntHand(v){if(v.hand===undefined){v.hand=null;v.av.traverse(o=>{if(!v.hand&&o.isBone&&/^Hand[._]?R$/i.test(o.name))v.hand=o});}return v.hand}
 function ntRodPose(v,s,o,p,yaw,t,dt,fish){ // tient la canne dans la main, plie vers le poisson, laisse pendre le leurre
   const k=s.rd+'/'+s.re;if(v.rk!==k){v.rk=k;if(v.rod){v.g.remove(v.rod);v.rod.traverse(q=>q.geometry&&q.geometry.dispose())}v.rod=ntRodMk(s.rd,s.re);v.g.add(v.rod)}
-  if(v.lk!==s.lu){v.lk=s.lu;if(v.lur){v.g.remove(v.lur)}v.lur=lureMesh(s.lu);v.g.add(v.lur)}
+  if(v.lk!==s.lu){v.lk=s.lu;if(v.lur){v.g.remove(v.lur);v.lur.traverse(q=>q.geometry&&q.geometry.dispose())}v.lur=lureMesh(s.lu);v.g.add(v.lur)}
   const sn=Math.sin(yaw),cs=Math.cos(yaw),h=ntHand(v),R=v.rod;v.rod.visible=v.lur.visible=v.line.visible=true;
   const fx=-sn,fz=-cs,rx=cs,rz=-sn;R.position.set(p.x+rx*.2+fx*.36,p.y+1.08,p.z+rz*.2+fz*.36);if(h){v.av.updateMatrixWorld();const w=h.getWorldPosition(ntQ),d=w.distanceTo(R.position);if(d<.9)R.position.set(w.x+fx*.1-rx*.02,w.y-.02,w.z+fz*.1-rz*.02)}
   const up=s.st==='fight'?1.15+Math.sin(t*2.3)*.06:s.st==='charge'?2.3:s.st==='fly'?.6:s.st==='water'?.62:.95;v.ru=v.ru===undefined?up:v.ru+(up-v.ru)*Math.min(1,dt*9);

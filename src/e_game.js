@@ -248,7 +248,7 @@ const onDock=(d,x,z,m=0)=>{const a=(x-d.x)*d.dx+(z-d.z)*d.dz,b=Math.abs((x-d.x)*
 const theDock=()=>W.docks[S.dock]||W.docks[0];
 const nearDock=(x,z,R=45)=>{let b=null,q=R;for(const d of W.docks){const l=Math.min(Math.hypot(x-d.ex,z-d.ez),Math.hypot(x-d.x,z-d.z));if(l<q){q=l;b=d}}return b};
 const nearQuay=()=>S.boat?!!nearDock(bt.x,bt.z):G.ride?!!nearDock(pl.x,pl.z):true;
-function toDock(i=S.dock){BK.on=0;for(const o of ST.list.filter(o=>o.b!==undefined))stRemove(o);S.dock=W.docks[i]?i:0;S.boat=null;S.riding=null;G.ride=null;const d=theDock();if(playing)QUESTS.on('dock',{place:S.place,i:S.dock});pl.x=d.x+d.dx*d.len*.72;pl.z=d.z+d.dz*d.len*.72;pl.yaw=Math.atan2(-d.dx,-d.dz);pl.pitch=-.08;moor();if(vh.g)vh.g.visible=!!vh.id}
+function toDock(i=S.dock){BK.on=0;for(const o of ST.list.filter(o=>o.b!==undefined))stRemove(o);const od=S.dock;S.dock=W.docks[i]?i:0;S.boat=null;S.riding=null;G.ride=null;const d=theDock();if(playing)QUESTS.on('dock',{place:S.place,i:S.dock,n:od!==S.dock});pl.x=d.x+d.dx*d.len*.72;pl.z=d.z+d.dz*d.len*.72;pl.yaw=Math.atan2(-d.dx,-d.dz);pl.pitch=-.08;moor();if(vh.g)vh.g.visible=!!vh.id}
 function moor(){ // amarre la dernière embarcation utilisée au quai courant
   /*GL:amarre*/if(w_ice){if(bt.g)W.scene.remove(bt.g);bt.g=null;bt.id=null;return}
   let id=S.last;if(!id||!S.own[id])id=BOATS.filter(b=>S.own[b.id]&&(!b.big||PLACES[S.place].big)).pop()?.id;const b=BOATS.find(q=>q.id===id);
@@ -303,20 +303,20 @@ const G={
   nearQuay,
   ride:null,last:null,seat:1,
   gearChanged(){},
-  sold(id){if(vh.id===id)setVeh(null);if(bt.id===id&&!S.boat)moor();if(/^porte/.test(id)&&ST.list.length>stMax())stRemove(ST.list[ST.list.length-1])},
+  sold(id){if(vh.id===id)setVeh(null);if(bt.id===id&&!S.boat)moor();if(/^porte/.test(id)){const l=ST.list.filter(o=>o.b===undefined);if(l.length>stMax())stRemove(l[l.length-1])}},
   selectLure(id){if(FS.st!=='idle'&&FS.st!=='charge'){toast("Ramène ta ligne avant de changer.",1600);return}if(!S.qty[id])return;S.lure=id;FS.st='idle';hotbar();save();const l=gear().lure;toast(l.n,1100)},
   launch(id){/*GL:lance*/if(w_ice){toast("C'est gelé dur. Ici, on marche sur l'eau.",2200);return}const b=BOATS.find(q=>q.id===id);if(b.big&&!PLACES[S.place].big){toast("Trop gros pour ce plan d'eau.",2200);return}
-    if(!nearQuay()){toast("Reviens d'abord près d'un quai.",2000);return}const d=nearDock(pl.x,pl.z,90)||theDock();recall();S.dock=d.i;S.riding=null;G.ride=null;S.last=id;S.boat=null;if(bt.g)W.scene.remove(bt.g);bt.id=null;moor();S.boat=id;pl.yaw=bt.h;pl.pitch=-.12;closePanel();sfx('splash');toast(b.n,1600);save()},
+    if(!nearQuay()){toast("Reviens d'abord près d'un quai.",2000);return}const d=nearDock(pl.x,pl.z,90)||theDock();recall();bkOff();S.dock=d.i;S.riding=null;G.ride=null;S.last=id;S.boat=null;if(bt.g)W.scene.remove(bt.g);bt.id=null;moor();S.boat=id;pl.yaw=bt.h;pl.pitch=-.12;closePanel();sfx('splash');toast(b.n,1600);save()},
   toQuay(i){recall();if(i===undefined){let q=1e9;for(const d of W.docks){const l=Math.hypot(pl.x-d.ex,pl.z-d.ez);if(l<q){q=l;i=d.i}}}S.hour=(S.hour+.5)%24;toDock(i);closePanel();toast(theDock().n,1700);save()},
   travel(id,free){stClear();const c=free?0:travCost(id);if(S.money<c)return;S.money-=c;recall();S.boat=null;S.riding=null;G.ride=null;S.dock=0;setVeh(null);W.guest=!!free&&S.lv<PLACES[id].lv;S.place=id;if(!free){(S.vus=S.vus||{})[id]=1}S.hour+=1;bt.g&&W.scene.remove(bt.g);bt.g=null;bt.id=null;worldBuild(id);QUESTS.on('travel',{id});EV('travel',{id});toDock();closePanel();FS.leader=1.5;toast(PLACES[id].n,2400);save()},
-  sleep(){recall();if(S.hour>=6)S.day++;S.hour=6;rollWeather();toDock();closePanel();toast('Jour '+S.day+', le café est prêt',2400);save()},
+  sleep(){if(S.hour>=6&&S.hour<12){toast("Tu viens de te lever. Reviens te coucher après midi.",2400);return}recall();if(S.hour>=6)S.day++;S.hour=6;rollWeather();toDock();closePanel();toast('Jour '+S.day+', le café est prêt',2400);save()},
   reload(){recall();stClear();S.boat=null;if(W.place!==S.place)worldBuild(S.place);else{modAll('leave',S.place);SPOT.clear();EX.build();modAll('enter',S.place)}toDock();refreshGear();hotbar();hud()},
-  board(id){if(FS.st!=='idle')recall();NET.pickSeat?.(id);const t=NET.rideAt(id);if(!t){toast('Trop loin, rapproche-toi.',1500);return}S.boat=null;S.riding=null;G.ride=id;G.lost=0;pl.yaw=t.h;pl.pitch=-.1;closePanel();toast('À bord avec '+(NET.nameOf?.(id)||'ton ami'),1800)},
+  board(id){if(lineBusy())return;NET.pickSeat?.(id);const t=NET.rideAt(id);if(!t){toast('Trop loin, rapproche-toi.',1500);return}S.boat=null;S.riding=null;G.ride=id;G.lost=0;pl.yaw=t.h;pl.pitch=-.1;closePanel();toast('À bord avec '+(NET.nameOf?.(id)||'ton ami'),1800)},
   unboard(){if(!G.ride)return;recall();const v=NET.rideAt(G.ride);G.ride=null;if(v&&v.veh){const s=freeSpot(pl.x,pl.z,pl.yaw);if(s){pl.x=s[0];pl.z=s[1];return}}const d=nearDock(pl.x,pl.z,1e4);toDock(d.i);toast(d.n,1200)},
   takeHelm(id,x,z,h){recall();G.ride=null;S.riding=null;setBoat(id);S.boat=id;bt.x=x;bt.z=z;bt.h=h;bt.v=0;bt.px=bt.pz=0;pl.yaw=h;G.guestBoat=!S.own[id];toast('Tu as la barre !',2000)},
   giveHelm(peer){recall();S.boat=null;G.ride=peer;G.lost=0;if(bt.g){W.scene.remove(bt.g);bt.g=null;bt.id=null}toast('Tu passes la barre.',1800)},
   nextLure(n){const o=hotLures(),i=o.findIndex(l=>l.id===S.lure);G.selectLure(o[(i+n+o.length)%o.length].id)},
-  left(){const n=v=>Math.round(v*100)/100;return{pb:bt.g&&!S.boat&&bt.id&&S.own[bt.id]?[bt.id,n(bt.x),n(bt.z),n(bt.h),0]:null,pv:vh.g&&vh.id&&!S.riding?[vh.id,n(vh.x),n(vh.z),n(vh.h),0]:null,sp:ST.list.filter(o=>o.b===undefined).map(o=>[n(o.x),n(o.y),n(o.z),n(o.h),n(o.lx),n(o.lz),o.fish?1:0,o.rod])}},
+  left(){const n=v=>Math.round(v*100)/100;return{pb:bt.g&&!S.boat&&bt.id&&(S.own[bt.id]||G.guestBoat)?[bt.id,n(bt.x),n(bt.z),n(bt.h),0]:null,pv:vh.g&&vh.id&&!S.riding?[vh.id,n(vh.x),n(vh.z),n(vh.h),0]:null,sp:ST.list.filter(o=>o.b===undefined).map(o=>[n(o.x),n(o.y),n(o.z),n(o.h),n(o.lx),n(o.lz),o.fish?1:0,o.rod])}},
   net(){if(IN.on)return{p:S.place,x:Math.round(IN.x*100)/100,y:0,z:Math.round(IN.z*100)/100,w:Math.round(pl.yaw*100)/100,st:'idle',b:null,v:null,r:null,s:0,l:null,c:G.last,d:S.day,h:S.hour,we:S.weather,in:1,...G.left()};const l=FS.st==='water'||FS.st==='fight'||FS.st==='fly';const n=v=>Math.round(v*100)/100;return{p:S.place,x:n(pl.x),y:n(S.boat?pl.y-(boat().big?1.68:1.15):S.riding?pl.y-1.32:pl.y-1.68),z:n(pl.z),w:n(pl.yaw),st:FS.st,b:S.boat?[S.boat,n(bt.x),n(bt.z),n(bt.h),n(bt.v)]:null,v:S.riding?[S.riding,n(vh.x),n(vh.z),n(vh.h),n(vh.v)]:null,r:G.ride||null,s:G.seat,l:l?[n(FS.x),n(FS.y),n(FS.z)]:null,c:G.last,d:S.day,h:n(S.hour),we:S.weather,mv:pl.mv||0,...G.left(),rd:S.rod,re:S.reel,lu:S.lure,dk:BK.on&&bkMast()?[BK.x,BK.y,BK.z].map(v=>Math.round(v*50)/50):undefined,tr:S.boat?ST.list.filter(o=>o.b!==undefined).map(o=>[o.b,o.rod,o.fish?1:0,Math.round(o.L)]):undefined}},
   setLook(i){if(meAv){W.scene.remove(meAv);meAv=null}},
   visit(place,x,z,inside){if(!PLACES[place])return;if(place!==S.place)G.travel(place,true);if(inside){recall();S.boat=null;S.riding=null;G.ride=null;inEnter();return}const d=nearDock(x,z,1e4);if(d)toDock(d.i)},
@@ -324,7 +324,7 @@ const G={
   restart(){toDock();recall()}
 };
 function rollWeather(){const r=Math.random();S.weather=r<.45?'Ensoleillé':r<.72?'Nuageux':r<.9?'Pluie':'Brume';S.nextW=rnd(4,9)}
-function boatKey(){
+function boatKey(){if((FS.st==='fight'||FS.st==='catch')&&lineBusy())return;
   if(BK.on||S.boat||G.ride){const m=bkMast();if(m){if(bkAshore())return;if(m.me&&S.boat&&!BK.on&&bkCan(S.boat)&&!nearDock(bt.x,bt.z)){bkUse();return}if(!nearDock(m.g.position.x,m.g.position.z)){toast('Approche de la rive ou d\'un quai pour débarquer. La carte ramène au quai.',2600);return}bkOff()}}
   else if(bkBoard())return;if(IN.on||lineBusy())return;
   if(G.ride){G.unboard();return}
@@ -387,7 +387,7 @@ function placeCam(dt){
   let ox=pl.x,oz=pl.z;
   if(S.boat){bt.g.updateMatrixWorld();_e.set(...boat().eye).applyMatrix4(bt.g.matrixWorld);pl.x=_e.x;pl.z=_e.z;pl.y=_e.y}
   else if(S.riding){vh.g.updateMatrixWorld();_e.set(...veh().eye).applyMatrix4(vh.g.matrixWorld);pl.x=_e.x;pl.z=_e.z;pl.y=_e.y}
-  else if(G.ride){const t=NET.rideAt(G.ride);if(!t){if((G.lost=(G.lost||0)+dt)>4){toast("La connexion avec le pilote est perdue.",2500);G.unboard()}}
+  else if(G.ride){const t=NET.rideAt(G.ride);if(!t){if((G.lost=(G.lost||0)+dt)>4){toast("Le pilote n'est plus à la barre.",2500);const p=bkShore(30,[pl.x,pl.z]);if(p){recall();G.ride=null;BK.on=0;pl.x=p[0];pl.z=p[1];pl.y=p[2]+1.68}else G.unboard()}}
     else{G.lost=0;if(G.rh!==undefined)pl.yaw+=Math.atan2(Math.sin(t.h-G.rh),Math.cos(t.h-G.rh));G.rh=t.h;
       const p=t.foot||t;pl.x=p.x;pl.z=p.z;pl.y=p.y+(t.boat&&!byId(BOATS,t.boat).big?1.1:t.veh?1.25:1.62)}}
   else{const g=walkHeight(pl.x,pl.z)??ground(pl.x,pl.z);pl.y=lerp(pl.y,Math.max(g,.05)+1.68,Math.min(1,dt*10))}

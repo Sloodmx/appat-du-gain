@@ -40,7 +40,7 @@ const stNear=()=>S.boat&&FS.st==='idle'&&!panelOpen?ST.list.filter(o=>o.b!==unde
 function stTake(){
   const o=stNear();if(!o)return false;const f=o.fish;
   if(S.qty[o.lure])S.lure=o.lure;S.rod=o.rod;stRemove(o);refreshGear();hotbar();
-  if(f){FS.x=o.lx;FS.y=-.3;FS.z=o.lz;FS.out=Math.hypot(o.lx-pl.x,o.lz-pl.z);pl.yaw=o.b!==undefined?Math.atan2(pl.x-o.lx,pl.z-o.lz):o.h;pl.pitch=-.1;FS.st='water';FS.ph='bite';FS.bite=f;FS.noBait=true;strike();toast("Il est au bout. Ramène-le !",1600)}
+  if(f){if(TOOL.cur)TOOL.set(null);FS.x=o.lx;FS.y=-.3;FS.z=o.lz;FS.out=Math.hypot(o.lx-pl.x,o.lz-pl.z);pl.yaw=o.b!==undefined?Math.atan2(pl.x-o.lx,pl.z-o.lz):o.h;pl.pitch=-.1;FS.st='water';FS.ph='bite';FS.bite=f;FS.noBait=true;strike();toast("Il est au bout. Ramène-le !",1600)}
   else toast('Canne reprise',1100);
   return true;
 }

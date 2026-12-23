@@ -32,14 +32,14 @@ function chSend(text,chan){
   chLast=t;return true;
 }
 function chSay(t){chNote=t;const e=$('chnote');if(e)e.textContent=t;if(!panelOpen)toast(t,2200)}
-const chWhy={muet:'Un modérateur t\'a rendu muet pour un moment.',parole:'Tu peux de nouveau parler.',vite:'Trop de messages d\'un coup. Attends quelques secondes.',droit:'Tu n\'as pas le droit de faire ça.',plein:'Le vocal est plein, 8 personnes au maximum.'};
+const chWhy={muet:'Un modérateur t\'a rendu muet pour un moment.',parole:'Tu peux de nouveau parler.',vite:'Trop de messages d\'un coup. Attends quelques secondes.',droit:'Tu n\'as pas le droit de faire ça.',plein:'Le vocal est plein, 8 personnes au maximum.',voixvite:'Trop d\'essais du vocal. Attends quelques secondes, puis réessaie.'};
 function chOn(m){
   if(!m||typeof m!=='object')return;const ids=l=>new Set(Array.isArray(l)?l.filter(i=>typeof i==='string').slice(0,64):[]);
   switch(m.t){
     case'chat':chAdd(m);break;
     case'hist':chMsgs=chMsgs.filter(q=>q.sys);chVer++;if(Array.isArray(m.l))for(const q of m.l.slice(-50))q&&chAdd(q,true);break;
     case'chatdel':{const i=chMsgs.findIndex(q=>q.id===m.id);if(i>=0){chBub.delete(chMsgs[i].from);chMsgs.splice(i,1);chVer++}break}
-    case'chatno':chSay(Object.hasOwn(chWhy,m.c)?chWhy[m.c]:'Refusé par le serveur.');if((m.c==='muet'||m.c==='plein')&&chV.on)chVStop();break;
+    case'chatno':chSay(Object.hasOwn(chWhy,m.c)?chWhy[m.c]:'Refusé par le serveur.');if((m.c==='muet'||m.c==='plein'||m.c==='voixvite')&&chV.on)chVStop();break;
     case'muets':chMuted=ids(m.l);chVer++;chPanel();break;
     case'relais':chV.rn=chNum(m.n,0,20,0);break;
     case'glace':chV.ice=Array.isArray(m.ice)?m.ice.slice(0,4).filter(o=>o&&typeof o==='object'):[];break;
@@ -82,7 +82,7 @@ function chVStop(){ // coupe tout : pistes, connexions, liste
   if(chV.mine){chV.mine.src.disconnect();if(chV.mine.pr){chV.mine.pr.onaudioprocess=null;chV.mine.pr.disconnect()}chV.mine=null}if(was)chSrv.send({t:'voix',on:false});if(chV.ctx)chV.ctx.suspend().catch(()=>{});chPanel();
 }
 function chVDrop(p){p.dead=true;if(p.rel)chSrv.send({t:'relais',to:p.id,on:false});chV.peers.delete(p.id);if(p.pc)try{p.pc.onicecandidate=p.pc.ontrack=p.pc.onconnectionstatechange=null;p.pc.close()}catch(e){}for(const n of p.nodes)try{n.disconnect()}catch(e){}if(p.el){p.el.srcObject=null;p.el=null}}
-function chVClose(){for(const p of[...chV.peers.values()])chVDrop(p);chV.q.length=0}
+function chVClose(){for(const p of[...chV.peers.values()])chVDrop(p);chV.q.length=0;chV.rn=0}
 const chVPut=(to,d)=>{if(chV.q.length<400)chV.q.push({t:'rtc',to,d})};
 /* Secours : si la connexion directe entre deux joueurs échoue (pare-feu, VPN, réseau mobile), la voix passe par le serveur.
    16 kHz, un octet par échantillon (loi mu), seulement quand on parle. */
@@ -123,7 +123,7 @@ function chVSync(){
 async function chVSig(id,d){
   if(!chV.on||typeof id!=='string'||!chV.list.has(id)||!d||typeof d!=='object')return;let p=chV.peers.get(id);const first=chSrv.me<id;
   try{
-    if(d.k==='offer'&&!first&&typeof d.sdp==='string'){if(!p&&chV.peers.size>=7)return;p=chVPeer(id,d.n,p?p.tries:0);if(!p.pc)return;await p.pc.setRemoteDescription({type:'offer',sdp:d.sdp});if(p.dead)return;const a=await p.pc.createAnswer();if(p.dead)return;await p.pc.setLocalDescription(a);if(p.dead)return;chVPut(id,{k:'answer',n:p.n,sdp:p.pc.localDescription.sdp});await chVIce(p)}
+    if(d.k==='offer'&&!first&&typeof d.sdp==='string'){if(!p&&chV.peers.size>=7)return;p=chVPeer(id,d.n,p?Math.max(p.tries,p.rel?1:0):0);if(!p.pc)return;await p.pc.setRemoteDescription({type:'offer',sdp:d.sdp});if(p.dead)return;const a=await p.pc.createAnswer();if(p.dead)return;await p.pc.setLocalDescription(a);if(p.dead)return;chVPut(id,{k:'answer',n:p.n,sdp:p.pc.localDescription.sdp});await chVIce(p)}
     else if(d.k==='again'&&first){if(!p||!p.rel&&chNow()-p.born>2.5)chVCall(id,p?p.tries+1:0)}
     else if(!p||d.n!==p.n)return;
     else if(d.k==='answer'&&first&&p.pc.signalingState==='have-local-offer'){await p.pc.setRemoteDescription({type:'answer',sdp:d.sdp});if(!p.dead)await chVIce(p)}
@@ -156,6 +156,7 @@ function chVTick(){
   }
 }
 addEventListener('pagehide',()=>{if(chV.on||chV.busy)chVStop()});
+setInterval(()=>{if(document.hidden&&chV.on)try{chVTick()}catch(e){}},100);
 
 /* ---- au-dessus de la tête ---- */
 let chIcoT=null;

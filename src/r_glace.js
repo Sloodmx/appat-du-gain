@@ -37,7 +37,8 @@ for(const o of[
  {id:'rg3',n:'Reine des glaces',price:52000,lv:17,kg:300,cast:16,col:'#bfeaf6',ice:1,d:"Taillée pour hisser un requin du Groenland par un trou de tarière. 45 % plus de touches."}]){let i=RODS.findIndex(r=>r.price>o.price);RODS.splice(i<0?RODS.length:i,0,o)}
 Object.assign(MDROD,{rg1:['court','#22282b','#c9d2d6'],rg2:['court','#c79a63','#d9b13c'],rg3:['court','#eef6f8','#8fd4ee']});
 for(const p of[
- {id:'pgl1',n:'Pêche blanche',price:300,lv:5,sp:['g_moulac','g_quananiche','g_saida','g_navaga','g_louptac','g_cristal'],d:"Les poissons qu'on ne prend que par un trou, du Lac Gelé à la banquise."},
+ {id:'pgl1',n:'Pêche blanche',price:300,lv:5,sp:['g_moulac','g_quananiche','g_cristal'],d:"Les poissons qu'on ne prend que par un trou."},
+{id:'pgl4',n:'Banquise du Nord',price:9500,lv:16,sp:['g_saida','g_navaga','g_louptac'],d:"Saïda, navaga et loup tacheté, sous la glace de mer."},
  {id:'pgl2',n:'Mer Intérieure',price:19000,lv:20,sp:['g_omoul','g_golom','g_taimen','g_siberie','g_grenadier','g_coela'],d:"Les habitants du lac sans fin, du haut-fond jusqu'au noir."},
  {id:'pgl3',n:'Géants des abysses',price:56000,lv:21,sp:['g_lutin','g_regalec','g_beluga','g_leviathan'],d:"Quatre bêtes, quatre fosses, très loin de la côte. Signe ici, et là pour l'assurance."}])if(!PERMITS.some(q=>q.id===p.id)){PERMITS.push(p);for(const k of p.sp)P_OF[k]=p}
 VEHICLES.push({id:'motoneige',n:'Motoneige Boréale 600',price:15500,lv:9,sp:30,acc:10,turn:1.3,grip:1,cap:60,wb:1.9,eye:[0,1.42,.35],mot:1.05,neige:1,d:"À fond sur la neige et la glace, penaude sur la terre. Attention aux crevasses."});

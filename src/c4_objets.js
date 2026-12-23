@@ -31,7 +31,7 @@ RODS:[
 {id:"o_hockey",n:"Lancer frappé",price:900,lv:5,kg:15,cast:60,col:"#e9e2cf",bo:["nageur","crank"],d:"Un bâton de hockey avec des anneaux. Le tape est neuf, le bois a du vécu."},
 {id:"o_givre",n:"Dandineuse Givre",price:3000,lv:8,kg:34,cast:16,col:"#8fd0ea",bo:["jig","cuillere","turlutte"],gl:1,d:"Soixante-dix centimètres de fibre translucide. Sent une touche à travers un pied de glace."},
 {id:"o_parapluie",n:"Canne-parapluie",price:4400,lv:9,kg:44,cast:58,col:"#22282b",bo:["mouche","popper","streamer"],d:"Pour le gentleman qui pêche sous l'averse. Ne pas ouvrir pendant le combat."},
-{id:"o_fleuret",n:"Fine Lame",price:14500,lv:12,kg:120,cast:78,col:"#b9c4ca",bo:["cuillere","swimbait","nageur"],d:"Garde de rapière, poignée de cuir rouge. En garde, monsieur le brochet."},
+{id:"o_fleuret",n:"Fine Lame",price:25000,lv:12,kg:120,cast:78,col:"#b9c4ca",bo:["cuillere","swimbait","nageur"],d:"Garde de rapière, poignée de cuir rouge. En garde, monsieur le brochet."},
 {id:"o_verre",n:"Souffle de verre",price:50000,lv:16,kg:250,cast:92,col:"#5fc8d8",bo:["streamer","mouche","rotative"],d:"Verre torsadé à chaud par un souffleur de Murano. Beaucoup plus solide qu'elle en a l'air."},
 {id:"o_piolet",n:"Défonce-glace",price:95000,lv:19,kg:350,cast:20,col:"#2a3136",bo:["turlutte","lumi","jig","calmar"],gl:1,d:"Un piolet au bout du talon, du carbone partout ailleurs. Pour les monstres du dessous."},
 {id:"o_foudre",n:"Paratonnerre",price:110000,lv:20,kg:400,cast:108,col:"#17245c",bo:["swimbait","popper","buzz","nageur"],d:"Elle a été frappée deux fois. Depuis, les poissons aussi."},
@@ -48,7 +48,7 @@ REELS:[
 {id:"o_mkraken",n:"Étreinte du kraken",price:900000,lv:46,kg:1450,sp:7.2,col:"#5a1a4a",d:"Des bras de bronze serrent la bobine et ne lâchent jamais. Lui non plus."}],
 LINES:[
 {id:"o_lglace",n:"Fil à glace 10 kg",price:120,lv:4,kg:10.5,len:75,vis:1.18,col:"#bfe9f7",gl:1},
-{id:"o_larc",n:"Tresse arc-en-ciel 215 kg",price:7200,lv:14,kg:215,len:700,vis:1.03,col:"#e86aa0"},
+{id:"o_larc",n:"Tresse arc-en-ciel 215 kg",price:15500,lv:14,kg:215,len:700,vis:1.03,col:"#e86aa0"},
 {id:"o_lsoie",n:"Soie d'araignée 780 kg",price:120000,lv:28,kg:780,len:1500,vis:1.22,col:"#f4f1ff"},
 {id:"o_lgraph",n:"Graphène 1 000 kg",price:250000,lv:36,kg:1000,len:1800,vis:1.12,col:"#4a5560"},
 {id:"o_llum",n:"Fil de lumière 1 450 kg",price:525000,lv:46,kg:1450,len:2400,vis:1.28,col:"#fff2b0"}],

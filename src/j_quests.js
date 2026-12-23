@@ -61,7 +61,7 @@ const QT_DAY={
  fosse:{t:q=>`Attrape ${nf(q.g)} poissons dans une fosse nommée`,on:(q,e,d)=>e==='catch'&&d.spot?1:0},
  route:{t:q=>`Roule ${qtDist(q.g)} en véhicule`,on:(q,e,d)=>e==='ride'?d.dist:0,u:'m'},
  eau:{t:q=>`Navigue sur ${qtDist(q.g)}`,on:(q,e,d)=>e==='sail'?d.dist:0,u:'m'},
- quais:{t:q=>`Rends-toi à ${nf(q.g)} quais`,on:(q,e)=>e==='dock'?1:0}};
+ quais:{t:q=>`Rends-toi à ${nf(q.g)} quais`,on:(q,e,d)=>e==='dock'&&d.n?1:0}};
 const qtArgOk=x=>({sp:F,leurre:L,poids:PLACES})[x.k]?Object.hasOwn(({sp:F,leurre:L,poids:PLACES})[x.k],x.a):x.k==='gros'?Number.isFinite(x.a):true;
 function qtDaily(){
   const q=qtS();if(q.d&&q.d.day===S.day)return q.d.l;
@@ -78,7 +78,7 @@ function qtDaily(){
     else if(k==='vente'){g=Math.round((60+18*lv**1.9)/10)*10}
     else if(k==='nuit'||k==='fosse'){g=3+Math.floor(R()*2)}
     else if(k==='route'){g=1500+500*Math.floor(R()*4);h=.7}else if(k==='eau'){g=600+200*Math.floor(R()*4);h=.7}
-    else if(k==='quais'){g=3;h=.6}
+    else if(k==='quais'){g=3;h=.2}
     l.push({k,a,g,p:0,m:Math.round(base*h/5)*5,x:Math.round(xb*h),ok:0})}
   q.d={day:S.day,l};qtDirty=1;return l;
 }

@@ -25,7 +25,7 @@ function acDlg(t,p,bs,html=''){const d=document.createElement('div');d.className
   d.innerHTML=`<div><h2>${acE(t)}</h2><p>${acE(p)}</p>${html}<p role="status" class="dn"></p><div class="row"></div></div>`;
   for(const[n,f,g]of bs){const b=document.createElement('button');b.textContent=n;if(g)b.className='go';b.onclick=()=>f(d);d.querySelector('.row').append(b)}
   for(const k of['keydown','keyup'])d.addEventListener(k,e=>e.stopPropagation());if(document.pointerLockElement)document.exitPointerLock();document.body.append(d);d.querySelector('button').focus();return d}
-function acEnd(c){if(c===4001)acOver('Ton compte est ouvert ailleurs','Un seul personnage par compte. Ta partie continue dans l\'autre fenêtre.','Jouer ici');else if(!acStop){acStop=true;acLocal();location.replace('/connexion?m=fin')}}
+function acEnd(c){if(c===4001)try{chVStop()}catch(e){}if(c===4001)acOver('Ton compte est ouvert ailleurs','Un seul personnage par compte. Ta partie continue dans l\'autre fenêtre.','Jouer ici');else if(!acStop){acStop=true;acLocal();location.replace('/connexion?m=fin')}}
 const acAsk2=k=>{if(acAsk===k){acAsk='';return true}acAsk=k;return false},acDraw=()=>{if(panelOpen&&(tab==='compte'||tab==='rang'))renderPanel(1)};
 const acBtn=(sub,id,t,go,dis)=>`<button data-act="compte" data-sub="${sub}" data-id="${acE(id)}"${go?' class="go"':''}${dis?' disabled':''}>${t}</button>`,acSure=(sub,id,t,t2)=>acAsk===sub+id?acBtn(sub,id,t2,1):acBtn(sub,id,t);
 const acIn=(id,t,o='')=>`<label for="${id}">${t}<input id="${id}" class="aci" ${o}></label>`;

@@ -39,13 +39,13 @@ function bkMove(dt,f,s){ // marche sur le pont, dans le repère du bateau
 function bkCam(dt){if(!BK.on)return;const m=bkMast();if(!m){BK.on=0;return}m.g.updateMatrixWorld();_e.set(BK.x,BK.y+1.66,BK.z).applyMatrix4(m.g.matrixWorld);pl.x=_e.x;pl.y=_e.y;pl.z=_e.z;pl.mv=BK.mv}
 const bkHelm=()=>BK.on&&S.boat&&Math.hypot(BK.x-bkDeck(S.boat).st[0],BK.z-bkDeck(S.boat).st[2])<1.9;
 /* ---- descendre et remonter ---- */
-function bkShore(R){const m=bkMast();if(!m)return null;const X=m.g.position.x,Z=m.g.position.z;let b=null,q=1e9;
+function bkShore(R,c){const m=c?0:bkMast();if(!c&&!m)return null;const X=c?c[0]:m.g.position.x,Z=c?c[1]:m.g.position.z;let b=null,q=1e9;
   for(let r=1;r<=R;r+=.7)for(let i=0;i<28;i++){const a=i/28*6.283,x=X+Math.cos(a)*r,z=Z+Math.sin(a)*r,h=walkHeight(x,z);if(h===null||h<.05||solid(x,z,.4))continue;const e=Math.hypot(x-pl.x,z-pl.z);if(e<q){q=e;b=[x,z,h]}}return b}
 const bkReach=id=>byId(BOATS,id).big?Math.max(12,Math.min(30,bkDeck(id).l+9)):7;
 function bkAshore(){const m=bkMast();if(!m)return false;const p=bkShore(bkReach(m.id));if(!p)return false;
   recall();if(m.me){bt.v=0;bt.px=bt.pz=0;bkOff();S.boat=null}else{BK.on=0;G.ride=null}pl.x=p[0];pl.z=p[1];pl.y=p[2]+1.68;const d=nearDock(p[0],p[1],60);if(d)S.dock=d.i;sfx('step');toast(m.me?'Ton bateau reste ici. '+kl('KeyB')+' pour remonter à bord.':'Tu débarques.',2200);save();return true}
-const bkNear=()=>!!(bt.g&&bt.id&&!S.boat&&!S.riding&&!G.ride&&!IN.on&&S.own[bt.id]&&Math.hypot(bt.x-pl.x,bt.z-pl.z)<bkReach(bt.id)+1);
-function bkBoard(){if(!bkNear())return false;recall();S.last=S.boat=bt.id;bt.v=0;BK.on=0;pl.yaw=bt.h;pl.pitch=-.1;sfx('splash');toast(byId(BOATS,bt.id).n,1500);save();return true}
+const bkNear=()=>!!(bt.g&&bt.id&&!S.boat&&!S.riding&&!G.ride&&!IN.on&&(S.own[bt.id]||G.guestBoat)&&Math.hypot(bt.x-pl.x,bt.z-pl.z)<bkReach(bt.id)+1);
+function bkBoard(){if(!bkNear())return false;if(lineBusy())return true;recall();S.last=S.boat=bt.id;bt.v=0;BK.on=0;pl.yaw=bt.h;pl.pitch=-.1;sfx('splash');toast(byId(BOATS,bt.id).n,1500);save();return true}
 /* ---- allure de traîne ---- */
 function bkCru(){if(!S.boat)return;const b=boat(),L=[0,1.3,2.4,Math.max(3.2,b.sp*.6)].filter(v=>v<=b.sp),i=L.findIndex(v=>Math.abs(v-BK.cru)<.01);BK.cru=L[(i+1)%L.length]||0;toast(BK.cru?`${BK.cru<3?'Traîne':'Croisière'} : ${nf(BK.cru*3.6,0)} km/h. Le bateau garde son cap.`:'Allure relâchée',1900);sfx('click')}
 const bkMax=id=>/kayak|canot|pedalo|jet/.test(id)?2:byId(BOATS,id).big?6:4;
@@ -71,10 +71,10 @@ const bkPas=(o,l)=>{const v=o.sp,art=l.m!=='flotteur'&&l.m!=='fond';return v>6?0
 /* ---- s'accroupir ---- */
 function bkCrouch(){if(!nrFoot()){toast("Debout sur la terre ferme seulement.",1200);return}if(FS.st==='fight')return;NR.cr=NR.cr?0:1;sfx('step')}
 function bkHint(){const E=(touch?'Agir':PAD.on?PAD.hint('use'):kl('KeyE'));
-  if(S.boat){const f=ST.list.some(o=>o.b!==undefined&&o.fish);if(f)return E+' pour prendre la canne, ça mord !';if(bkHelm())return E+' pour reprendre la barre';if(BK.on)return kl('KeyT')+' : allure du bateau. '+kl('KeyB')+' : débarquer si la rive est proche.';
+  if(S.boat){const f=ST.list.some(o=>o.b!==undefined&&o.fish);if(f)return E+' pour prendre la canne, ça mord !';if(bkHelm())return E+' pour reprendre la barre';if(BK.on)return(touch?'Allure':PAD.on?PAD.hint('veh'):kl('KeyT'))+' : allure du bateau. '+(touch?'Quai':PAD.on?PAD.hint('boat'):kl('KeyB'))+' : débarquer si la rive est proche.';if(PAD.on&&FS.st==='idle')return PAD.hint('veh')+' : allure de traîne, '+PAD.hint('helm')+' : canne au porte-canne, '+PAD.hint('boat')+' : débarquer';
     if(FS.st==='idle'&&!PAD.on&&!touch)return`Tiens le clic pour lancer. ${kl('KeyT')} : allure de traîne${BK.cru?' ('+nf(BK.cru*3.6,0)+' km/h)':''}, ${kl('KeyO')} : canne au porte-canne${bkCan(S.boat)?', '+kl('KeyE')+' : marcher à bord':''}, ${kl('KeyB')} : débarquer`}
   else if(G.ride&&!S.riding){const m=bkMast();if(m&&bkCan(m.id)&&!BK.on)return E+' pour marcher à bord. '+kl('KeyB')+' pour débarquer.'}
   else if(bkNear()&&!near()&&!SPOT.at()&&!stNear())return(touch?'Agir':PAD.on?PAD.hint('use'):kl('KeyB'))+' pour monter à bord';return null}
-function bkUse(){const m=bkMast();if(!m)return false;if(m.me&&ST.list.some(o=>o.b!==undefined&&o.fish)&&FS.st==='idle')return stTake();if(bkHelm()){bkSet(0);pl.yaw=bt.h;toast('À la barre',900);return true}
+function bkUse(){const m=bkMast();if(!m)return false;if(m.me&&ST.list.some(o=>o.b!==undefined&&o.fish)&&FS.st==='idle')return stTake();if(m.me&&FS.st==='idle'&&modOne('use'))return true;if(bkHelm()){bkSet(0);pl.yaw=bt.h;toast('À la barre',900);return true}
   if(BK.on){if(!m.me){bkSet(0);return true}return stTake()}if(bkCan(m.id)&&FS.st==='idle'){bkSet(1);toast(m.me?'Tu quittes la barre. Reviens-y et fais '+kl('KeyE')+' pour la reprendre.':'Promène-toi à bord.',2200);return true}return m.me?stTake():false}
 MOD({id:'bord',tick(dt){if(!S.boat&&!G.ride)BK.on=0;if(!S.boat)BK.cru=0;bkTroll(dt)},leave(){BK.on=0;BK.cru=0},hint:bkHint});

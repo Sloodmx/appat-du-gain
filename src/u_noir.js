@@ -6,7 +6,7 @@ const NR_IT=[ // rang exigé, puis l'objet
 [0,{id:'nr_petard',n:'Pétards de la Saint-Jean',price:80,lv:2,q:4,d:"Lance-les loin de toi : tout le monde va voir.",st:['Attire à 45 m']}],
 [0,{id:'nr_sifflet',n:'Sifflet de garde',price:650,lv:3,d:"Les bandits détalent. Le vrai garde, lui, s'en vient.",st:['Recharge en 45 s']}],
 [1,{id:'nr_huile',n:'Huile défendue',price:420,lv:4,q:2,d:"Personne sait ce qu'il y a dedans. Les poissons non plus, mais ils aiment ça.",st:['+20 % touches et +15 % chance','6 minutes de pêche']}],
-[1,{id:'nr_etiq',n:'Fausses étiquettes',price:900,lv:6,q:3,d:"Ton plus beau poisson illégal devient tout à fait honnête. Sylvain n'y voit que du feu.",st:['Un poisson par étiquette']}],
+[1,{id:'nr_etiq',n:'Fausses étiquettes',price:900,lv:6,q:3,d:"Ton plus beau poisson illégal devient tout à fait honnête. Sylvain n'y voit que du feu.",st:['Un poisson par étiquette','Plus 25 % de sa valeur']}],
 [2,{id:'nr_sac',n:'Sac à double fond',price:4800,lv:8,d:"Tes trois plus belles prises illégales deviennent introuvables.",st:["3 prises à l'abri des vols et des saisies"]}],
 [2,{id:'nr_radio',n:'Scanner du garde-chasse',price:7200,lv:9,d:"« Unité 4, je prends un café. » Tu sais toujours où il est.",st:['Le garde apparaît sur la carte']}],
 [3,{id:'nr_faux',n:'Faux papiers',price:3200,lv:10,q:1,d:"Au nom de Gaétan Truite. Ça passe une fois.",st:['Annule une arrestation']}],
@@ -311,7 +311,7 @@ function nrSell(l,gib){const p=nrPct(),set=new Set(l);let m=l.reduce((a,f)=>a+nr
 function nrAct(sub,id){
   if(NR.ar){const free=t=>{NR.ar=null;closePanel();for(const e of NR.e){nrSet(e,'part');e.aw=0}toast(t,3400)};if(sub==='payer'){closePanel();nrSeize()}else if(sub==='pot'&&S.money>=NR.ar.pot){S.money-=NR.ar.pot;if(Math.random()<nrPotP()){nrS().heat=Math.min(100,nrS().heat+6);free("« J'ai rien vu. Pis toi non plus. » Il range sa lampe.");sfx('cash')}else{closePanel();nrSeize(2)}}else if(sub==='faux'&&useSup('nr_faux'))free('« Gaétan Truite ? Bon. Bonne soirée, Gaétan. »');return}
   if(sub==='huile'){if(nrS().oil>0)return;if(useSup('nr_huile')){nrS().oil=360;sfx('plop');toast('Ça sent fort. Six minutes de pêche.',2200)}return}
-  if(sub==='etiq'){const o=nrLoot(1)[0];if(!o)return;if(useSup('nr_etiq')){delete o.f.ill;nrVT=0;sfx('card');toast(`${F[o.f.sp].n}, ${kg(o.f.w)} : tout ce qu'il y a de plus légal.`,2600);save()}return}
+  if(sub==='etiq'){const o=nrLoot(1)[0];if(!o)return;const c=Math.round(o.v*.25);if(S.money<c){toast('Il te faut '+fmt(c)+" pour l'encre et le silence.",2400);return}if(useSup('nr_etiq')){S.money-=c;delete o.f.ill;nrVT=0;sfx('card');toast(`${F[o.f.sp].n}, ${kg(o.f.w)} : tout ce qu'il y a de plus légal.`,2600);save()}return}
   if(sub==='ru'&&nrNearTi()){const r=+id===45?45:130,c=r===45?50+16*S.lv:15+5*S.lv;if(S.money<c||!nrLearn(r))return;S.money-=c;sfx('cash');nrMsg=`« ${nrRumeur()} Pis ça vient pas de moi. »`;return}
   if(!nrNearSec())return;
   if(sub==='un'){const f=S.cooler[+id];if(f&&f.ill)nrSell([f])}else if(sub==='tout')nrSell(S.cooler.filter(f=>f.ill),1);

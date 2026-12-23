@@ -340,7 +340,7 @@ server.on('upgrade', (req, sock, head) => {
   wss.handleUpgrade(req, sock, head, ws => {
     ws.uid = a.u.id; ws.sh = a.h; ws.id = (++seq).toString(36).padStart(6, '0') + crypto.randomBytes(3).toString('hex'); ws.room = null; ws.state = null; ws.alive = true; ws.tokens = 60; ws.last = Date.now();
     ws.on('pong', () => { ws.alive = true; }); ws.on('error', () => { }); ws.on('close', () => leave(ws));
-    ws.on('message', (raw, bin) => {
+    ws.on('message', (raw, bin) => { try {
       if (bin) return son(ws, raw);
       const t = Date.now(); ws.tokens = Math.min(60, ws.tokens + (t - ws.last) * .03); ws.last = t; if (--ws.tokens < 0) return ws.tokens < -200 ? ws.close(1008) : undefined;
       let m; try { m = JSON.parse(raw); } catch { return; } if (!isObj(m) || ws.readyState !== 1) return;
@@ -348,7 +348,7 @@ server.on('upgrade', (req, sock, head) => {
       if (m.t === 'join') { const name = String(m.room || '').slice(0, 40).replace(/[^\w-]/g, '') || 'commun'; leave(ws); const r = rooms.get(name) || new Set(); if (r.size >= MAX_ROOM) return say(ws, { t: 'full' }); rooms.set(name, r); r.add(ws); r.dirty = true; ws.room = name; ws.state = null; say(ws, { t: 'joined', id: ws.id }); chatHello(ws); }
       else if (m.t === 'state' && ws.room && isObj(m.s)) { const u = users[ws.uid]; ws.state = { ...m.s, n: u.nom, role: u.role, m: undefined }; rooms.get(ws.room).dirty = true; }
       else if (ws.room && Object.hasOwn(CHAT, m.t)) CHAT[m.t](ws, m, rooms.get(ws.room));
-    });
+    } catch (e) { console.error('message ws', e.message); ws.close(1008); } });
   });
 });
 const say = (ws, o) => { if (ws.readyState === 1 && ws.bufferedAmount < 262144) ws.send(typeof o === 'string' ? o : JSON.stringify(o)); };
@@ -362,14 +362,14 @@ setInterval(() => { const t = Date.now(); for (const [k, b] of buckets) if (t - 
 const cleanMsg = s => Array.from((typeof s === 'string' ? s.slice(0, 1000) : '').normalize('NFC').replace(/[\p{Cc}\p{Cf}\p{Co}\p{Cs}\u2028\u2029]/gu, m => m === '\u200d' ? m : ' ').replace(/\p{M}{4,}/gu, '').replace(/\s+/g, ' ').trim()).slice(0, 200).join('');
 const isMuted = uid => (users[uid] && users[uid].muet || 0) > now();
 const isMod = ws => ['moderateur', 'admin'].includes((users[ws.uid] || {}).role);
-const near = (a, b) => { const x = a.state, y = b.state; return !!(x && y && typeof x.p === 'string' && x.p === y.p && !x.in === !y.in && Math.hypot(x.x - y.x, x.z - y.z) < 60); };
+const near = (a, b) => { const x = a.state, y = b.state; return !!(x && y && [x.x, x.z, y.x, y.z].every(Number.isFinite) && typeof x.p === 'string' && x.p === y.p && !x.in === !y.in && Math.hypot(x.x - y.x, x.z - y.z) < 60); };
 const cast = (r, o) => { const t = JSON.stringify(o); for (const w of r) say(w, t); };
 const inRoom = (r, id) => { if (typeof id === 'string') for (const w of r) if (w.id === id) return w; return null; };
 let mseq = 0;
 function muets(r) { cast(r, { t: 'muets', l: [...r].filter(w => isMuted(w.uid)).map(w => w.id) }); }
 // voix relayée : seulement vers les joueurs du vocal qui l'ont demandée, jamais enregistrée
 function son(ws, raw) {
-  const r = rooms.get(ws.room); if (!r || !ws.voix || !ws.rel || !ws.rel.size || raw.length > 2048 || isMuted(ws.uid) || !take('s' + ws.uid, 64000, 24000, raw.length)) return;
+  const r = rooms.get(ws.room); if (!r || !ws.voix || !ws.rel || !ws.rel.size || raw.length > 2048 || isMuted(ws.uid) || !take('s' + ws.uid, 64000, 24000, Math.max(960, raw.length))) return;
   const f = Buffer.concat([Buffer.from([ws.id.length]), Buffer.from(ws.id), raw]); for (const w of r) if (w.voix && ws.rel.has(w.id) && w.readyState === 1 && w.bufferedAmount < 65536) w.send(f, { binary: true });
 }
 function voixList(r) {
@@ -403,7 +403,7 @@ const CHAT = {
   voix(ws, m, r) {
     if (m.on !== true) { if (ws.voix) { ws.voix = false; voixList(r); } return; }
     if (isMuted(ws.uid)) return say(ws, { t: 'chatno', c: 'muet' }); if (!ws.voix && [...r].filter(w => w.voix).length >= MAX_VOIX) return say(ws, { t: 'chatno', c: 'plein' });
-    if (!take('v' + ws.uid, 8, .2)) return say(ws, { t: 'chatno', c: 'vite' });
+    if (!take('v' + ws.uid, 8, .2)) return say(ws, { t: 'chatno', c: 'voixvite' });
     ws.voix = true; say(ws, { t: 'glace', ice: ice(ws.uid) }); voixList(r);
   },
   rtc(ws, m, r) {

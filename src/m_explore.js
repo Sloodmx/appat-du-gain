@@ -97,7 +97,7 @@ function exContracts(){const q=exS();if(q.day===S.day&&q.ct.length)return q.ct;
     l.push(exCt(i,pl,k,{sp,an}))}
   q.on=q.on.filter(x=>x[0]!=='j');if(q.a&&q.a[0]==='j')q.a=null;for(const k in exRun)if(k[0]==='j')delete exRun[k];q.day=S.day;q.ct=l;save();return l}
 const exDef=id=>EXMI[id]||exS().ct.find(c=>c.id===id)||(id==='tresor'?null:null);
-const exPay=m=>{const lv=PLACES[m.pl].lv,k={livraison:1,course:1.1,photo:.8,sauvetage:1.2,dechets:.75,peche:1,passager:1.15,epave:1.35,canot:1.2}[m.k]||1,again=exS().m[m.id]&&!m.ct?.3:m.ct?.6:1;return[Math.round((95+42*lv**1.8)*k*again/5)*5,Math.round((28+12*lv**1.5)*k*again)]};
+const exPay=m=>{const lv=PLACES[m.pl].lv,k={livraison:1,course:1.1,photo:.8,sauvetage:1.2,dechets:.75,peche:1,passager:1.15,epave:1.35,canot:1.2}[m.k]||1,again=exS().m[m.id]&&!m.ct?.12:m.ct?.6:1;return[Math.round((95+42*lv**1.8)*k*again/5)*5,Math.round((28+12*lv**1.5)*k*again)]};
 const exLoot=()=>40+28*S.lv**1.55;
 
 /* ---- grilles d'accès : ce qu'on peut atteindre à pied, et en bateau depuis le quai principal ---- */

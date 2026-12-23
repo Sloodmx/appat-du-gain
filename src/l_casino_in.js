@@ -33,10 +33,10 @@ function inBuild(){
     for(let i=0;i<4;i++)M.push({g:w_box(.13,.008,.19),c:i%3?'#ffffff':'#a01d2a',m:w_M(-.2+i*.16,.972,.5,0,(i-1.5)*.08,0)});
     g.add(new THREE.Mesh(w_merge(M),new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide})),m);IN.box.push([x,z+.3,1.35,1.25]);IN.spots.push({x:x+Math.sin(ry)*1.4,z:z+Math.cos(ry)*1.4,game:'bj',n:'jouer au blackjack'})}
   // roulette
-  {const x=5.6,z=.2,cv=own(512,256,g=>{g.fillStyle='#12573f';g.fillRect(0,0,512,256);g.strokeStyle='#f3e3b5';g.lineWidth=3;g.textAlign='center';g.font='700 26px "Barlow Condensed",Arial Narrow,sans-serif';for(let i=0;i<36;i++){const c=i/3|0,r=2-i%3,X=60+c*35,Y=24+r*50;g.fillStyle=csRed.has(i+1)?'#b3202c':'#15181a';g.fillRect(X,Y,35,50);g.strokeRect(X,Y,35,50);g.fillStyle='#fff';g.fillText(i+1,X+17,Y+34)}g.fillStyle='#23804a';g.fillRect(18,24,42,150);g.strokeRect(18,24,42,150);g.fillStyle='#fff';g.fillText('0',39,108);['1-18','Pair','Rouge','Noir','Impair','19-36'].forEach((t,i)=>{g.strokeRect(60+i*70,174,70,46);g.fillText(t,95+i*70,206)})});
-    box(1.7,.12,3.9,x,.9,z,W2);box(1.3,.8,3.2,x,.42,z,Wd);const f=add(new THREE.PlaneGeometry(2.5,1.45).rotateX(-Math.PI/2),cv,x,.97,z+.55,Math.PI/2);
-    cyl(.68,.6,.16,x,1.0,z-1.3,W2,28);const wt=w_canvas(256,256,g=>{g.translate(128,128);for(let i=0;i<37;i++){g.fillStyle=i===0?'#23804a':i%2?'#b3202c':'#15181a';g.beginPath();g.moveTo(0,0);g.arc(0,0,124,i*.1698,(i+1)*.1698);g.fill()}g.fillStyle='#7a4a2c';g.beginPath();g.arc(0,0,74,0,7);g.fill();g.strokeStyle='#d9a441';g.lineWidth=7;g.stroke();for(let i=0;i<4;i++){g.rotate(.785);g.beginPath();g.moveTo(-50,0);g.lineTo(50,0);g.stroke()}});
-    const wh=add(new THREE.CircleGeometry(.58,40).rotateX(-Math.PI/2),new THREE.MeshLambertMaterial({map:wt}),x,1.1,z-1.3);IN.spin.push([wh,1.1]);cyl(.03,.05,.2,x,1.18,z-1.3,Gd);const ball=new THREE.Mesh(w_sph(.03,10,8),new THREE.MeshLambertMaterial({color:'#fff'}));sc.add(ball);IN.ball=[ball,x,1.13,z-1.3];
+  {const x=5.6,z=.2,cv=own(1024,512,rtFelt);
+    box(1.7,.12,3.9,x,.9,z,W2);box(1.3,.8,3.2,x,.42,z,Wd);add(new THREE.PlaneGeometry(2.5,1.45).rotateX(-Math.PI/2),cv,x,.97,z+.55,-Math.PI/2);
+    cyl(.72,.6,.16,x,1.0,z-1.3,W2,32);const wh=add(new THREE.CircleGeometry(.58,40).rotateX(-Math.PI/2),new THREE.MeshLambertMaterial({map:w_canvas(512,512,rtWheelTex)}),x,1.1,z-1.3);cyl(.03,.05,.2,x,1.18,z-1.3,Gd);
+    const ball=new THREE.Mesh(w_sph(.03,10,8),new THREE.MeshLambertMaterial({color:'#fff'}));sc.add(ball);rtBuild(sc,wh,ball,x,z-1.3);
     IN.box.push([x,z,.95,2.05]);IN.spots.push({x:x-1.5,z,game:'ro',n:'jouer à la roulette'})}
   // machines à sous, contre le mur droit et le fond
   const scr=w_canvas(256,192,g=>{g.fillStyle='#fff6dc';g.fillRect(0,0,256,192);g.fillStyle='#7d1420';g.fillRect(0,0,256,34);g.fillStyle='#ffe6a6';g.font='800 28px "Barlow Condensed",Arial Narrow,sans-serif';g.textAlign='center';g.fillText('TROIS POISSONS',128,26);['maski','saumon','dore'].forEach((k,i)=>{g.fillStyle='#d6ecec';g.fillRect(10+i*82,50,72,120);g.drawImage(fishCanvas(k),12+i*82,88,68,34);g.drawImage(fishCanvas('brochet'),12+i*82,44,68,34);g.drawImage(fishCanvas('perchaude'),12+i*82,132,68,34)});g.fillStyle='#d3222f';g.fillRect(4,108,248,3)}),sm=new THREE.MeshBasicMaterial({map:scr});
@@ -69,7 +69,7 @@ function inTick(dt){
     const can=(x,z)=>Math.abs(x)<8.6&&z>-6.6&&z<6.6&&!IN.box.some(b=>Math.abs(x-b[0])<b[2]+.28&&Math.abs(z-b[1])<b[3]+.28)&&!IN.people.some(p=>Math.hypot(p.position.x-x,p.position.z-z)<.5);
     if(can(IN.x+dx,IN.z)||!can(IN.x,IN.z))IN.x+=dx;if(can(IN.x,IN.z+dz)||!can(IN.x,IN.z))IN.z+=dz;const o=IN.bob;IN.bob+=v*2.6;if(Math.floor(o/6.28)!==Math.floor(IN.bob/6.28))sfx('step')}
   for(const p of IN.people)p.userData.tick?.(dt);for(const[m,v]of IN.spin)m.rotation.y+=v*dt;
-  if(IN.ball){const[b,x,y,z]=IN.ball,a=-IN.t*2.3;b.position.set(x+Math.cos(a)*.54,y,z+Math.sin(a)*.54)}
+  rtTick3(dt);
 }
 function inCam(){W.cam.position.set(IN.x,1.68+jumpY()+(still()?0:Math.sin(IN.bob)*.025),IN.z);W.cam.rotation.set(pl.pitch,pl.yaw,0,'YXZ');if(fov!==S.opt.fov){fov=S.opt.fov;W.cam.fov=fov;W.cam.updateProjectionMatrix()}W.cam.updateMatrixWorld()}
 

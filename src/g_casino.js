@@ -14,6 +14,7 @@ function csClean(o){
   const fish=f=>f&&Object.hasOwn(F,f.sp)?{sp:f.sp,w:n(f.w,F[f.sp].w[0],.01,F[f.sp].w[1]*1.2),cm:Math.round(n(f.cm,10,1,900)),m:n(f.m,1,1,32),...(f.ill?{ill:1}:{}),...(typeof f.o==='string'&&Object.hasOwn(PLACES,f.o)?{o:f.o}:{}),...(typeof f.ou==='string'&&Object.hasOwn(OUTF,f.ou)?{ou:f.ou}:{})}:null;
   const cards=a=>Array.isArray(a)?a.slice(0,22).filter(c=>Number.isInteger(c)&&c>=0&&c<52):[];
   const r={day:Math.round(n(o.day,1,1,1e9)),net:Math.round(n(o.net,0,-1e12,1e12)),shoe:/^[0-6]{52}$/.test(o.shoe)?o.shoe:'6'.repeat(52),bj:null},b=o.bj;
+  const rt=rtSave(o.rt,fish);if(rt)r.rt=rt;
   if(b&&typeof b==='object'&&Array.isArray(b.h)&&b.h.length&&cards(b.d).length>=2){
     const h=b.h.slice(0,4).map(q=>({k:cards(q&&q.k),c:Math.round(n(q&&q.c,0,0,1e9)),f:Array.isArray(q&&q.f)?q.f.slice(0,200).map(fish).filter(Boolean):[],dn:q&&q.dn?1:0,t:q&&q.t!=null?n(q.t,0,0,2.5):null}));
     if(h.every(q=>q.k.length>=2))r.bj={d:cards(b.d),h,i:Math.round(n(b.i,0,0,h.length-1)),ins:Math.round(n(b.ins,0,0,1e9)),v:Math.round(n(b.v,1,1,1e9)),ph:['ins','play','end'].includes(b.ph)?b.ph:'play',msg:'Donne terminée',got:Math.round(n(b.got,0,0,1e12)),cost:Math.round(n(b.cost,0,0,1e12))};
@@ -191,14 +192,14 @@ function csVBj(){
   return h+'</div>';
 }
 function csVRo(){
-  const u=csU,chip=k=>{const b=(u.busy&&u.shown||u.ro).get(k);return b?`<u>${b.f.length?b.f.length+' p.':csK(b.c)}</u>`:''};
-  const cell=(k,t,c,s)=>csB('cell',k,t+chip(k),{c:c+(u.num!==null&&!u.busy&&csHit(k,u.num)?' win':''),s,d:u.busy,l:`Miser sur ${csCell(k)}, paie ${csRet(k)-1} pour 1`});
+  const u=csU,lk=rtLock(),chip=k=>{const b=(u.busy&&u.shown||rtShown()||u.ro).get(k);return b?`<u>${b.f.length?b.f.length+' p.':csK(b.c)}</u>`:''};
+  const cell=(k,t,c,s)=>csB('cell',k,t+chip(k),{c:c+(u.num!==null&&!u.busy&&csHit(k,u.num)?' win':''),s,d:u.busy||lk,l:`Miser sur ${csCell(k)}, paie ${csRet(k)-1} pour 1`});
   let t=cell('n0','0','z Z');for(let n=1;n<37;n++)t+=cell('n'+n,n,'num '+(csRed.has(n)?'R':'N'),`--c:${Math.ceil(n/3)};--r:${(n-1)%3+1}`);
   for(const i of[1,2,3])t+=cell('c'+i,'2:1','col out','--r:'+i)+cell('d'+i,['1 à 12','13 à 24','25 à 36'][i-1],'dz out','--r:'+i);
   [['manque','1-18'],['pair','Pair'],['rouge','Rouge','R'],['noir','Noir','N'],['impair','Impair'],['passe','19-36']].forEach(([k,n,c],i)=>t+=cell(k,n,'ev '+(c||'out'),'--r:'+(i+1)));
   const any=u.ro.size>0;
-  return`<div class="csb"><div class="csro"><div><canvas id="csw" width="640" height="640" role="img" aria-label="Roue de la roulette"></canvas><div class="cshist" aria-label="Derniers numéros">${u.hist.map(n=>`<i class="${n?csRed.has(n)?'R':'N':'Z'}">${n}</i>`).join('')}</div></div><div class="cstab">${t}</div></div>
-  <div class="csmsg" id="csmsg" role="status">${u.msg||'Faites vos jeux'}</div><div class="csact">${csB('spin','spin','Lancer la bille',{c:'go',d:u.busy||!any})}${csB('clear','clear2','Retirer les mises',{d:u.busy||!any})}${csB('again','again','Même mise',{d:u.busy||any||!u.roLast})}</div>${u.busy?'':csBetBox()}</div>`;
+  return`<div class="csb">${rtBar()}<div class="csro"><div><canvas id="csw" width="640" height="640" role="img" aria-label="Roue de la roulette"></canvas><div class="cshist" aria-label="Derniers numéros">${u.hist.map(n=>`<i class="${n?csRed.has(n)?'R':'N':'Z'}">${n}</i>`).join('')}</div></div><div class="cstab">${t}</div></div>
+  <div class="csmsg" id="csmsg" role="status">${u.msg||'Faites vos jeux'}</div><div class="csact">${rtLive()?rtActs():csB('spin','spin','Lancer la bille',{c:'go',d:u.busy||!any})+csB('clear','clear2','Retirer les mises',{d:u.busy||!any})+csB('again','again','Même mise',{d:u.busy||any||!u.roLast})}</div>${u.busy||lk?'':csBetBox()}</div>`;
 }
 function csVSl(){
   const im=i=>`<img src="${fishImg(csSym[i][0])}" alt="${F[csSym[i][0]].n}">`;
@@ -221,12 +222,14 @@ function csWheelDraw(ang,ball,rad){
   if(ball!==null){const x=C+Math.sin(ball)*rad,y=C-Math.cos(ball)*rad;g.fillStyle='#0006';g.beginPath();g.arc(x+4,y+5,11,0,T);g.fill();const q=g.createRadialGradient(x-4,y-4,1,x,y,11);q.addColorStop(0,'#fff');q.addColorStop(1,'#c9ccd0');g.fillStyle=q;g.beginPath();g.arc(x,y,11,0,T);g.fill()}
   return true;
 }
-const csStill=()=>{const n=csU.num,i=n===null?0:csWheel.indexOf(n);csWheelDraw(csU.ang,n===null?null:csU.ang+i*Math.PI*2/37,182)};
+const csStill=()=>{if(rtG.spin)return;const n=csU.num,i=n===null?0:csWheel.indexOf(n);csWheelDraw(csU.ang,n===null?null:csU.ang+i*Math.PI*2/37,182)};
 const csCalm=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
+// position de la roue et de la bille à l'instant u (0 à 1)
+function csWheelAt(u,a0,a1,pock){const b0=a1+pock+Math.PI*18,ang=a0+(a1-a0)*(1-(1-u)**2.2),q=1-(1-Math.min(1,u/.86))**2.4,k=Math.min(1,Math.max(0,(u-.6)/.26));
+  return{ang,ball:u<.86?b0+(a0+(a1-a0)*(1-(1-.86)**2.2)+pock-b0)*q:ang+pock,rad:278-96*k*k+(k>0&&k<1?Math.abs(Math.sin(k*13))*16*(1-k):0)}}
 function csWheelRun(r){
-  const T=Math.PI*2,D=csCalm()?1:6200,i=csWheel.indexOf(r.n),a0=csU.ang%T,a1=a0+T*2.3,pock=i*T/37,bEnd=a1+pock,b0=bEnd+T*9,t0=performance.now();let tick=0;
-  const cash=S.money,f=now=>{const u=Math.min(1,(now-t0)/D),e=1-(1-u)**2.2,ang=a0+(a1-a0)*e;csU.ang=ang;
-    const q=1-(1-Math.min(1,u/.86))**2.4,ball=u<.86?b0+(a0+(a1-a0)*(1-(1-.86)**2.2)+pock-b0)*q:ang+pock,k=Math.min(1,Math.max(0,(u-.6)/.26)),rad=278-96*k*k+(k>0&&k<1?Math.abs(Math.sin(k*13))*16*(1-k):0);
+  const T=Math.PI*2,D=csCalm()?1:6200,i=csWheel.indexOf(r.n),a0=csU.ang%T,a1=a0+T*2.3,pock=i*T/37,t0=performance.now();let tick=0;rtSolo(r.n,a0,a1,pock);
+  const cash=S.money,f=now=>{const u=Math.min(1,Math.max(0,(now-t0)/D)),{ang,ball,rad}=csWheelAt(u,a0,a1,pock);csU.ang=ang;
     if(!csWheelDraw(ang,ball,rad)){csU.busy=false;csShow(r);return}
     if(u<.9&&now-tick>40+u*u*260){tick=now;sfx('click')}
     if(u<1)csU.raf=requestAnimationFrame(f);else{csU.busy=false;csShow(r);sfx(r.got>r.cost?'cash':r.got?'plop':'snap');csRedraw()}};
@@ -252,6 +255,7 @@ const CASINO={
   },
   act(sub,id){
     const u=csU;if(u.busy){if($(u.game==='ro'?'csw':'csr'))return;u.busy=false}
+    if(rtAct(sub,id))return;
     const mx=csMax();
     switch(sub){
       case'game':if(!['bj','ro','sl'].includes(id))return;u.game=id;u.msg='';sfx('ui');break;

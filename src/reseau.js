@@ -8,7 +8,8 @@ self.PECHE_WS = async () => {
   const CH = new Set(['chat', 'hist', 'chatdel', 'chatno', 'muets', 'voix', 'glace', 'rtc', 'relais']);
   self.PECHE_CHAT = { on: null, get me() { return me; }, send(o) { if (!ws || ws.readyState !== 1 || !me) return false; ws.send(JSON.stringify(o)); return true; }, son: null, bin(b) { if (ws && ws.readyState === 1 && me && ws.bufferedAmount < 60000) ws.send(b); } };
   const conn = v => { up = v; subs.conn.forEach(f => f(v)); };
-  const join = () => { me = null; ws.send(JSON.stringify({ t: 'join', room })); };
+  const seen = new Map(); // dernier état de chacun : le serveur n'envoie que ce qui a changé
+  const join = () => { me = null; seen.clear(); ws.send(JSON.stringify({ t: 'join', room, d: 1 })); };
   function open() {
     ws = new WebSocket(url); ws.binaryType = 'arraybuffer';
     ws.onopen = () => { tries = 0; join(); };
@@ -19,7 +20,11 @@ self.PECHE_WS = async () => {
       else if (m.t === 'joined') { me = m.id; conn(true); tell(m); if (last) ws.send(JSON.stringify({ t: 'state', s: last })); }
       else if (m.t === 'photos') { try { me && self.PECHE_PHOTOS && self.PECHE_PHOTOS(m); } catch (x) { console.warn('photos', x); } }
       else if (m.t === 'full') { conn(false); setTimeout(() => ws.readyState === 1 && join(), 4000); }
-      else if (m.t === 'peers' && me) subs.peers.forEach(f => f({ peers: m.p.map(([peer, presence]) => ({ peer, presence: presence || {}, kind: 'user', sameTab: peer === me })) }));
+      else if (m.t === 'peers' && me) {
+        const peers = m.p.map(a => { if (a.length > 1) seen.set(a[0], a[1] || {}); return { peer: a[0], presence: seen.get(a[0]) || {}, kind: 'user', sameTab: a[0] === me }; });
+        if (seen.size > peers.length) { const ids = new Set(m.p.map(a => a[0])); for (const id of seen.keys()) if (!ids.has(id)) seen.delete(id); }
+        subs.peers.forEach(f => f({ peers }));
+      }
     };
     ws.onclose = e => {
       if (up) conn(false);

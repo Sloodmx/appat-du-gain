@@ -12,7 +12,7 @@ const PROXIES = int(E.TRUST_PROXY, 0);                       // nombre de proxys
 const ORIGINES = (E.ORIGINES || '').split(',').map(s => s.trim().replace(/\/$/, '')).filter(Boolean);
 const TZ = E.TZ_JEU || 'America/Toronto', DECAL = int(E.HORLOGE_DECALAGE_MS, 0); // décalage : pour les tests
 const now = () => Date.now() + DECAL;
-const DAY = 864e5, SESSION = 30 * DAY, MAX_SAVE = 256 * 1024, HZ = 12;
+const DAY = 864e5, SESSION = 30 * DAY, MAX_SAVE = 256 * 1024, HZ = 20;
 const ROLES = ['joueur', 'moderateur', 'admin'], INS = ['ouvertes', 'code', 'fermees'];
 
 /* ---- fichiers : écriture atomique, secours si le fichier est abîmé ---- */
@@ -422,8 +422,8 @@ server.on('upgrade', (req, sock, head) => {
       const t = Date.now(); ws.tokens = Math.min(60, ws.tokens + (t - ws.last) * .03); ws.last = t; if (--ws.tokens < 0) return ws.tokens < -200 ? ws.close(1008) : undefined;
       let m; try { m = JSON.parse(raw); } catch { return; } if (!isObj(m) || ws.readyState !== 1) return;
       if (raw.length > 4096 && m.t !== 'rtc') return ws.close(1009);
-      if (m.t === 'join') { const name = String(m.room || '').slice(0, 40).replace(/[^\w-]/g, '') || 'commun'; leave(ws); const r = rooms.get(name) || new Set(); if (r.size >= MAX_ROOM) return say(ws, { t: 'full' }); rooms.set(name, r); r.add(ws); r.dirty = true; ws.room = name; ws.state = null; say(ws, { t: 'joined', id: ws.id }); chatHello(ws); }
-      else if (m.t === 'state' && ws.room && isObj(m.s)) { const u = users[ws.uid]; ws.state = { ...m.s, n: u.nom, role: u.role, m: undefined }; rooms.get(ws.room).dirty = true; }
+      if (m.t === 'join') { const name = String(m.room || '').slice(0, 40).replace(/[^\w-]/g, '') || 'commun'; leave(ws); const r = rooms.get(name) || new Set(); if (r.size >= MAX_ROOM) return say(ws, { t: 'full' }); rooms.set(name, r); r.add(ws); r.dirty = true; ws.room = name; ws.state = null; ws.delta = m.d === 1; ws.neuf = ws.chg = true; say(ws, { t: 'joined', id: ws.id }); chatHello(ws); }
+      else if (m.t === 'state' && ws.room && isObj(m.s)) { const u = users[ws.uid]; ws.state = { ...m.s, n: u.nom, role: u.role, m: undefined }; ws.chg = true; rooms.get(ws.room).dirty = true; }
       else if (ws.room && Object.hasOwn(CHAT, m.t)) CHAT[m.t](ws, m, rooms.get(ws.room));
     } catch (e) { console.error('message ws', e.message); ws.close(1008); } });
   });
@@ -494,7 +494,9 @@ const CHAT = {
   }
 };
 function drop(uid, code, h) { for (const w of wss.clients) if (w.uid === uid && (!h || w.sh === h)) { leave(w); w.close(code); setTimeout(() => w.terminate(), 2000).unref(); } }
-setInterval(() => { for (const r of rooms.values()) if (r.dirty) { r.dirty = false; const msg = JSON.stringify({ t: 'peers', p: [...r].map(w => [w.id, w.state]) }); for (const w of r) say(w, msg); } }, 1000 / HZ);
+setInterval(() => { for (const r of rooms.values()) if (r.dirty) { r.dirty = false; const l = [...r], all = () => full ||= JSON.stringify({ t: 'peers', p: l.map(w => [w.id, w.state]) }); let full, dif; // un nouveau venu reçoit tout, les autres seulement ce qui a changé
+  for (const w of l) if (w.bufferedAmount >= 262144) w.neuf = true; else if (w.neuf || !w.delta) { say(w, all()); w.neuf = false; } else say(w, dif ||= JSON.stringify({ t: 'peers', p: l.map(q => q.chg ? [q.id, q.state] : [q.id]) }));
+  for (const w of l) w.chg = false; } }, 1000 / HZ);
 setInterval(() => { for (const w of wss.clients) { const s = sessions.d.s[w.sh]; if (!s) { w.close(4003); continue; } s.v = now(); if (!w.alive) { w.terminate(); continue; } w.alive = false; w.ping(); } sessions.soon(30e3); }, 25e3);
 
 /* ---- démarrage ---- */

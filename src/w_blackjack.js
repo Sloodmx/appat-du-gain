@@ -76,7 +76,7 @@ function bjHostTick(t){
   if(T.p===2&&t>T.dl){T.p=0;T.dl=0}
   if(T.p===0){
     const k=new Set(),rd=bjPrs.filter(p=>p.b&&!p.b.dl&&!bjSeat(T,{k:p.k,q:p.b.q})&&!k.has(p.k)&&k.add(p.k));for(const p of rd)if(!bjFirst.has(p.k+p.b.q)){if(bjFirst.size>200)bjFirst.clear();bjFirst.set(p.k+p.b.q,t)}
-    if(!rd.length)T.dl=0;else{if(!T.dl)T.dl=t+bjMISE;if(t>=T.dl||t>=T.dl-bjMISE+1&&!bjPrs.some(p=>p.o===1&&!p.b)){rd.sort((a,b)=>bjFirst.get(a.k+a.b.q)-bjFirst.get(b.k+b.b.q));bjDeal(rd.slice(0,bjPLACES),t)}}
+    if(!rd.length)T.dl=0;else{if(!T.dl)T.dl=t+bjMISE;if(bjOthers().length&&(t>=T.dl||t>=T.dl-bjMISE+1&&!bjPrs.some(p=>p.o===1&&!p.b))){rd.sort((a,b)=>bjFirst.get(a.k+a.b.q)-bjFirst.get(b.k+b.b.q));bjDeal(rd.slice(0,bjPLACES),t)}}
   }else if(T.p===1){
     const s=T.s[T.i],l=bjPrs.filter(p=>p.k===s.k&&p.b&&p.b.q===s.q),p=l.find(p=>p.id===bjBind.get(s.k))||l[0];
     if(p&&p.a&&p.a[0]===s.q&&p.a[1]===s.a+1){s.a++;bjDo(s,p.a[2]);bjNext(t)}

@@ -24,12 +24,13 @@ function stPlace(){
   if(S.boat||G.ride){toast('Le support se plante sur le quai ou la rive.',1800);return}
   const n=ST.list.filter(o=>o.place===S.place).length;if(ST.list.length>=stMax()){toast(`Tes ${stMax()} supports sont déjà en place.`,1800);return}
   const l=gear().lure;if(l.q&&S.qty[l.id]<1)return;
+  const left=RODS.filter(r=>rodFree(r.id)-(r.id===S.rod?1:0)>0);if(!left.length){toast("Il te faut une canne de plus pour garder celle-ci sur le support. Achètes-en une chez Josée.",3000);return}
   const a=Math.atan2(-(FS.x-pl.x),-(FS.z-pl.z));let x=pl.x-Math.sin(a)*.75+Math.cos(a)*.35,z=pl.z-Math.cos(a)*.75-Math.sin(a)*.35;if(walkHeight(x,z)===null){x=pl.x;z=pl.z}
-  const o={place:S.place,x,z,y:walkHeight(x,z)??pl.y-1.68,h:a,lx:FS.x,ly:FS.y,lz:FS.z,lure:S.lure,rod:S.rod,g:stModel(S.rod),fish:null,ft:0,n:n+1};
+  const o={place:S.place,x,z,y:walkHeight(x,z)??pl.y-1.68,h:a,reel:S.reel,lx:FS.x,ly:FS.y,lz:FS.z,lure:S.lure,rod:S.rod,g:stModel(S.rod),fish:null,ft:0,n:n+1};
   o.g.position.set(o.x,o.y,o.z);o.g.rotation.y=a;W.scene.add(o.g);
   o.fl=floatMesh();o.fl.scale.setScalar(2.2);W.scene.add(o.fl);
   o.ln=new THREE.Line(new THREE.BufferGeometry().setAttribute('position',new THREE.BufferAttribute(new Float32Array(16*3),3)),fline.material);o.ln.frustumCulled=false;W.scene.add(o.ln);
-  ST.list.push(o);recall();sfx('click');toast(`Canne ${ST.list.length} sur ${stMax()} posée. Elle pêche toute seule.`,2400);
+  ST.list.push(o);recall();if(rodFree(S.rod)<1){S.rod=left[left.length-1].id;refreshGear()}sfx('click');toast(`Canne ${ST.list.length} sur ${stMax()} posée. Elle pêche toute seule.`,2400);
 }
 function stRemove(o){W.scene.remove(o.g,o.fl,o.ln);o.ln.geometry.dispose();ST.list=ST.list.filter(q=>q!==o)}
 function stClear(){for(const o of[...ST.list])stRemove(o)}
@@ -50,7 +51,7 @@ function stTick(dt){
       if(u.gold)u.gold.emissiveIntensity=S.own.grelot2?1.5+1.5*Math.sin(clock*14):.15;
       if(Math.random()<dt*5)splash(o.lx,o.lz,.5);
       if(o.ft<=0){
-        if(S.own.treuil&&o.fish.w<byId(RODS,o.rod).kg*.75&&coolerKg()+o.fish.w<=coolerCap()){const f=o.fish;S.cooler.push(f);const g=S.log[f.sp]||(S.log[f.sp]={n:0,max:0,cm:0});g.n++;if(f.w>g.max){g.max=f.w;g.cm=f.cm}addXp(Math.round(F[f.sp].x*.5));sfx('cash');toast(`Treuil : ${F[f.sp].n}, ${kg(f.w)}, dans la glacière`,3000);save()}
+        if(S.own.treuil&&o.fish.w<byId(RODS,o.rod).kg*.75&&coolerKg()+o.fish.w<=coolerCap()){const f=o.fish;S.cooler.push(f);EV('support',{fish:f});const g=S.log[f.sp]||(S.log[f.sp]={n:0,max:0,cm:0});g.n++;if(f.w>g.max){g.max=f.w;g.cm=f.cm}addXp(Math.round(F[f.sp].x*.5));sfx('cash');toast(`Treuil : ${F[f.sp].n}, ${kg(f.w)}, dans la glacière`,3000);save()}
         else toast(`Le poisson du support ${o.n} s'est décroché.`,2200);
         o.fish=null}
     }else{

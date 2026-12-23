@@ -159,19 +159,19 @@ function auPump(){
   else if(auReel>.05){if(auReelT<t)auReelT=t;while(auReelT<t+h){auClick(auReelT,.78+auReel*.09+auR(-.03,.03),.13+auReel*.022);auReelT+=1/(5+auReel*8.5)}}
   if(typeof document!=='undefined'&&document.hidden)return;
   if(!auE.set)try{auE.hour=S.hour;auE.weather=S.weather;auE.biome=PLACES[S.place].biome||'foret'}catch(e){}
-  auMusic();if(S.opt.vol<=0)return;
-  const rain=auE.weather==='Pluie';
+  auMusic();if(S.opt.vol<=0||IN.on)return;
+  const rain=auE.weather==='Pluie'&&!IN.on;
   if(t>auEvT){auEvT=t+auR(1.4,5.5)/(AUDENS[auE.biome]||1)*(rain?3.5:1);const l=(auNight()?AUNUIT:AUJOUR)[auE.biome]||AUJOUR.foret,n=l[auR(l.length)|0];
     if(n.startsWith('huard')&&t<auLoonT){auE.biome!=='toundra'&&AUB.grillon()}else{if(n.startsWith('huard'))auLoonT=t+auR(22,50);AUB[n]()}}
-  if(rain){if(!auThT)auThT=t+auR(8,30);if(t>auThT){auThT=t+auR(25,80);auThunder()}for(let i=0;i<2;i++)if(auR()<.5)auTone(auR(900,2600),auR(700,3000),.03,{v:auR(.006,.02),pan:auP(),at:auR(.05)})}else auThT=0;
+  if(rain){if(!auThT)auThT=t+auR(8,30);if(t>auThT){auThT=t+auR(25,80);auThunder()}}else auThT=0;
   if(auE.onWater&&t>auSlapT){const w=auC(auE.wave??.3,0,2),s=Math.min(1,Math.abs(auE.speed)/15);auSlapT=t+auR(.7,2.4)/(1+s*3);auHiss(.28,auR(420,720),190,{v:(.05+.08*w)*(.6+s),q:.8,a:.03,pan:auR(-.5,.5)});if(auR()<.5)auTone(auR(230,340),auR(380,560),.07,{v:.03,at:.12,pan:auR(-.5,.5)})}
 }
 let auLastT=-1;
 function audioTick(dt,e){
   if(e){Object.assign(auE,e);auE.set=1}if(!AC||!auL)return;const t=AC.currentTime;if(t-auLastT<.1&&t>=auLastT)return;auLastT=t;
-  const v=Math.abs(auE.speed||0),s=(p,x,k=.4)=>p.setTargetAtTime(x,t,k),rain=auE.weather==='Pluie',sea=['cote','fjord','tropique'].includes(auE.biome),w=auC(auE.wave??.3,0,2);
-  s(auL.wind.gain,Math.min(.2,.012+(auE.biome==='toundra'?.03:auE.biome==='fjord'?.016:0)+(rain?.012:0)+.19*Math.pow(Math.min(1,v/34),1.5)),.25);s(auL.windF.frequency,330+Math.min(1,v/34)*1150,.3);
-  s(auL.rain.gain,rain?.075:0,1.5);s(auL.sea.gain,(sea?.05:.016)*(.6+w*.6)+(auE.onWater?Math.min(.09,v*.006):0),.5);s(auL.riv.gain,auE.biome==='automne'?.045:0,1);
+  const v=Math.abs(auE.speed||0),s=(p,x,k=.4)=>p.setTargetAtTime(x,t,k),ins=IN.on,rain=auE.weather==='Pluie'&&!ins,sea=['cote','fjord','tropique'].includes(auE.biome),w=auC(auE.wave??.3,0,2);
+  s(auL.wind.gain,ins?0:Math.min(.2,.012+(auE.biome==='toundra'?.03:auE.biome==='fjord'?.016:0)+(rain?.012:0)+.19*Math.pow(Math.min(1,v/34),1.5)),.25);s(auL.windF.frequency,330+Math.min(1,v/34)*1150,.3);
+  s(auL.rain.gain,rain?.05:0,ins?.1:1.5);if(rain&&Math.random()<.5){const p=auP(),f=auR(700,1700);auTone(f,f*.55,.05,{v:auR(.002,.007),pan:p,rev:.25})}s(auL.sea.gain,ins?0:(sea?.05:.016)*(.6+w*.6)+(auE.onWater?Math.min(.09,v*.006):0),.5);s(auL.riv.gain,!ins&&auE.biome==='automne'?.045:0,1);
 }
 
 /* ---- démarrage ---- */
@@ -187,9 +187,9 @@ function auGraph(){
   // nappes de bruit continues
   const bed=(type,f,q,off)=>{const s=AC.createBufferSource(),b=AC.createBiquadFilter(),g=AC.createGain();s.buffer=auNB;s.loop=true;b.type=type;b.frequency.value=f;b.Q.value=q;g.gain.value=0;s.connect(b).connect(g).connect(auFx);s.start(0,off);return[g,b]};
   const lfo=(p,f,a)=>{const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=f;g.gain.value=a;o.connect(g).connect(p);o.start()};
-  const[w,wf]=bed('bandpass',330,.6,.1),[r]=bed('highpass',2600,.4,.7),[s,sf]=bed('lowpass',420,.5,1.2),[v,vf]=bed('bandpass',760,.35,1.6);
+  const[w,wf]=bed('bandpass',330,.6,.1),[r,rf]=bed('lowpass',900,.3,.7),[s,sf]=bed('lowpass',420,.5,1.2),[v,vf]=bed('bandpass',760,.35,1.6);
   const sw=AC.createGain();sw.gain.value=.7;s.disconnect();s.connect(sw).connect(auFx);lfo(sw.gain,.13,.28);lfo(sw.gain,.071,.18);lfo(sf.frequency,.13,130);lfo(wf.frequency,.19,90);lfo(vf.frequency,.6,60);
-  auL={wind:w,windF:wf,rain:r,sea:s,riv:v};
+  {const h=AC.createBiquadFilter(),g=AC.createGain();h.type='highpass';h.frequency.value=180;g.gain.value=.8;r.disconnect();r.connect(h).connect(g).connect(auFx);lfo(g.gain,.09,.18);lfo(rf.frequency,.05,220)}auL={wind:w,windF:wf,rain:r,sea:s,riv:v};
   // moteur : trois oscillateurs + bruit, hachés au rythme des explosions
   const M={t:-1,k:'',gear:0},o=(type,g)=>{const x=AC.createOscillator(),y=AC.createGain();x.type=type;x.frequency.value=40;y.gain.value=g;x.connect(y);x.start();return[x,y]};
   let g1,g2,g3;[M.a,g1]=o('sawtooth',.6);[M.b,g2]=o('square',.16);[M.c,g3]=o('triangle',.6);M.f=AC.createBiquadFilter();M.f.type='lowpass';M.f.Q.value=1.4;M.f.frequency.value=200;

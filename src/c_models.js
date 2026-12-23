@@ -604,7 +604,7 @@ function thumb(kind,id){const key=kind+id;if(mdTH[key])return mdTH[key];
   else if(kind=='line'){o=mdSpool(LINES.find(l=>l.id==id));dir=[.62,.32,1]}
   else if(kind=='vehicle'){o=vehicleMesh(id);dir=[1.25,.5,-1]}
   else if(kind=='boat'){o=boatMesh(id);if(o.userData.paddle&&0)o.userData.paddle.visible=false;dir=/kayak|canot/.test(id)?[1.1,.75,-.8]:(BOATS.find(b=>b.id==id)||{}).big?[1.35,.32,-.85]:[1.2,.62,-.85]}
-  else{o=new THREE.Group();(MDX[id]||MDX.g1)(o);dir={g4:[.55,.35,1],casque:[.55,.3,1],gants:[.1,.15,1],bottes:[.8,.5,1],coffre:[.35,.7,1],guide:[.45,.2,1],amorce:[.5,.3,1],ceinture:[.35,.45,1],balance:[.3,.5,1],gaffe:[.1,.1,1],thermos:[.4,.35,1],polar:[.5,.35,1],lampe:[.6,.5,1],filet:[.2,.5,1],sonar1:[.4,.25,1],sonar2:[.35,.25,1]}[id]||[.6,.5,1]}
+  else{o=new THREE.Group();(OBJ[id]||MDX[id]||MDX.g1)(o);dir=OBJDIR[id]||{g4:[.55,.35,1],casque:[.55,.3,1],gants:[.1,.15,1],bottes:[.8,.5,1],coffre:[.35,.7,1],guide:[.45,.2,1],amorce:[.5,.3,1],ceinture:[.35,.45,1],balance:[.3,.5,1],gaffe:[.1,.1,1],thermos:[.4,.35,1],polar:[.5,.35,1],lampe:[.6,.5,1],filet:[.2,.5,1],sonar1:[.4,.25,1],sonar2:[.35,.25,1]}[id]||[.6,.5,1]}
   const{r,s,c}=mdT;s.add(o);o.updateMatrixWorld(true);
   // cadrage précis sur les sommets projetés
   const D=new THREE.Vector3(...dir).normalize(),box=new THREE.Box3().setFromObject(o),ce=box.getCenter(new THREE.Vector3()),R=box.getSize(new THREE.Vector3()).length();

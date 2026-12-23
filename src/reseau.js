@@ -3,6 +3,10 @@ self.PECHE_WS = async () => {
   const url = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws';
   let ws = null, room = 'commun', last = null, tries = 0, me = null, up = false, turn = 0;
   const subs = { peers: new Set(), conn: new Set() };
+  // chat et vocal : p_chat.js s'y branche. Le nom, le rôle et les droits sont imposés par le serveur.
+  const tell = m => { try { self.PECHE_CHAT.on && self.PECHE_CHAT.on(m); } catch (e) { console.warn('chat', e); } };
+  const CH = new Set(['chat', 'hist', 'chatdel', 'chatno', 'muets', 'voix', 'glace', 'rtc']);
+  self.PECHE_CHAT = { on: null, get me() { return me; }, send(o) { if (!ws || ws.readyState !== 1 || !me) return false; ws.send(JSON.stringify(o)); return true; } };
   const conn = v => { up = v; subs.conn.forEach(f => f(v)); };
   const join = () => { me = null; ws.send(JSON.stringify({ t: 'join', room })); };
   function open() {
@@ -10,12 +14,14 @@ self.PECHE_WS = async () => {
     ws.onopen = () => { tries = 0; join(); };
     ws.onmessage = e => {
       let m; try { m = JSON.parse(e.data); } catch { return; }
-      if (m.t === 'joined') { me = m.id; conn(true); if (last) ws.send(JSON.stringify({ t: 'state', s: last })); }
+      if (CH.has(m.t)) { if (me) tell(m); }
+      else if (m.t === 'joined') { me = m.id; conn(true); tell(m); if (last) ws.send(JSON.stringify({ t: 'state', s: last })); }
       else if (m.t === 'full') { conn(false); setTimeout(() => ws.readyState === 1 && join(), 4000); }
       else if (m.t === 'peers' && me) subs.peers.forEach(f => f({ peers: m.p.map(([peer, presence]) => ({ peer, presence: presence || {}, kind: 'user', sameTab: peer === me })) }));
     };
     ws.onclose = e => {
       if (up) conn(false);
+      me = null; tell({ t: 'coupe' });
       // 4001 : compte ouvert dans une autre fenêtre ; 4003 : déconnecté, expulsé ou suspendu
       if (e.code === 4001 || e.code === 4003) { self.PECHE_FIN && self.PECHE_FIN(e.code); return; }
       if (++tries % 4 === 0) fetch('/api/moi').then(r => { if (r.status === 401) self.PECHE_FIN && self.PECHE_FIN(4003); }, () => { });

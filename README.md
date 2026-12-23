@@ -4,6 +4,16 @@ A 3D first-person fishing game that runs in the browser, with online multiplayer
 
 Large open maps with hidden ponds, licences, boats, vehicles, missions, secrets, a weekly contest, and a casino that uses in-game money only. Keyboard and mouse, gamepad, or touch.
 
+## Text and voice chat
+
+Text chat is relayed by the server and kept in memory only (last 50 messages per room). Voice is peer to peer (WebRTC), so people in the voice channel can see each other's IP address. The microphone needs HTTPS.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `STUN_URL` | `stun:stun.l.google.com:19302` | STUN server. Set it empty to disable |
+| `TURN_URL`, `TURN_SECRET` | none | Optional TURN relay (coturn with `use-auth-secret`), for players whose network blocks direct connections |
+| `MAX_VOCAL` | `8` | People in one voice channel |
+
 ## Install
 
 ```bash

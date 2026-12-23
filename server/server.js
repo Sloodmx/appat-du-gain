@@ -6,7 +6,7 @@ const { WebSocketServer } = require('ws');
 /* ---- réglages ---- */
 const E = process.env, int = (v, d) => Number.isFinite(+v) && v !== undefined && v !== '' ? +v : d;
 const PORT = int(E.PORT, 8420), DATA = path.resolve(E.DATA_DIR || '/data');
-const PUB = [path.join(__dirname, '..', 'public'), path.join(__dirname, '..', 'public')].find(p => fs.existsSync(p));
+const PUB = [path.join(__dirname, 'public'), path.join(__dirname, '..', 'public')].find(p => fs.existsSync(p));
 const MAX_ROOM = int(E.MAX_JOUEURS, 12), MAX_CLIENTS = int(E.MAX_CONNEXIONS, 100), MAX_COMPTES = int(E.MAX_COMPTES, 500);
 const PROXIES = int(E.TRUST_PROXY, 0);                       // nombre de proxys devant le serveur ; 0 = ignorer X-Forwarded-For
 const ORIGINES = (E.ORIGINES || '').split(',').map(s => s.trim().replace(/\/$/, '')).filter(Boolean);
@@ -176,7 +176,7 @@ function heads(req) {
   return {
     'content-security-policy': `default-src 'none'; script-src 'self' ${inline}; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src 'self' data: blob:; media-src 'self' data: blob:; worker-src blob:; connect-src 'self'${h ? ` ws://${h} wss://${h}` : ''}; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`,
     'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'referrer-policy': 'same-origin', 'cross-origin-resource-policy': 'same-origin', 'cross-origin-opener-policy': 'same-origin',
-    'permissions-policy': 'camera=(), microphone=(), geolocation=(), payment=()', ...(isHttps(req) ? { 'strict-transport-security': 'max-age=15552000' } : {})
+    'permissions-policy': 'camera=(), microphone=(self), geolocation=(), payment=()', ...(isHttps(req) ? { 'strict-transport-security': 'max-age=15552000' } : {})
   };
 }
 const isHttps = req => String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https';
@@ -329,7 +329,7 @@ async function api(p, M, req, send) {
 const rate = new Map();
 
 /* ---- relais multijoueur : le nom et le rôle viennent du compte, jamais du client ---- */
-const wss = new WebSocketServer({ noServer: true, maxPayload: 4096 });
+const wss = new WebSocketServer({ noServer: true, maxPayload: 16384 }); // 16 Ko seulement pour la signalisation vocale, 4 Ko pour le reste
 const rooms = new Map(); let seq = 0;
 server.on('upgrade', (req, sock, head) => {
   const no = c => { sock.write(`HTTP/1.1 ${c} Refused\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`); sock.destroy(); };
@@ -343,13 +343,71 @@ server.on('upgrade', (req, sock, head) => {
     ws.on('message', raw => {
       const t = Date.now(); ws.tokens = Math.min(60, ws.tokens + (t - ws.last) * .03); ws.last = t; if (--ws.tokens < 0) return ws.tokens < -200 ? ws.close(1008) : undefined;
       let m; try { m = JSON.parse(raw); } catch { return; } if (!isObj(m) || ws.readyState !== 1) return;
-      if (m.t === 'join') { const name = String(m.room || '').slice(0, 40).replace(/[^\w-]/g, '') || 'commun'; leave(ws); const r = rooms.get(name) || new Set(); if (r.size >= MAX_ROOM) return say(ws, { t: 'full' }); rooms.set(name, r); r.add(ws); r.dirty = true; ws.room = name; ws.state = null; say(ws, { t: 'joined', id: ws.id }); }
-      else if (m.t === 'state' && ws.room && isObj(m.s)) { const u = users[ws.uid]; ws.state = { ...m.s, n: u.nom, role: u.role }; rooms.get(ws.room).dirty = true; }
+      if (raw.length > 4096 && m.t !== 'rtc') return ws.close(1009);
+      if (m.t === 'join') { const name = String(m.room || '').slice(0, 40).replace(/[^\w-]/g, '') || 'commun'; leave(ws); const r = rooms.get(name) || new Set(); if (r.size >= MAX_ROOM) return say(ws, { t: 'full' }); rooms.set(name, r); r.add(ws); r.dirty = true; ws.room = name; ws.state = null; say(ws, { t: 'joined', id: ws.id }); chatHello(ws); }
+      else if (m.t === 'state' && ws.room && isObj(m.s)) { const u = users[ws.uid]; ws.state = { ...m.s, n: u.nom, role: u.role, m: undefined }; rooms.get(ws.room).dirty = true; }
+      else if (ws.room && Object.hasOwn(CHAT, m.t)) CHAT[m.t](ws, m, rooms.get(ws.room));
     });
   });
 });
 const say = (ws, o) => { if (ws.readyState === 1 && ws.bufferedAmount < 262144) ws.send(typeof o === 'string' ? o : JSON.stringify(o)); };
-function leave(ws) { const r = rooms.get(ws.room); if (!r) return; r.delete(ws); r.dirty = true; if (!r.size) rooms.delete(ws.room); ws.room = null; }
+function leave(ws) { const r = rooms.get(ws.room); if (!r) return; r.delete(ws); if (ws.voix) { ws.voix = false; voixList(r); } r.dirty = true; if (!r.size) rooms.delete(ws.room); ws.room = null; }
+/* ---- chat écrit : en mémoire seulement, 50 messages par salon, jamais sur disque ---- */
+const STUN = E.STUN_URL === undefined ? 'stun:stun.l.google.com:19302' : E.STUN_URL, TURN = E.TURN_URL || '', TSEC = E.TURN_SECRET || '', MAX_VOIX = Math.min(8, int(E.MAX_VOCAL, 8));
+if (TURN && !TSEC) console.error('TURN_URL sans TURN_SECRET : relais TURN ignoré.');
+const buckets = new Map(); // débit par compte, pour qu'une reconnexion ne remette pas le compteur à zéro
+function take(k, max, perSec, cost = 1) { const t = Date.now(), b = buckets.get(k) || { n: max, t }; b.n = Math.min(max, b.n + (t - b.t) / 1000 * perSec); b.t = t; buckets.set(k, b); if (b.n < cost) return false; b.n -= cost; return true; }
+setInterval(() => { const t = Date.now(); for (const [k, b] of buckets) if (t - b.t > 6e5) buckets.delete(k); }, 6e5).unref();
+const cleanMsg = s => Array.from((typeof s === 'string' ? s.slice(0, 1000) : '').normalize('NFC').replace(/[\p{Cc}\p{Cf}\p{Co}\p{Cs}\u2028\u2029]/gu, m => m === '\u200d' ? m : ' ').replace(/\p{M}{4,}/gu, '').replace(/\s+/g, ' ').trim()).slice(0, 200).join('');
+const isMuted = uid => (users[uid] && users[uid].muet || 0) > now();
+const isMod = ws => ['moderateur', 'admin'].includes((users[ws.uid] || {}).role);
+const near = (a, b) => { const x = a.state, y = b.state; return !!(x && y && typeof x.p === 'string' && x.p === y.p && !x.in === !y.in && Math.hypot(x.x - y.x, x.z - y.z) < 60); };
+const cast = (r, o) => { const t = JSON.stringify(o); for (const w of r) say(w, t); };
+const inRoom = (r, id) => { if (typeof id === 'string') for (const w of r) if (w.id === id) return w; return null; };
+let mseq = 0;
+function muets(r) { cast(r, { t: 'muets', l: [...r].filter(w => isMuted(w.uid)).map(w => w.id) }); }
+function voixList(r) { const l = [...r].filter(w => w.voix).map(w => w.id); for (const w of r) say(w, { t: 'voix', l }); }
+function chatHello(ws) { const r = rooms.get(ws.room); say(ws, { t: 'hist', l: (r.hist || []).filter(q => q.c === 'salon').map(({ uid, ...q }) => q) }); muets(r); voixList(r); }
+function ice(uid) {
+  const l = []; if (STUN) l.push({ urls: STUN.split(',').map(s => s.trim()) });
+  if (TURN && TSEC) { const username = Math.floor(Date.now() / 1000 + 6 * 3600) + ':' + uid; l.push({ urls: TURN.split(',').map(s => s.trim()), username, credential: crypto.createHmac('sha1', TSEC).update(username).digest('base64') }); }
+  return l;
+}
+const CHAT = {
+  chat(ws, m, r) {
+    if (isMuted(ws.uid)) return say(ws, { t: 'chatno', c: 'muet' });
+    const txt = cleanMsg(m.m); if (!txt) return; if (!take('m' + ws.uid, 5, .5)) return say(ws, { t: 'chatno', c: 'vite' });
+    const u = users[ws.uid], q = { id: ++mseq, from: ws.id, n: u.nom, role: u.role, c: m.c === 'prox' ? 'prox' : 'salon', m: txt, at: now() };
+    (r.hist = r.hist || []).push({ ...q, uid: ws.uid }); if (r.hist.length > 50) r.hist.shift();
+    const t = JSON.stringify({ t: 'chat', ...q }); for (const w of r) if (q.c === 'salon' || w === ws || near(ws, w)) say(w, t);
+  },
+  chatdel(ws, m, r) { // son propre message, ou n'importe lequel d'un joueur pour un modérateur
+    const i = (r.hist || []).findIndex(q => q.id === m.id); if (i < 0) return; const q = r.hist[i], own = q.uid === ws.uid;
+    if (!own && !(isMod(ws) && (users[ws.uid].role === 'admin' || (users[q.uid] || { role: 'joueur' }).role === 'joueur'))) return say(ws, { t: 'chatno', c: 'droit' });
+    r.hist.splice(i, 1); cast(r, { t: 'chatdel', id: q.id }); if (!own) audit(users[ws.uid].nom, 'message supprimé', q.n);
+  },
+  muet(ws, m, r) { // minutes = 0 : redonne la parole
+    const w = inRoom(r, m.id), x = w && users[w.uid], u = users[ws.uid]; if (!x) return; if (!isMod(ws) || w === ws || (u.role === 'moderateur' && x.role !== 'joueur')) return say(ws, { t: 'chatno', c: 'droit' });
+    const min = Number.isFinite(m.min) ? Math.min(43200, Math.max(0, m.min)) : 60; if (min) x.muet = now() + min * 6e4; else delete x.muet; comptes.save(); audit(u.nom, min ? 'muet' : 'parole redonnée', x.nom, min ? min + ' min' : '');
+    if (min) { for (const [, q] of rooms) for (const y of q) if (y.uid === w.uid && y.voix) { y.voix = false; voixList(q); } } muets(r); say(w, { t: 'chatno', c: min ? 'muet' : 'parole' });
+  },
+  /* ---- vocal : le serveur ne fait que transmettre la signalisation, jamais le son ---- */
+  voix(ws, m, r) {
+    if (m.on !== true) { if (ws.voix) { ws.voix = false; voixList(r); } return; }
+    if (isMuted(ws.uid)) return say(ws, { t: 'chatno', c: 'muet' }); if (!ws.voix && [...r].filter(w => w.voix).length >= MAX_VOIX) return say(ws, { t: 'chatno', c: 'plein' });
+    if (!take('v' + ws.uid, 8, .2)) return say(ws, { t: 'chatno', c: 'vite' });
+    ws.voix = true; say(ws, { t: 'glace', ice: ice(ws.uid) }); voixList(r);
+  },
+  rtc(ws, m, r) {
+    const w = inRoom(r, m.to), d = m.d; if (!w || w === ws || !ws.voix || !w.voix || !isObj(d) || isMuted(ws.uid)) return;
+    if (!take('r' + ws.uid, 200, 15, d.k === 'ice' ? 1 : 4)) return;
+    const n = Number.isInteger(d.n) && d.n >= 0 && d.n < 1e9 ? d.n : 0; let o;
+    if ((d.k === 'offer' || d.k === 'answer') && typeof d.sdp === 'string' && d.sdp.length < 12000 && d.sdp.startsWith('v=0')) o = { k: d.k, n, sdp: d.sdp };
+    else if (d.k === 'ice' && typeof d.c === 'string' && d.c.length < 600) o = { k: 'ice', n, c: d.c, mid: String(d.mid ?? '').slice(0, 16), li: Number.isInteger(d.li) ? d.li : 0 };
+    else if (d.k === 'again') o = { k: 'again', n }; else return;
+    say(w, { t: 'rtc', from: ws.id, d: o });
+  }
+};
 function drop(uid, code, h) { for (const w of wss.clients) if (w.uid === uid && (!h || w.sh === h)) { leave(w); w.close(code); setTimeout(() => w.terminate(), 2000).unref(); } }
 setInterval(() => { for (const r of rooms.values()) if (r.dirty) { r.dirty = false; const msg = JSON.stringify({ t: 'peers', p: [...r].map(w => [w.id, w.state]) }); for (const w of r) say(w, msg); } }, 1000 / HZ);
 setInterval(() => { for (const w of wss.clients) { const s = sessions.d.s[w.sh]; if (!s) { w.close(4003); continue; } s.v = now(); if (!w.alive) { w.terminate(); continue; } w.alive = false; w.ping(); } sessions.soon(30e3); }, 25e3);

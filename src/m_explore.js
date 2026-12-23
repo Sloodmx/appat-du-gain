@@ -64,6 +64,7 @@ const EXM=[
 ['tro3','tropique',0,'epave','Le galion à Désirée',"Ma grand-mère jurait qu'un galion dort dans le lagon. Tout le monde riait. Va voir.","Elle avait raison ! Attends que je leur raconte ça."],
 ['tro4','tropique',1,'passager','Dernier bateau pour la marina',"J'ai manqué le traversier. T'aurais pas une petite place à bord ?","Mieux que le traversier, pis la conversation est meilleure."]
 ].map(a=>({id:a[0],pl:a[1],g:a[2],k:a[3],n:a[4],d:a[5],o:a[6],...(a[7]||{})}));
+/*XL:ex*/for(const p in PLACES){const e=(self.w_XL&&w_XL[p]||{}).ex||{},n=PLACES[p].n;if(!EXB[p])EXB[p]=e.b||EXB.lac;if(!EXG[p]){const f=FISH.filter(f=>f.pl.includes(p)&&f.wd<5).sort((a,b)=>b.w[1]-a.w[1])[0];EXG[p]=e.g||{sp:f.id,w:+(f.w[1]*.92).toFixed(1),n:"L'Ancien",q:"L'Ancien de "+n+" : tout le monde l'a vu, personne ne l'a pris."}}if(!EXVN[p])EXVN[p]=e.v||['Belvédère du Matin','Belvédère du Large','Belvédère du Soir'];if(!EXN[p])EXN[p]=e.n||[['Lucie',3,'Bienvenue ici !'],['Armand',2,'Belle journée pour pêcher.']];for(const m of e.m||[])if(!EXM.some(q=>q.id===m[0]))EXM.push({id:m[0],pl:p,g:m[1],k:m[2],n:m[3],d:m[4],o:m[5],...(m[6]||{})})}
 const EXMI=Object.fromEntries(EXM.map(m=>[m.id,m]));
 const EXKN={livraison:'Livraison chronométrée',course:'Course',photo:'Photo',sauvetage:'Sauvetage',dechets:'Nettoyage',peche:'Pêche commandée',passager:'Transport en bateau',epave:'Épave à trouver',canot:'Récupération',tresor:'Chasse au trésor'};
 const EXSEC=['b0','b1','b2','b3','b4','b5','l0','l1','l2','l3','l4','c0','c1','c2','h0','p0','m0','m1'];

@@ -2,7 +2,7 @@
    Règle de sûreté : mise retirée et sauvegardée, puis tirage et règlement dans le même appel.
    L'animation ne fait que montrer un résultat déjà réglé. Seul le blackjack dure : il vit dans S.cs.bj. */
 const csMult=f=>Math.min(32,Math.max(1,+f.m||1));
-function fishVal(f){return Math.round(price(f.sp,f.w)*csMult(f))}
+function fishVal(f){return Math.round(price(f.sp,f.w)*csMult(f)*(f.ou&&OUTF[f.ou]?OUTF[f.ou].mul:1))}
 const csRnd=n=>{const a=new Uint32Array(1),lim=Math.floor(4294967296/n)*n;do crypto.getRandomValues(a);while(a[0]>=lim);return a[0]%n};
 const csMax=()=>Math.round(100*S.lv**1.7/50)*50;
 const csNew=()=>({day:S.day,net:0,shoe:'6'.repeat(52),bj:null});
@@ -31,6 +31,7 @@ function csPay(b,t){
   return got;
 }
 function csTake(b){S.money-=b.c;if(b.f.length){const x=new Set(b.f);S.cooler=S.cooler.filter(f=>!x.has(f))}saveNow()}
+const csSay=(net,g)=>{if(!net)return;annonce(`${net>0?'a gagné':'a perdu'} ${fmt(Math.abs(net))} ${g}`);EV('casino',{net,g})};
 const csOk=(fish,extra=0)=>fish.length<=1||csSum(fish)+extra<=csMax();
 function csBet(){ // mise courante du blackjack et de la machine
   if(csU.mode==='fish'){const f=S.cooler.filter(x=>csU.sel.has(x));return f.length&&csOk(f)?{c:0,f}:null}
@@ -58,7 +59,7 @@ function csEnd(){
   const D=csTot(b.d).t;let got=0;
   if(b.ins&&dn){S.money+=b.ins*3;got+=b.ins*3}
   for(const h of b.h){const T=csTot(h.k).t,n=csNat(h.k,b);h.t=T>21?0:n?(dn?1:2.5):dn?0:D>21||T>D?2:T===D?1:0;got+=csPay(h,h.t)}
-  b.got=got;b.ph='end';S.cs.net+=got-b.cost;
+  b.got=got;b.ph='end';csSay(got-b.cost,'au blackjack');S.cs.net+=got-b.cost;
   b.msg=b.h.length>1?'Donne terminée':csNat(b.h[0].k,b)&&b.h[0].t===2.5?'Blackjack !':b.h[0].t===2?(D>21?'Réal saute, tu gagnes !':'Tu gagnes !'):b.h[0].t===1?'Égalité, mise rendue':csTot(b.h[0].k).t>21?'Tu sautes':dn?'Blackjack pour Réal':'Réal gagne';
   // les poissons sont déjà réglés : on ne garde que l'affichage
   for(const h of b.h){h.nf=h.f.length;h.f=[]}
@@ -231,10 +232,10 @@ function csWheelRun(r){
     if(u<1)csU.raf=requestAnimationFrame(f);else{csU.busy=false;csShow(r);sfx(r.got>r.cost?'cash':r.got?'plop':'snap');csRedraw()}};
   csU.raf=requestAnimationFrame(f);
 }
-function csShow(r){csU.num=r.n;csU.hist=[r.n,...csU.hist].slice(0,10);const n=r.n,c=n?csRed.has(n)?'rouge':'noir':'';csU.msg=`<span>${n} ${c}${r.got?`, ${csSg(r.got-r.cost)}`:', rien pour cette fois'}<small>${r.win.length?'Gagné : '+r.win.map(csCell).join(', '):`Mise de ${fmt(r.cost)} perdue`}</small></span>`}
+function csShow(r){csSay(r.got-r.cost,'à la roulette');csU.num=r.n;csU.hist=[r.n,...csU.hist].slice(0,10);const n=r.n,c=n?csRed.has(n)?'rouge':'noir':'';csU.msg=`<span>${n} ${c}${r.got?`, ${csSg(r.got-r.cost)}`:', rien pour cette fois'}<small>${r.win.length?'Gagné : '+r.win.map(csCell).join(', '):`Mise de ${fmt(r.cost)} perdue`}</small></span>`}
 /* ---- rouleaux ---- */
 function csReelRun(r){
-  const box=$('csr'),done=()=>{csU.busy=false;csU.reels=r.r;csU.msg=`<span>${r.t>1?`Gagné ! x${r.t}`:r.t===1?'Mise rendue':'Rien au bout de la ligne'}<small>${csSg(r.got-r.cost)}</small></span>`;sfx(r.t>=100?'level':r.t>1?'cash':r.t?'plop':'snap');if(tab==='casino'&&panelOpen&&csU.game==='sl')csRedraw()};
+  const box=$('csr'),done=()=>{csU.busy=false;csU.reels=r.r;csSay(r.got-r.cost,'à la machine Trois poissons');csU.msg=`<span>${r.t>1?`Gagné ! x${r.t}`:r.t===1?'Mise rendue':'Rien au bout de la ligne'}<small>${csSg(r.got-r.cost)}</small></span>`;sfx(r.t>=100?'level':r.t>1?'cash':r.t?'plop':'snap');if(tab==='casino'&&panelOpen&&csU.game==='sl')csRedraw()};
   if(!box||csCalm()){done();return}
   const H=box.children[0].clientHeight;
   [...box.children].forEach((d,i)=>{const s=d.firstElementChild,n=14+i*7,seq=[csU.reels[i]];for(let k=0;k<n;k++)seq.push(csStrip[Math.random()*csStrip.length|0]);seq.push(r.r[i]);

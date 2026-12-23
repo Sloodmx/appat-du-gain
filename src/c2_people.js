@@ -77,6 +77,7 @@ function ppPose(n,t,T){const s=Math.sin,b=s(t*1.7);
     case'wave':return[0,.03,0,0,.26,-.5+b*.006,.05,.34+s(t*9)*.11,.3,.17,.1,0,.03,.1,0,-.02,0,0];
     case'comptoir':return[0,.1+b*.012,s(t*.4)*.06,0,.3,-.4,.4,.3,-.4,.4,.13,0,0,.13,0,0,.1,0];
     case'hanches':return[0,.0+b*.01,s(t*.5)*.05,0,.29,-.43,.03,.24,-.5+b*.006,.06,.13,0,.02,.09,0,.03,.55,-.03];
+    case'crouch':{const w=b*.006;return[-.34,.24+w,s(t*.5)*.03,0,.25,-.4+w,.06,.25,-.4+w,.06,.09,0,.1,.09,0,.1,.55,0]}
     default:return[0,.02+b*.01,s(t*.45)*.05,0,.265,-.5+b*.006,.05,.265,-.5+b*.006,.05,.1,0,.03,.1,0,-.02,.45,0]}}
 /* ---- accessoires ---- */
 const ppCy=(a,b,h,s=20,o=false,t0=0,tl=Math.PI*2)=>new THREE.CylinderGeometry(a,b,h,s,1,o,t0,tl),ppBx=(x,y,z)=>new THREE.BoxGeometry(x,y,z);

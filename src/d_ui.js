@@ -30,7 +30,7 @@ function clean(o){
   if(Object.hasOwn(PLACES,o.place)&&PLACES[o.place].lv<=s.lv&&(!PLACES[o.place].lock||s.own[PLACES[o.place].lock]))s.place=o.place;
   s.day=Math.round(num(o.day,1,1));s.hour=num(o.hour,6.5,0,23.99);s.nextW=num(o.nextW,12);
   if(['Ensoleillé','Nuageux','Pluie','Brume'].includes(o.weather))s.weather=o.weather;
-  const fish=f=>f&&Object.hasOwn(F,f.sp)?{sp:f.sp,w:num(f.w,F[f.sp].w[0],.01,F[f.sp].w[1]*1.2),cm:Math.round(num(f.cm,10,1,900)),...(+f.m>1?{m:Math.min(32,+f.m)}:{}),...(f.ill?{ill:1}:{}),...(typeof f.ou==='string'&&Object.hasOwn(OUTF,f.ou)?{ou:f.ou}:{})}:null;
+  const fish=f=>f&&Object.hasOwn(F,f.sp)?{sp:f.sp,w:num(f.w,F[f.sp].w[0],.01,F[f.sp].w[1]*1.2),cm:Math.round(num(f.cm,10,1,900)),...(+f.m>1?{m:Math.min(32,+f.m)}:{}),...(f.ill?{ill:1}:{}),...(typeof f.ou==='string'&&Object.hasOwn(OUTF,f.ou)?{ou:f.ou}:{}),...(typeof f.pl==='string'&&Object.hasOwn(PLACES,f.pl)?{pl:f.pl}:{})}:null;
   if(Array.isArray(o.cooler))s.cooler=o.cooler.slice(0,2000).map(fish).filter(Boolean);
   for(const f of FISH){const g=obj(o.log)[f.id];if(g)s.log[f.id]={n:Math.round(num(g.n,1,1)),max:num(g.max,f.w[0],0,f.w[1]*1.2),cm:Math.round(num(g.cm,1,1,900))}}
   if(!o.pv)for(const k of Object.keys(s.log))if(P_OF[k])s.own[P_OF[k].id]=1; // ancienne partie : garde le droit de pêcher ce qui est déjà au carnet
@@ -64,7 +64,8 @@ function addXp(n){
 const demand=(day,sp)=>{let h=2166136261;for(const c of day+'|'+sp)h=Math.imul(h^c.charCodeAt(0),16777619);h^=h>>>13;h=Math.imul(h,1540483477);h^=h>>>15;return .75+.75*((h>>>0)/4294967296)};
 const isTrophy=(sp,w)=>w>F[sp].w[0]+.62*(F[sp].w[1]-F[sp].w[0]);
 const ECO=.6; // tout ce que la pêche rapporte passe par ici
-const price=(sp,w)=>Math.max(2,Math.round(w*F[sp].p*ECO*demand(S.day,sp)*(isTrophy(sp,w)?1.5:1)*(S.own.balance?1.08:1)*(1+modStat('vente'))));
+const placeMul=(pl)=>{const p=pl||S.place,c=(PLACES[p]&&PLACES[p].cost)||0;return 1+Math.min(1.6,c/7500)}; // les maps qui coûtent cher rapportent plus; le lieu suit le poisson
+const price=(sp,w,pl)=>Math.max(2,Math.round(w*F[sp].p*ECO*placeMul(pl)*demand(S.day,sp)*(isTrophy(sp,w)?1.5:1)*(S.own.balance?1.08:1)*(1+modStat('vente'))));
 const nf=(n,d=0)=>Number(n).toLocaleString('fr-CA',{minimumFractionDigits:d,maximumFractionDigits:d});
 const fmt=n=>nf(Math.round(n))+'\u00a0$';
 const kg=w=>S.opt.lb?nf(w*2.20462,w<45?1:0)+'\u00a0lb':w<1?nf(Math.round(w*1000))+'\u00a0g':nf(w,w<100?2:0)+'\u00a0kg';

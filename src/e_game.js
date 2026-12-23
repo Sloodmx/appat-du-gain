@@ -2,7 +2,7 @@
 const V3=THREE.Vector3, clamp=(v,a,b)=>v<a?a:v>b?b:v, lerp=(a,b,t)=>a+(b-a)*t, rnd=(a=1,b)=>b===undefined?Math.random()*a:a+Math.random()*(b-a);
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const key={}, pl={x:0,z:0,y:1.7,yaw:0,pitch:-.08,bob:0}, bt={x:0,z:0,h:0,v:0,g:null,id:null,t:0};
-let playing=false, act=false, clock=0, locked=false, lockWorks=null, rlV=0, turbo=false;
+let playing=false, act=false, clock=0, locked=false, lockWorks=null, rlV=0, turbo=false, crouchOn=false;
 // État de la pêche. st: idle | charge | fly | water | fight | catch   ph (dans l'eau): app | nib | bite
 const FS={st:'idle',pw:0,pt:0,ph:null,x:0,y:0,z:0,out:0,t:0,leader:1.5,fish:null,drag:.7,strain:0,slack:0,sp:0,still:0,flip:9,swing:0,ten:0,bite:null};
 const gl=$('gl');
@@ -93,7 +93,7 @@ function cast(){
   const g=gear(),pw=FS.pw,d=Math.max(3,pw*g.rod.cast*(g.lure.m==='flotteur'?.8:g.lure.id==='mouche'?.7:1)),p=W.cam.position,dx=-Math.sin(pl.yaw),dz=-Math.cos(pl.yaw);
   FS.st='fly';FS.t=0;FS.from=tip.clone();FS.tx=p.x+dx*d+rnd(-.02,.02)*d;FS.tz=p.z+dz*d+rnd(-.02,.02)*d;FS.dur=.5+d/36;FS.arc=1+d*.2;sfx('cast')
 }
-function recall(m){FS.rapid=false;FS.cutT=0;FS.need=null;if(IN.on)inLeave();FS.st='idle';FS.ph=null;FS.fish=null;FS.bite=null;FS.ten=0;FS.strain=0;rlV=0;setReelSound(0);if(fishM){disposeFish(fishM);fishM=null}if(m)toast(m,2600);
+function recall(m){FS.rapid=false;FS.cutT=0;FS.need=null;FS.tr=0;if(IN.on)inLeave();FS.st='idle';FS.ph=null;FS.fish=null;FS.bite=null;FS.ten=0;FS.strain=0;rlV=0;setReelSound(0);if(fishM){disposeFish(fishM);fishM=null}if(m)toast(m,2600);
   if(!S.qty[S.lure]){S.lure='ver';hotbar()}}
 function landLure(){
   FS.x=FS.tx;FS.z=FS.tz;FS.y=-.05;
@@ -122,10 +122,10 @@ function odds(){ // poids de chaque espèce au leurre actuel
   FS.need=bp&&no>sum*.5?bp:null;return{out,sum}
 }
 function newFish(){
-  {const g=modOne('legend',S.place,FS.x,FS.z)||EX.legend(S.place,FS.x,FS.z);if(g)return{sp:g.sp,w:g.w,cm:Math.round(F[g.sp].k*Math.cbrt(g.w)),...(g.ou?{ou:g.ou}:{}),...(hasP(g.sp)?{}:{ill:1})}}
+  {const g=modOne('legend',S.place,FS.x,FS.z)||EX.legend(S.place,FS.x,FS.z);if(g)return{sp:g.sp,w:g.w,cm:Math.round(F[g.sp].k*Math.cbrt(g.w)),pl:S.place,...(g.ou?{ou:g.ou}:{}),...(hasP(g.sp)?{}:{ill:1})}}
   const {out,sum}=odds();if(!out.length)return null;let r=Math.random()*sum,f=out[0][0];for(const[o,w]of out){r-=w;if(r<=0){f=o;break}}
   const s=gear().lure.s,t=Math.pow(Math.random(),(2.7-1.35*s)/(1+modStat('chance'))),w=f.w[0]+(f.w[1]-f.w[0])*t;
-  const fish={sp:f.id,w:Math.round(w*1000)/1000,cm:Math.round(f.k*Math.cbrt(w)*rnd(.96,1.04))};if(!hasP(f.id))fish.ill=1;modAll('fish',fish,f);return fish
+  const fish={sp:f.id,w:Math.round(w*1000)/1000,cm:Math.round(f.k*Math.cbrt(w)*rnd(.96,1.04)),pl:S.place};if(!hasP(f.id))fish.ill=1;modAll('fish',fish,f);return fish
 }
 function autoDepth(dt){ // cherche la profondeur où ça mord le mieux
   FS.adT=(FS.adT||0)-dt;if(FS.adT>0)return;FS.adT=2;const y=FS.y,wd=-height(FS.x,FS.z);let b=0,bd=FS.leader;for(const d of[.6,1.2,2,3,4.5,6.5,9,12]){if(d>wd-.15)break;FS.y=-d;const s=odds().sum;if(s>b){b=s;bd=d}}FS.y=y;FS.leader=bd}
@@ -156,7 +156,9 @@ function waterTick(dt){
   let a;if(l.m==='flotteur'||l.m==='fond')a=FS.sp<.3?1:.2;
   else{const[v0,v1]=l.v;a=FS.sp<v0*.8?.15:FS.sp>v1*1.3?.35:1;if(l.stop&&FS.flip<2.4)a=1.35;if(l.v[0]===0&&FS.sp<.7)a=1}
   const wx={'Pluie':1.2,'Nuageux':1.1,'Brume':1.15}[S.weather]||1;
-  if(Math.random()<dt*.07*(1+modStat('touche'))*Math.min(1.6,odds().sum)*spot(FS.x,FS.z)*a*wx*g.line.vis*(S.own.casque?1.1:1)*(S.own.thermos&&(S.hour>=20||S.hour<8)?1.12:1)*(g.rod.bo&&(g.rod.bo[0]==='*'||g.rod.bo.includes(l.id)||g.rod.bo.includes(l.as))?1.35:1)){const f=newFish();if(f){FS.bite=f;FS.ph='app';FS.pt=rnd(.9,2.2);FS.fa=rnd(6.28)}}
+  const troll=S.boat&&Math.abs(bt.v)>.8&&FS.st==='water';if(troll&&!FS.tr){FS.tr=1;toast('Troll en cours : morsures boostées',1800)}else if(!troll&&FS.tr)FS.tr=0;
+  const trollK=troll?(l.m==='leurre'||l.m==='surface'?1.8:1.25):1;
+  if(Math.random()<dt*.07*trollK*(1+modStat('touche'))*Math.min(1.6,odds().sum)*spot(FS.x,FS.z)*a*wx*g.line.vis*(S.own.casque?1.1:1)*(S.own.thermos&&(S.hour>=20||S.hour<8)?1.12:1)*(g.rod.bo&&(g.rod.bo[0]==='*'||g.rod.bo.includes(l.id)||g.rod.bo.includes(l.as))?1.35:1)){const f=newFish();if(f){FS.bite=f;FS.ph='app';FS.pt=rnd(.9,2.2);FS.fa=rnd(6.28)}}
 }
 function showFish(b,t){if(!fishM){fishM=fishShadowMesh();fishM.traverse(o=>o.layers.set(0));W.scene.add(fishM)}
   fishM.scale.setScalar(b.cm/100);fishM.userData.swim?.(clock*11,FS.st==='fight'&&FS.fish.mode==='run'?1.4:.8);const r=.3+Math.max(0,t)*2.2;fishM.position.set(FS.x+Math.cos(FS.fa)*r,Math.min(-.12,FS.y+.02),FS.z+Math.sin(FS.fa)*r);fishM.rotation.set(0,Math.atan2(Math.sin(FS.fa),-Math.cos(FS.fa))+Math.sin(clock*9)*.12,0)}
@@ -228,7 +230,7 @@ function showFight(){const k=FS.fish;showFish(k,0);const s=Math.hypot(k.hx,k.hz)
   if(s>.1)k.yaw=Math.atan2(-k.hz,k.hx);fishM.rotation.set(k.st<.15?.9:0,(k.yaw||0)+Math.sin(clock*(k.mode==='run'?16:7))*.16,k.jy>0?clamp(k.vy*.35,-.9,.9):0)}
 function breakLine(m){const l=gear().lure;if(!l.q&&l.price&&!(S.own.coffre&&Math.random()<.5)){S.qty[l.id]=Math.max(0,S.qty[l.id]-1);m+=' Leurre perdu.'}recall(m);hotbar();save()}
 function landFish(){
-  const k=FS.fish,fish={sp:k.sp,w:k.w,cm:k.cm,...(k.ill?{ill:1}:{}),...(k.ou?{ou:k.ou}:{})};if(!k.ill)CPT.prise(fish,k.adm);FS.st='catch';FS.ten=0;rlV=0;setReelSound(0);sfx('catch');splash(FS.x,FS.z,1);CHAT.sys(`Tu as pris : ${F[k.sp].n}, ${kg(k.w)}`);G.last=[k.sp,k.w,k.cm,((G.last&&G.last[3])||0)+1];
+  const k=FS.fish,fish={sp:k.sp,w:k.w,cm:k.cm,pl:k.pl||S.place,...(k.ill?{ill:1}:{}),...(k.ou?{ou:k.ou}:{})};if(!k.ill)CPT.prise(fish,k.adm);FS.st='catch';FS.ten=0;rlV=0;setReelSound(0);sfx('catch');splash(FS.x,FS.z,1);CHAT.sys(`Tu as pris : ${F[k.sp].n}, ${kg(k.w)}`);G.last=[k.sp,k.w,k.cm,((G.last&&G.last[3])||0)+1];
   disposeFish(fishM);fishM=fishMesh(k.sp);W.cam.add(fishM);fishM.traverse(o=>o.layers.set(1));act=false;exitLock();
   const xp=Math.round(k.f.x*(.6+k.w/k.f.w[1]*2)*(S.own.guide?1.25:1)*(1+modStat('xp'))),done=fn=>{disposeFish(fishM);fishM=null;$('catch').classList.add('hide');fn();
     const r=S.log[fish.sp]||(S.log[fish.sp]={n:0,max:0,cm:0});r.n++;if(fish.w>r.max){r.max=fish.w;r.cm=fish.cm}if(isTrophy(fish.sp,fish.w))S.trophies++;recall();save();wantLock()};
@@ -310,7 +312,7 @@ const G={
   giveHelm(peer){recall();S.boat=null;G.ride=peer;G.lost=0;if(bt.g){W.scene.remove(bt.g);bt.g=null;bt.id=null}toast('Tu passes la barre.',1800)},
   nextLure(n){const o=hotLures(),i=o.findIndex(l=>l.id===S.lure);G.selectLure(o[(i+n+o.length)%o.length].id)},
   left(){const n=v=>Math.round(v*100)/100;return{pb:bt.g&&!S.boat&&bt.id&&S.own[bt.id]?[bt.id,n(bt.x),n(bt.z),n(bt.h),0]:null,pv:vh.g&&vh.id&&!S.riding?[vh.id,n(vh.x),n(vh.z),n(vh.h),0]:null,sp:ST.list.map(o=>[n(o.x),n(o.y),n(o.z),n(o.h),n(o.lx),n(o.lz),o.fish?1:0,o.rod])}},
-  net(){if(IN.on)return{p:S.place,x:Math.round(IN.x*100)/100,y:0,z:Math.round(IN.z*100)/100,w:Math.round(pl.yaw*100)/100,st:'idle',b:null,v:null,r:null,s:0,l:null,c:G.last,d:S.day,h:S.hour,we:S.weather,in:1,...G.left()};const l=FS.st==='water'||FS.st==='fight'||FS.st==='fly';const n=v=>Math.round(v*100)/100;return{p:S.place,x:n(pl.x),y:n(S.boat?pl.y-(boat().big?1.68:1.15):S.riding?pl.y-1.32:pl.y-1.68),z:n(pl.z),w:n(pl.yaw),st:FS.st,b:S.boat?[S.boat,n(bt.x),n(bt.z),n(bt.h),n(bt.v)]:null,v:S.riding?[S.riding,n(vh.x),n(vh.z),n(vh.h),n(vh.v)]:null,r:G.ride||null,s:G.seat,l:l?[n(FS.x),n(FS.y),n(FS.z)]:null,c:G.last,d:S.day,h:n(S.hour),we:S.weather,mv:pl.mv||0,...G.left()}},
+  net(){if(IN.on)return{p:S.place,x:Math.round(IN.x*100)/100,y:0,z:Math.round(IN.z*100)/100,w:Math.round(pl.yaw*100)/100,st:'idle',b:null,v:null,r:null,s:0,l:null,c:G.last,d:S.day,h:S.hour,we:S.weather,in:1,...G.left()};const l=FS.st==='water'||FS.st==='fight'||FS.st==='fly';const n=v=>Math.round(v*100)/100;return{p:S.place,x:n(pl.x),y:n(S.boat?pl.y-(boat().big?1.68:1.15):S.riding?pl.y-1.32:pl.y-(crouchOn?1.05:1.68)),z:n(pl.z),w:n(pl.yaw),st:FS.st,b:S.boat?[S.boat,n(bt.x),n(bt.z),n(bt.h),n(bt.v)]:null,v:S.riding?[S.riding,n(vh.x),n(vh.z),n(vh.h),n(vh.v)]:null,r:G.ride||null,s:G.seat,l:l?[n(FS.x),n(FS.y),n(FS.z)]:null,c:G.last,d:S.day,h:n(S.hour),we:S.weather,eq:[S.rod,S.reel,S.lure],mv:pl.mv||0,...G.left()}},
   setLook(i){if(meAv){W.scene.remove(meAv);meAv=null}},
   visit(place,x,z,inside){if(!PLACES[place])return;if(place!==S.place)G.travel(place,true);if(inside){recall();S.boat=null;S.riding=null;G.ride=null;inEnter();return}const d=nearDock(x,z,1e4);if(d)toDock(d.i)},
   seatWorld(i){const g=S.boat?bt.g:S.riding?vh.g:null;if(!g)return null;const q=S.boat?boatSeats(S.boat):g.userData.seats,s=q[i]||q[q.length-1];_e.set(s[0],s[1],s[2]).applyMatrix4(g.matrixWorld);return{x:_e.x,y:_e.y,z:_e.z}},
@@ -348,7 +350,7 @@ function moveTick(dt){
   else if(G.ride){setMotor(0)}
   else{
     setMotor(0);
-    if(f||s){const v=(key.ShiftLeft||key.ShiftRight||PAD.fast?6.5:3.6)*(S.own.bottes?1.25:1)*(1+modStat('vitesse'))*dt/Math.max(1,Math.hypot(f,s)),sy=Math.sin(pl.yaw),cy=Math.cos(pl.yaw);let dx=(-sy*f+cy*s)*v,dz=(-cy*f-sy*s)*v;const slow=FS.st==='fight'?.28:1;dx*=slow;dz*=slow;
+    if(f||s){const v=(key.ShiftLeft||key.ShiftRight||PAD.fast?6.5:3.6)*(S.own.bottes?1.25:1)*(1+modStat('vitesse'))*(crouchOn?.45:1)*dt/Math.max(1,Math.hypot(f,s)),sy=Math.sin(pl.yaw),cy=Math.cos(pl.yaw);let dx=(-sy*f+cy*s)*v,dz=(-cy*f-sy*s)*v;const slow=FS.st==='fight'?.28:1;dx*=slow;dz*=slow;
       if(FS.st!=='catch'){const n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.12));
         for(let i=0;i<n;i++){const h0=walkHeight(pl.x,pl.z),okp=(x,z)=>{if(Math.hypot(x,z)>W.lim)return false;const h=walkHeight(x,z);return h!==null&&(h0===null||h-h0<.5+JP.y)};
           const go=(a,b)=>{const p=pushOut(pl.x+a,pl.z+b,.3);if(!okp(p[0],p[1]))return false;pl.x=p[0];pl.z=p[1];return true};
@@ -379,12 +381,12 @@ function placeCam(dt){
   else if(G.ride){const t=NET.rideAt(G.ride);if(!t){if((G.lost=(G.lost||0)+dt)>4){toast("La connexion avec le pilote est perdue.",2500);G.unboard()}}
     else{G.lost=0;if(G.rh!==undefined)pl.yaw+=Math.atan2(Math.sin(t.h-G.rh),Math.cos(t.h-G.rh));G.rh=t.h;
       const p=t.foot||t;pl.x=p.x;pl.z=p.z;pl.y=p.y+(t.boat&&!byId(BOATS,t.boat).big?1.1:t.veh?1.25:1.62)}}
-  else{const g=walkHeight(pl.x,pl.z)??ground(pl.x,pl.z);pl.y=lerp(pl.y,Math.max(g,.05)+1.68,Math.min(1,dt*10))}
+  else{const g=walkHeight(pl.x,pl.z)??ground(pl.x,pl.z);pl.y=lerp(pl.y,Math.max(g,.05)+(crouchOn?1.05:1.68),Math.min(1,dt*10))}
   if(!G.ride)G.rh=undefined;
   // personnage visible en troisième personne
   const show=tp&&FS.st==='idle'&&playing;
   if(show&&!meAv&&typeof avatarMesh==='function'){meAv=avatarMesh(+(NET.look??0));W.scene.add(meAv)}
-  if(meAv){meAv.visible=show;if(show){const sit=S.boat&&!boat().big||S.riding;meAv.position.set(pl.x,pl.y-(sit?1.15:1.68),pl.z);meAv.rotation.y=S.boat?bt.h:S.riding?vh.h:pl.yaw;if(sit&&S.riding)meAv.position.y=pl.y-1.32;meAv.userData.play?.(sit?'drive':pl.mv>4.5?'run':pl.mv>.3?'walk':'idle');meAv.userData.tick?.(dt)}}
+  if(meAv){meAv.visible=show;if(show){const sit=S.boat&&!boat().big||S.riding,cr=crouchOn&&!sit;meAv.position.set(pl.x,pl.y-(sit?1.15:cr?1.05:1.68),pl.z);meAv.rotation.y=S.boat?bt.h:S.riding?vh.h:pl.yaw;if(sit&&S.riding)meAv.position.y=pl.y-1.32;meAv.userData.play?.(sit?'drive':cr?'crouch':pl.mv>4.5?'run':pl.mv>.3?'walk':'idle');meAv.userData.tick?.(dt)}}
   if(show){const D=S.boat?(boat().big?17:7.5):S.riding?6.2:4.2,cp=Math.cos(pl.pitch-.12);let x=pl.x+Math.sin(pl.yaw)*D*cp,z=pl.z+Math.cos(pl.yaw)*D*cp,y=pl.y+(S.boat&&boat().big?2.2:.5)-Math.sin(pl.pitch-.12)*D;y=Math.max(y,Math.max(ground(x,z),.1)+.6);W.cam.position.set(x,y,z)}
   else W.cam.position.set(pl.x,pl.y+jumpY()+(still()||S.boat||S.riding||G.ride?0:Math.sin(pl.bob)*.03),pl.z);
   const F=S.opt.fov+(S.riding&&!still()?clamp(Math.abs(vh.v)/33,0,1)*16:S.boat&&!still()?clamp(Math.abs(bt.v)/22,0,1)*9:0);if(Math.abs(F-fov)>.05){fov=lerp(fov,F,Math.min(1,dt*3));W.cam.fov=fov;W.cam.updateProjectionMatrix()}
@@ -499,7 +501,7 @@ addEventListener('keydown',e=>{
   if(FS.st==='catch'){if(e.code==='KeyG')$('ckeep')?.click();if(e.code==='KeyR')$('crel')?.click();return}
   if(e.target.tagName==='BUTTON'&&(e.code==='Space'||e.code==='Enter'))return;
   const c=canon(e.code);key[c]=1;if(/Arrow|Space/.test(e.code)||c==='Space')e.preventDefault();if(e.repeat)return;if(modOne('key',c,e)){e.preventDefault();return}
-  switch(c){case'Space':if(FS.st==='idle'&&!S.boat&&!S.riding&&!G.ride)jump();else press();break;case'F2':openT('admin');break;case'KeyF':strike();break;case'KeyX':quickBack();break;case'KeyB':boatKey();break;
+  switch(c){case'Space':if(FS.st==='idle'&&!S.boat&&!S.riding&&!G.ride)jump();else press();break;case'F2':openT('admin');break;case'KeyF':strike();break;case'KeyX':quickBack();break;case'KeyB':boatKey();break;case'KeyN':crouchOn=!crouchOn;toast(crouchOn?'Accroupi (N pour te relever)':'Debout',1600);break;
     case'KeyE':useKey();break;case'KeyV':TOOL.next();break;case'KeyT':vehKey();break;case'KeyP':tp=!tp;break;case'KeyO':stPlace();break;case'KeyL':NET.helm?.();break;case'KeyK':NET.talk?.(true);break;case'KeyU':openT('amis');break;case'KeyJ':openT('quests');break;case'KeyG':openT('rang');break;case'KeyY':openT('missions');break;
     case'KeyI':openT('sac');break;case'KeyM':openT('map');break;case'KeyC':openT('log');break;case'KeyR':openT('set');break;case'KeyH':openT('opt');break;
     case'Equal':case'NumpadAdd':adjust(1);break;case'Minus':case'NumpadSubtract':adjust(-1);break;

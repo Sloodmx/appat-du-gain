@@ -81,7 +81,7 @@ const put=(id,t)=>{if(hudC[id]!==t){hudC[id]=t;$(id).textContent=t}};
 const hhmm=h=>{const m=Math.floor(h*60+.01);return Math.floor(m/60)%24+' h '+String(m%60).padStart(2,'0')};
 function hud(){
   put('place',PLACES[S.place].n);
-  put('clock',`Jour ${S.day}, ${hhmm(S.hour)} · ${/*GL:horloge*/glWx()}`);
+  put('clock',`Jour ${S.day}, ${hhmm(S.hour)} · ${/*GL:horloge*/glWx()}, ${wmTemp()} °C`);
   put('cash',fmt(S.money));put('lvl',`Niveau ${S.lv} · ${rank()}`);
   const w=(S.lv>=MAXLV?100:S.xp/xpNeed(S.lv)*100).toFixed(1)+'%';if(hudC.x!==w){hudC.x=w;$('xpb').style.width=w}
 }
@@ -124,16 +124,18 @@ const cost=o=>o.price?fmt(o.price):'Gratuit';
 
 /* sac : ce qu'on a sur soi, partout. Acheter et vendre se fait chez les marchands. */
 const rodFree=id=>(+S.own[id]||0)-ST.list.filter(o=>o.rod===id).length;
+let sacT='leurres',shXt='';
 function vSac(){
   const grid=a=>`<div class="grid">${a.join('')}</div>`,own=(a,k,slot,st)=>grid(a.filter(o=>S.own[o.id]).map(o=>{const eq=S[slot]===o.id,n=+S.own[o.id],u=slot==='rod'?n-rodFree(o.id):0;return card(o,k,[...st(o),slot==='rod'&&n>1?n+' en ta possession':'',u?u+' sur un support':''],{eq,price:eq?'En main':'',b:eq?btn('x',o.id,'Équipé',0,1):slot==='rod'&&rodFree(o.id)<1?btn('x',o.id,'Sur un support',0,1):btn('eq',o.id,'Équiper',1)})}));
-  let h=`<h3 class="sec">Leurres et appâts</h3><p>L'étoile met un leurre dans la barre rapide.</p><ul class="fl iv">${ownedLures().map(l=>`<li>${img(pic('lure',l.id))}<div><b>${l.n}</b>${l.price?nf(S.qty[l.id])+' en stock':'Illimité'}</div><span class="v"></span><div class="row">${favBtn(l.id)}${btn('uselure',l.id,S.lure===l.id?'En main':'Utiliser',S.lure!==l.id,S.lure===l.id)}</div></li>`).join('')}</ul>`;
-  h+='<h3 class="sec">Cannes</h3>'+own(RODS,'rod','rod',o=>[`Résistance ${nf(o.kg,o.kg%1?1:0)} kg`,`Lancer ${o.cast} m`]);
+  const E=EXTRAS.filter(e=>e.q?sup(e.id):S.own[e.id]),B=BOATS.filter(b=>S.own[b.id]),V=VEHICLES.filter(b=>S.own[b.id]),ex=k=>E.filter(e=>k==='special'?!['glace','chasse','habit',undefined].includes(e.g):e.g===k),T=[['leurres','Leurres',1],['cannes','Cannes et lignes',1],['peche','Matériel de pêche',ex(undefined).length],['habit','Vêtements',ex('habit').length],['chasse','Chasse',ex('chasse').length],['glace','Glace',ex('glace').length],['special','Objets spéciaux',ex('special').length],['engins','Bateaux et véhicules',B.length+V.length]].filter(t=>t[2]);if(!T.some(t=>t[0]===sacT))sacT='leurres';
+  let h=`<div class="row seg" style="margin-bottom:18px;flex-wrap:wrap" role="group" aria-label="Catégories">${T.map(([k,t])=>`<button data-act="sact" data-id="${k}" class="${k===sacT?'on':''}" aria-pressed="${k===sacT}">${t}</button>`).join('')}</div>`;
+  if(sacT==='leurres')h+=`<h3 class="sec">Leurres et appâts</h3><p>L'étoile met un leurre dans la barre rapide.</p><ul class="fl iv">${ownedLures().map(l=>`<li>${img(pic('lure',l.id))}<div><b>${l.n}</b>${l.price?nf(S.qty[l.id])+' en stock':'Illimité'}</div><span class="v"></span><div class="row">${favBtn(l.id)}${btn('uselure',l.id,S.lure===l.id?'En main':'Utiliser',S.lure!==l.id,S.lure===l.id)}</div></li>`).join('')}</ul>`;
+  if(sacT==='cannes'){h+='<h3 class="sec">Cannes</h3>'+own(RODS,'rod','rod',o=>[`Résistance ${nf(o.kg,o.kg%1?1:0)} kg`,`Lancer ${o.cast} m`]);
   h+='<h3 class="sec">Moulinets</h3>'+own(REELS,'reel','reel',o=>[`Frein max. ${nf(o.kg,o.kg%1?1:0)} kg`]);
-  h+='<h3 class="sec">Lignes</h3>'+own(LINES,'line','line',o=>[`Casse à ${nf(o.kg,o.kg%1?1:0)} kg`,`${o.len} m`]);
-  const B=BOATS.filter(b=>S.own[b.id]),V=VEHICLES.filter(b=>S.own[b.id]),E=EXTRAS.filter(e=>e.q?sup(e.id):S.own[e.id]);
-  if(B.length)h+='<h3 class="sec">Embarcations</h3>'+grid(B.map(b=>{const eq=S.boat===b.id,no=b.big&&!PLACES[S.place].big;return card(b,'boat',[`${nf(b.sp*3.6)} km/h`,`Cale ${nf(b.cap)} kg`],{eq,price:'',b:btn('launch',b.id,eq?"À l'eau":no?'Trop gros pour ici':"Mettre à l'eau",!eq&&!no,eq||no)})}));
-  if(V.length)h+='<h3 class="sec">Véhicules</h3>'+grid(V.map(v=>card(v,'veh',[`${nf(v.sp*3.6)} km/h`],{eq:S.riding===v.id,price:'',b:btn('ride',v.id,'Conduire',1)})));
-  if(E.length)h+='<h3 class="sec">Équipement</h3>'+grid(E.map(e=>card(e,'extra',[e.q?nf(sup(e.id))+' en stock':''],{eq:0,price:'',b:modOne('extraBtn',e)||''})));
+  h+='<h3 class="sec">Lignes</h3>'+own(LINES,'line','line',o=>[`Casse à ${nf(o.kg,o.kg%1?1:0)} kg`,`${o.len} m`])}
+  if(sacT==='engins'&&B.length)h+='<h3 class="sec">Embarcations</h3>'+grid(B.map(b=>{const eq=S.boat===b.id,no=b.big&&!PLACES[S.place].big;return card(b,'boat',[`${nf(b.sp*3.6)} km/h`,`Cale ${nf(b.cap)} kg`],{eq,price:'',b:btn('launch',b.id,eq?"À l'eau":no?'Trop gros pour ici':"Mettre à l'eau",!eq&&!no,eq||no)})}));
+  if(sacT==='engins'&&V.length)h+='<h3 class="sec">Véhicules</h3>'+grid(V.map(v=>card(v,'veh',[`${nf(v.sp*3.6)} km/h`],{eq:S.riding===v.id,price:'',b:btn('ride',v.id,'Conduire',1)})));
+  const X=sacT==='peche'?ex(undefined):['habit','chasse','glace','special'].includes(sacT)?ex(sacT):[];if(X.length)h+=grid(X.map(e=>card(e,'extra',[e.q?nf(sup(e.id))+' en stock':''],{eq:0,price:'',b:modOne('extraBtn',e)||''})));
   return h+(modOne('sacPlus')||'');
 }
 const SHG=[[undefined,'Pêche'],['glace','Pêche sur glace'],['chasse','Chasse'],['habit','Habits'],['special','Objets spéciaux']];
@@ -190,7 +192,8 @@ function vShop(){
     }));
   }
   if(shopTab==='vehicles')h+=grid(VEHICLES.map(v=>{const o=S.own[v.id];return card(v,'veh',[`${nf(v.sp*3.6)} km/h`,v.cap?`Porte ${nf(v.cap)} kg`:'',v.mot?'À moteur':'Silencieux'],{eq:S.riding===v.id,price:o?'Acheté':cost(v),b:o?btn('ride',v.id,'Conduire',1):buyBtn(v)})}));
-  if(shopTab==='extras')for(const[k,t]of SHG){const l=EXTRAS.filter(e=>e.g===k&&(!e.by||e.by==='josee'));if(l.length)h+=`<h3 class="sec">${t}</h3>`+shGrid(l)}
+  if(shopTab==='extras'){h+=`<div class="row seg" style="margin-bottom:14px;flex-wrap:wrap" role="group" aria-label="Catégories">${[[undefined,'Pêche'],...SHG.slice(1)].map(([k,t])=>`<button data-act="shx" data-id="${k||''}" class="${(k||'')===shXt?'on':''}" aria-pressed="${(k||'')===shXt}">${t}</button>`).join('')}</div>`}
+  if(shopTab==='extras')for(const[k,t]of SHG){if((k||'')!==shXt)continue;const l=EXTRAS.filter(e=>e.g===k&&(!e.by||e.by==='josee'));if(l.length)h+=`<h3 class="sec">${t}</h3>`+shGrid(l)}
   return h;
 }
 
@@ -247,7 +250,7 @@ function vMap(){
   delete mapC[S.place];const P=PLACES[S.place],Z=mapZoom?2:1,WD=wSize(S.place)*2,pc=v=>(v*Z/WD+.5)*100,near=nearDock(pl.x,pl.z,60);
   return `<style>#big{position:relative;width:100%;max-width:620px;aspect-ratio:1;background-size:cover;border-radius:12px;overflow:hidden}#big>*{position:absolute;transform:translate(-50%,-50%)}#big button{min-height:30px;padding:3px 9px;font-size:14px;background:#fff;box-shadow:0 1px 5px #0007;white-space:nowrap}#big button.on{background:var(--red);color:#fff;opacity:1}#big .f{border:2px dashed #ffd23f;border-radius:50%}#big .t{color:#fff;font:700 15px/1 var(--head);text-shadow:0 1px 3px #000,0 0 6px #000a;text-align:center;width:96px}#big .me{width:16px;height:16px;border-radius:50%;background:#ffd23f;border:3px solid #0b2f36}.mw{display:grid;grid-template-columns:minmax(0,620px) minmax(0,1fr);gap:22px;margin-bottom:26px}.mw p{margin:6px 0 12px}@media(max-width:820px){.mw{grid-template-columns:minmax(0,1fr)}}</style>
   <div class="mw"><div><div class="row seg" style="margin-bottom:10px">${btn('mapz',1,'Près du centre',0)}${btn('mapz',0,'Toute la carte',0)}</div><div id="big" style="background-image:url(${mapCanvas(S.place).toDataURL()});background-size:${Z*100}%;background-position:center">${W.spots.map(s=>`<div class="f" style="left:${pc(s.x)}%;top:${pc(s.z)}%;width:${s.r*Z*200/WD}%;height:${s.r*Z*200/WD}%"></div><div class="t" style="left:${pc(s.x)}%;top:${pc(s.z)}%">${s.n}</div>`).join('')}${[...EX.mapMarks(),...MODS.flatMap(m=>m.marks?modTry(m,'marks',[])||[]:[])].map(m=>m.t==='zone'?`<div class="f" style="left:${pc(m.x)}%;top:${pc(m.z)}%;width:${m.r*Z*200/WD}%;height:${m.r*Z*200/WD}%;border-color:${esc5(String(m.c))}"></div>`:`<div title="${esc5(String(m.n||''))}" style="left:${pc(m.x)}%;top:${pc(m.z)}%;width:12px;height:12px;border-radius:50%;border:2px solid #0b2f36;background:${esc5(String(m.c))}"></div>`).join('')}<div class="me" style="left:${pc(pl.x)}%;top:${pc(pl.z)}%"></div>${W.docks.map(d=>`<button data-act="dock" data-id="${d.i}" class="${near===d?'on':''}" style="left:${Math.min(84,Math.max(16,pc(d.x-d.dx*48)))}%;top:${Math.min(95,Math.max(5,pc(d.z-d.dz*48)))}%">${d.n}</button>`).join('')}</div></div>
-  <div><h3 class="sec">${P.n}</h3><p>${P.d}</p><p>${/*GL:carte*/glWx()}, ${hhmm(S.hour)}. L'aube et le soir sont souvent les meilleurs moments.</p><p>Touche un quai pour t'y rendre. Les cercles jaunes sont des fosses : certaines espèces y mordent beaucoup plus.</p>${W.spots.map(s=>`<p><b>${s.n}</b><br>${s.sp.map(k=>S.log[k]?F[k].n:'Espèce à découvrir').join(', ')}</p>`).join('')}<div class="row">${btn('sleep','',"Dormir jusqu'à 6 h",1)}</div></div></div>
+  <div><h3 class="sec">${P.n}</h3><p>${P.d}</p><p>${/*GL:carte*/glWx()}, ${wmTemp()} °C, ${hhmm(S.hour)}. Chaque carte a son heure et sa météo. Avec des amis, la moitié de la carte doit vouloir dormir pour passer la nuit. L'aube et le soir sont souvent les meilleurs moments.</p><p>Touche un quai pour t'y rendre. Les cercles jaunes sont des fosses : certaines espèces y mordent beaucoup plus.</p>${W.spots.map(s=>`<p><b>${s.n}</b><br>${s.sp.map(k=>S.log[k]?F[k].n:'Espèce à découvrir').join(', ')}</p>`).join('')}<div class="row">${btn('sleep','',"Dormir jusqu'à 6 h",1)}</div></div></div>
   <h3 class="sec">Voyager</h3><div class="grid">${Object.entries(PLACES).map(([id,p])=>{
     const here=S.place===id,fs=FISH.filter(f=>f.pl.includes(id)),sp=fs.length+' espèces, dont '+fs.filter(f=>S.log[f.id]).length+' au carnet',mp=[...new Set(fs.filter(f=>!hasP(f.id)).map(f=>P_OF[f.id].n))];
     const b=here?btn('x',id,'Tu es ici',0,1):p.lock&&!S.own[p.lock]?btn('x',id,'Accès inconnu',0,1):S.lv<p.lv?btn('x',id,'Niveau '+p.lv,0,1):S.money<travCost(id)?btn('x',id,'Il manque '+fmt(travCost(id)-S.money),0,1):btn('travel',id,'Voyager',1);
@@ -382,6 +385,7 @@ function equip(id){const s=slotOf(id);if(s&&S.own[id]){S[s]=id;G.gearChanged?.()
 const ACT={
   buy(id){const o=[RODS,REELS,LINES,BOATS,EXTRAS,VEHICLES,PERMITS].map(a=>byId(a,id)).find(Boolean);/*VQ:achat*/if(o&&o.secret)return;if(o&&o.q&&pay(o)){addSup(id,o.q);EV('achat',{id});return}if(o&&byId(RODS,id)&&S.own[id]){if(S.own[id]<9&&pay(o)){S.own[id]++;QUESTS.on('buy',{id})}return}if(o&&!S.own[id]&&pay(o)){S.own[id]=1;EV('achat',{id});QUESTS.on('buy',{id});equip(id);G.gearChanged?.()}},
   eq(id){equip(id);sfx('ui')},
+  sact(id){sacT=id;sfx('ui')},shx(id){shXt=id;sfx('ui')},
   lure(id){const l=L[id];if(l&&l.price&&pay(l)){S.qty[id]=(S.qty[id]||0)+(l.q||1);QUESTS.on('buy',{id})}},
   luf(id,t){const k=t.dataset.sub;if(k in LUF)LUF[k]=k==='m'?id:+id;sfx('ui')},
   fav(id){if(!L[id])return;if(S.fav.includes(id))S.fav=S.fav.filter(i=>i!==id);else if(S.fav.length<9)S.fav=[...S.fav,id];else{toast('Ta barre rapide a déjà 9 favoris. Enlève une étoile ailleurs.',2200);return}sfx('ui')},

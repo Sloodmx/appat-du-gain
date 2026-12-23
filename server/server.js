@@ -104,6 +104,8 @@ function lit(name, close) { const i = HTML.indexOf('\nconst ' + name + '='); if 
 const FISH = lit('FISH', ']'), PLACES = lit('PLACES', '}');
 if (!Array.isArray(FISH) || !FISH.length || !PLACES) { console.error('Impossible de lire les espèces dans public/index.html'); process.exit(1); }
 const F = new Map(FISH.map(f => [f.id, f]));
+const EXG = lit('EXG', '}') || {};                            // poisson légendaire de chaque lieu : plus lourd que le maximum de son espèce
+const legende = (sp, w, place) => { const g = Object.hasOwn(EXG, String(place)) ? EXG[place] : null; return !!g && g.sp === sp && g.w === w; };
 
 /* ---- sauvegardes ---- */
 const savF = id => path.join(DATA, 'saves', id + '.json'), savB = id => path.join(DATA, 'saves', id + '.bak.json');
@@ -141,7 +143,7 @@ const parts = t => Object.fromEntries(dtf.formatToParts(t).map(p => [p.type, +p.
 const offs = t => { const p = parts(t); return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - Math.floor(t / 1000) * 1000; };
 const midnight = (y, m, d) => { const g = Date.UTC(y, m, d); let t = g - offs(g); t = g - offs(t); return t; };
 function weekOf(t) { const p = parts(t), wd = (new Date(Date.UTC(p.year, p.month - 1, p.day)).getUTCDay() + 6) % 7, a = midnight(p.year, p.month - 1, p.day - wd), b = midnight(p.year, p.month - 1, p.day - wd + 7), q = parts(a); return { id: `${q.year}-${String(q.month).padStart(2, '0')}-${String(q.day).padStart(2, '0')}`, deb: a, fin: b, e: {} }; }
-const better = (a, b) => b.r - a.r || b.w - a.w || a.at - b.at;
+const better = (a, b) => b.w - a.w || a.at - b.at;           // le plus lourd gagne ; à poids égal, le premier arrivé
 const eligible = (id, sem) => { const u = users[id]; return u && !u.sus && !(u.triche && u.triche >= sem.deb); };
 const rankWeek = sem => Object.entries(sem.e).filter(([id]) => eligible(id, sem)).map(([id, f]) => ({ id, ...f })).sort(better);
 // La clôture, l'historique, les prix et les trophées tiennent dans un seul fichier : une écriture, donc tout ou rien.
@@ -155,13 +157,30 @@ function weekTick() {
         const p = { id: id + ':' + (i + 1), rang: i + 1, argent: reglages.d.prix[i], sp: f.sp, w: f.w, cm: f.cm, sem: id };
         (c.boite[f.id] || (c.boite[f.id] = [])).push(p); (c.tro[f.id] || (c.tro[f.id] = [])).push({ rang: i + 1, sem: id, sp: f.sp, w: f.w });
       });
-      c.hist.unshift({ id, g: top.map((f, i) => ({ u: f.id, nom: users[f.id].nom, sp: f.sp, w: f.w, cm: f.cm, r: f.r, argent: reglages.d.prix[i] })) }); c.hist = c.hist.slice(0, 12);
+      c.hist.unshift({ id, g: top.map((f, i) => ({ u: f.id, nom: users[f.id].nom, sp: f.sp, w: f.w, cm: f.cm, argent: reglages.d.prix[i] })) }); c.hist = c.hist.slice(0, 12);
       audit('serveur', 'clôture du concours', id, top.map(f => users[f.id].nom).join(', '));
     }
   }
   c.sem = weekOf(now()); concours.save();
 }
-weekTick(); setInterval(weekTick, 10e3).unref();
+// Remet d'accord les anciens résultats avec la règle du poids. Sans effet la deuxième fois : on garde toujours le meilleur des deux.
+function garder(uid, sp, w, cm, at) { // record personnel et concours de la semaine en cours
+  const q = scores.d.u[uid] || (scores.d.u[uid] = { pr: {} }), pr = q.pr || (q.pr = {}), p = pr[sp], s = concours.d.sem, e = { sp, w, cm, at }, r = { rec: false, sem: false };
+  if (!p || w > p[0] || (w === p[0] && at < p[2])) { pr[sp] = [w, cm, at]; r.rec = !p || w > p[0]; scores.soon(); }
+  if (s && at >= s.deb && at < s.fin && (!s.e[uid] || better(e, s.e[uid]) < 0)) { s.e[uid] = e; r.sem = true; }
+  return r;
+}
+function migrer() {
+  if (!concours.d.sem) return; let n = 0;
+  for (const [id, q] of Object.entries(scores.d.u)) if (users[id]) for (const [sp, v] of Object.entries(q.pr || {})) if (F.has(sp) && Array.isArray(v) && v.every(Number.isFinite) && garder(id, sp, ...v).sem) n++;
+  // les légendes étaient refusées à tort (plus lourdes que le maximum de l'espèce) : le journal les a gardées
+  for (const f of ['journal.log.1', 'journal.log']) { let t = ''; try { t = fs.readFileSync(file(f), 'utf8'); } catch { continue; }
+    for (const l of t.split('\n')) { if (!l.includes('"prise refusée"')) continue; let j; try { j = JSON.parse(l); } catch { continue; }
+      const u = byKey.get(keyOf(j.qui)), g = Object.values(EXG).find(g => g.sp === j.cible && String(g.w) === j.plus), at = Date.parse(j.t);
+      if (u && g && F.has(g.sp) && at >= u.cree && garder(u.id, g.sp, g.w, Math.round(F.get(g.sp).k * Math.cbrt(g.w)), at).sem) n++; } }
+  if (n) { concours.save(); audit('serveur', 'concours recalculé au poids', concours.d.sem.id, String(n)); }
+}
+migrer(); weekTick(); setInterval(weekTick, 10e3).unref();
 
 /* ---- HTTP ---- */
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8' };
@@ -281,22 +300,19 @@ async function api(p, M, req, send) {
     case 'POST prise': {
       const u = need(a), b = await body(req, 1024), f = F.get(b.sp); weekTick();
       if (b.adm || (u.role === 'admin' && cheatOn(u))) return send(200, { ok: true, compte: false });
-      if (!f || !inR(b.w, f.w[0] * .99, f.w[1] * 1.001) || !inR(b.cm, f.k * Math.cbrt(b.w) * .94 - 1, f.k * Math.cbrt(b.w) * 1.06 + 1) || !Object.hasOwn(PLACES, String(b.place)) || !f.pl.includes(b.place)) { audit(u.nom, 'prise refusée', String(b.sp).slice(0, 20), String(b.w).slice(0, 12)); throw err(422, 'Prise impossible'); }
+      if (!f || !(inR(b.w, f.w[0] * .99, f.w[1] * 1.001) || legende(b.sp, b.w, b.place)) || !inR(b.cm, f.k * Math.cbrt(b.w) * .94 - 1, f.k * Math.cbrt(b.w) * 1.06 + 1) || !Object.hasOwn(PLACES, String(b.place)) || !f.pl.includes(b.place)) { audit(u.nom, 'prise refusée', String(b.sp).slice(0, 20), String(b.w).slice(0, 12) + ' ' + String(b.place).slice(0, 20)); throw err(422, 'Prise impossible'); }
       const t = now(), k = rate.get(u.id) || { n: 5, t }; k.n = Math.min(5, k.n + (t - k.t) / 5000); k.t = t; rate.set(u.id, k); if (k.n < 1) throw err(429, 'Trop de prises'); k.n--;
-      const q = scores.d.u[u.id] || (scores.d.u[u.id] = { pr: {} }), w = Math.round(b.w * 100) / 100, cm = Math.round(b.cm); let rec = false;
-      if (!q.pr[f.id] || w > q.pr[f.id][0]) { q.pr[f.id] = [w, cm, t]; rec = true; scores.soon(); }
-      const e = { sp: f.id, w, cm, r: Math.round(Math.min(1, w / f.w[1]) * 1e4) / 1e4, at: t, place: b.place }, o = concours.d.sem.e[u.id]; let sem = false;
-      if (!o || better(e, o) < 0) { concours.d.sem.e[u.id] = e; concours.save(); sem = true; }
-      const l = rankWeek(concours.d.sem); return send(200, { ok: true, compte: true, record: rec, semaine: sem, rang: l.findIndex(x => x.id === u.id) + 1, total: l.length });
+      const g = garder(u.id, f.id, Math.round(b.w * 1000) / 1000, Math.round(b.cm), t - (inR(b.age, 0, 7 * DAY) ? Math.floor(b.age) : 0)); if (g.sem) concours.save(); // age : prise renvoyée après une panne
+      const l = rankWeek(concours.d.sem); return send(200, { ok: true, compte: true, record: g.rec, semaine: g.sem, rang: l.findIndex(x => x.id === u.id) + 1, total: l.length });
     }
     case 'GET classement': {
       const u = need(a); weekTick(); const L = Object.entries(scores.d.u).filter(([id]) => users[id] && !users[id].sus).map(([id, q]) => ({ id, nom: users[id].nom, ...q })), H = L.filter(q => !q.triche && q.argent !== undefined), c = concours.d;
-      const big = L.map(q => { const e = Object.entries(q.pr || {}).sort((x, y) => y[1][0] - x[1][0])[0]; return e && { id: q.id, nom: q.nom, sp: e[0], w: e[1][0], cm: e[1][1] }; }).filter(Boolean).sort((x, y) => y.w - x.w);
-      const esp = FISH.map(f => { let b = null; for (const q of L) { const v = q.pr && q.pr[f.id]; if (v && (!b || v[0] > b.w)) b = { sp: f.id, nom: q.nom, w: v[0], cm: v[1], ...(q.id === u.id ? { moi: 1 } : {}) }; } return b; }).filter(Boolean), sem = rankWeek(c.sem);
+      const big = L.map(q => { const e = Object.entries(q.pr || {}).sort((x, y) => y[1][0] - x[1][0] || x[1][2] - y[1][2])[0]; return e && { id: q.id, nom: q.nom, sp: e[0], w: e[1][0], cm: e[1][1], at: e[1][2] }; }).filter(Boolean).sort(better);
+      const esp = FISH.map(f => { let b = null; for (const q of L) { const v = q.pr && q.pr[f.id]; if (v && (!b || better({ w: v[0], at: v[2] }, b) < 0)) b = { sp: f.id, nom: q.nom, w: v[0], cm: v[1], at: v[2], ...(q.id === u.id ? { moi: 1 } : {}) }; } return b; }).filter(Boolean), sem = rankWeek(c.sem);
       return send(200, {
         argent: topN(H.slice().sort((x, y) => y.argent - x.argent), u.id, q => ({ nom: q.nom, v: q.argent })), niveau: topN(H.slice().sort((x, y) => y.lv - x.lv || y.argent - x.argent), u.id, q => ({ nom: q.nom, v: q.lv })), especes: topN(H.slice().sort((x, y) => y.esp - x.esp), u.id, q => ({ nom: q.nom, v: q.esp })),
-        gros: topN(big, u.id, q => ({ nom: q.nom, sp: q.sp, w: q.w, cm: q.cm })), parEspece: esp, semaine: { ...topN(sem, u.id, q => ({ nom: users[q.id].nom, sp: q.sp, w: q.w, cm: q.cm, r: q.r })), id: c.sem.id, reste: Math.max(0, c.sem.fin - now()), prix: reglages.d.prix, exclu: !!cheatOn(u) },
-        historique: c.hist.map(h => ({ id: h.id, g: h.g.map(({ u: _, ...g }) => g) })), trophees: c.tro[u.id] || [], boite: c.boite[u.id] || []
+        gros: topN(big, u.id, q => ({ nom: q.nom, sp: q.sp, w: q.w, cm: q.cm })), parEspece: esp, semaine: { ...topN(sem, u.id, q => ({ nom: users[q.id].nom, sp: q.sp, w: q.w, cm: q.cm })), id: c.sem.id, reste: Math.max(0, c.sem.fin - now()), prix: reglages.d.prix, exclu: !!cheatOn(u) },
+        historique: c.hist.map(h => ({ id: h.id, g: h.g.map(({ u: _, ...g }) => g) })), trophees: c.tro[u.id] || [], boite: c.boite[u.id] || [], triche: !!(scores.d.u[u.id] || {}).triche
       });
     }
     case 'POST prix': { // l'identifiant du prix est noté dans la sauvegarde avant d'être retiré de la boîte : jamais crédité deux fois

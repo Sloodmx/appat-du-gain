@@ -444,7 +444,7 @@ $('panel').addEventListener('input',e=>{
 /* ============ FICHE DE PRISE ============ */
 function catchCard(f,cb){
   const g=S.log[f.sp],full=coolerKg()+f.w>coolerCap();
-  const tags=[!g&&'Première prise',isTrophy(f.sp,f.w)&&'Trophée',g&&f.w>g.max&&'Record personnel',f.ou&&OUTF[f.ou]&&OUTF[f.ou].n,f.ill&&'Pris sans permis : invendable au marché',prime(f)>0&&'Dont '+fmt(prime(f))+' de prime de voyage'].filter(Boolean).join(' · ');
+  const tags=[!g&&'Première prise',isTrophy(f.sp,f.w)&&'Trophée',g&&f.w>g.max&&'Record personnel',f.ou&&OUTF[f.ou]&&OUTF[f.ou].n,f.ill&&'Pris sans permis : invendable au marché'+(CPT.on?', ne compte pas au classement':''),prime(f)>0&&'Dont '+fmt(prime(f))+' de prime de voyage'].filter(Boolean).join(' · ');
   $('catch').innerHTML=`${tags?`<div class="tag">${tags}</div>`:''}<h2>${F[f.sp].n}</h2><dl><div><dt>Poids</dt><dd>${kg(f.w)}</dd></div><div><dt>Longueur</dt><dd>${f.cm} cm</dd></div><div><dt>Valeur</dt><dd>${fmt(fishVal(f))}</dd></div></dl>${full?`<p style="margin-bottom:12px">Ta glacière est trop pleine : ${nf(coolerKg(),1)} kg sur ${nf(coolerCap())} kg. Passe au marché ou achète-en une plus grosse.</p>`:''}<div class="row"><button class="go" id="ckeep"${full?' disabled':''}>Garder (G)</button><button id="crel">Relâcher, +50 % XP (R)</button></div>`;
   $('catch').classList.remove('hide');
   if(document.pointerLockElement)document.exitPointerLock();

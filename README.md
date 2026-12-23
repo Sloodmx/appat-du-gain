@@ -75,7 +75,7 @@ Players hang photos on a cork board on each map and in the casino. Images (JPEG,
 
 ## Weekly contest
 
-It runs Monday 00:00 to Sunday 23:59 in `TZ_JEU`. Each player's best fish counts, as a percentage of the species' maximum weight. The top three win in-game money and a trophy. If the server is off at midnight, the week closes at the next start.
+It runs Monday 00:00 to Sunday 23:59 in `TZ_JEU`. The heaviest fish wins, whatever the species. Each player's heaviest catch of the week counts, and on a tie the first one caught keeps the rank. Fish caught without a licence do not count. The top three win in-game money and a trophy. If the server is off at midnight, the week closes at the next start.
 
 ## What the server can and cannot enforce
 

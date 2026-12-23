@@ -511,7 +511,7 @@ addEventListener('keydown',e=>{
   if(e.target.tagName==='BUTTON'&&(e.code==='Space'||e.code==='Enter'))return;
   const c=canon(e.code);key[c]=1;if(/Arrow|Space/.test(e.code)||c==='Space')e.preventDefault();if(e.repeat)return;if(modOne('key',c,e)){e.preventDefault();return}
   switch(c){case'Space':if(FS.st==='idle'&&!S.boat&&!S.riding&&!G.ride)jump();else press();break;case'F2':openT('admin');break;case'KeyF':strike();break;case'KeyX':quickBack();break;case'KeyB':boatKey();break;
-    case'KeyE':useKey();break;case'KeyV':TOOL.next();break;case'KeyT':S.boat?bkCru():vehKey();break;case'KeyQ':bkCrouch();break;case'KeyP':tp=!tp;break;case'KeyO':stPlace();break;case'KeyL':NET.helm?.();break;case'KeyK':NET.talk?.(true);break;case'KeyU':openT('amis');break;case'KeyJ':openT('quests');break;case'KeyG':openT('rang');break;case'KeyY':openT('missions');break;
+    case'KeyE':useKey();break;case'KeyV':TOOL.next();break;case'KeyT':S.boat?bkCru():vehKey();break;case'KeyQ':case'KeyN':bkCrouch();break;case'KeyP':tp=!tp;break;case'KeyO':stPlace();break;case'KeyL':NET.helm?.();break;case'KeyK':NET.talk?.(true);break;case'KeyU':openT('amis');break;case'KeyJ':openT('quests');break;case'KeyG':openT('rang');break;case'KeyY':openT('missions');break;
     case'KeyI':openT('sac');break;case'KeyM':openT('map');break;case'KeyC':openT('log');break;case'KeyR':openT('set');break;case'KeyH':openT('opt');break;
     case'Equal':case'NumpadAdd':adjust(1);break;case'Minus':case'NumpadSubtract':adjust(-1);break;
     default:{const m=/^Digit([1-9])$/.exec(c);if(m){const o=hotLures()[m[1]-1];if(o)G.selectLure(o.id)}}}

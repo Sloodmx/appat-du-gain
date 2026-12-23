@@ -560,7 +560,7 @@ function boot(){
 function begin(){playing=true;$('start').classList.add('hide');$('hud').classList.remove('hide');pl.pitch=-.08;pl.yaw=Math.atan2(-theDock().dx,-theDock().dz);initAudio();hotbar();hud();gl.focus({preventScroll:true});wantLock();
   if(!S.xp)setTimeout(()=>toast('Regarde vers le lac et tiens le clic',3500),500)}
 self.claude?.hot?.snapshot?.(()=>{save();return{}});
-setTimeout(()=>{try{boot()}catch(e){console.error(e);$('loadmsg').textContent="La 3D n'a pas démarré. Active l'accélération matérielle (WebGL) de ton navigateur, puis recharge la page."}},30);
+setTimeout(()=>{try{boot()}catch(e){console.error(e);$('loadmsg').textContent=/webgl/i.test(e&&e.message)?"La 3D n'a pas démarré. Active l'accélération matérielle (WebGL) de ton navigateur, puis recharge la page.":'Le jeu a planté au démarrage : '+(e&&e.message||e)}},30);
 self.__jeu={ntT:o=>ntClean(o),CHAT,NET,chMsgs:()=>chMsgs,quick:()=>quickBack(),MODS,TOOL,SPOT,OUTF,EV,annonce,sup,addSup,price,ACT,worldBuild,EXTRAS,near:()=>near(),useKey:()=>useKey(),wh:(x,z)=>walkHeight(x,z),hit:(x,z,r)=>solid(x,z,r),setMenu,canon,useK:()=>useKey(),IN,inEnter,inUse,jump,JP,adAct,tr:(x,z)=>trail(x,z),vh,ST,stPlace,stTake,stClear,CASINO,QUESTS,F,L,fishVal,FISH,PLACES,VEHICLES,BOATS,NET,PAD,vehKey,boatKey,toDock,set tp(v){tp=v},get S(){return S},FS,G,W,pl,bt,key,press,release,strike,step,openT,landFish,fishDef:id=>F[id],newFish,dragKg,begin};
 }
 </script>

@@ -38,7 +38,8 @@ function qaPlace(id,d,A){ // la place libre la plus proche du bout du quai : le 
   const D=qaDim(id).t,h=Math.atan2(-d.dx,-d.dz),hw=Math.max(-D[0],D[1]),big=byId(BOATS,id).big,L=[];
   for(let j=0;j<75;j++)for(let u=Math.max(2,d.len-(big?14:7));u<d.len+75;u+=1.5)for(const s of[1,-1]){const o=d.w/2+(big?.9:.55)+hw+j,st=Math.max(0,u-D[3]-d.len),q=Math.max(0,d.len-(u-D[2]));L.push([Math.hypot(o-hw,st*1.15)+j*.12+q*.8+(s<0?.4:0)+(big?0:Math.abs(u-d.len+2.5)*.05),d.x+d.dx*u-d.dz*s*o,d.z+d.dz*u+d.dx*s*o])}
   const eau=(x,z)=>{const n=Math.ceil(Math.hypot(x-d.ex,z-d.ez)/2.5);for(let i=1;i<n;i++)if(qaH(d.ex+(x-d.ex)*i/n,d.ez+(z-d.ez)*i/n)>-.15)return false;return true},dr=byId(BOATS,id).dr+.15; // pas de l'autre bord d'une île
-  L.sort((a,b)=>a[0]-b[0]);let P=null,pc=0;for(const[c,x,z]of L){if(P&&c>pc+10)break;if(qaH(x,z)>-dr||!eau(x,z)||!qaLibre(id,x,z,h,A,0))continue;if(qaLibre(id,x,z,h,[],1))return[x,z,h];if(!P){P=[x,z,h];pc=c}} // on préfère une sortie dégagée devant la proue
+  const av=b=>[b[0],b[1],b[2]-8,b[3]],sort=(x,z)=>{const m=qaBox(D,x,z,h),M=qaBox(av(D),x,z,h);return!A.some(o=>{const t=qaDim(o.e[0]).t;return qaSep(M,qaBox(t,o.e[1],o.e[2],o.e[3]))||o.p&&qaSep(m,qaBox(av(t),o.e[1],o.e[2],o.e[3]))})}; // personne devant ma proue, et je ne bouche la sortie de personne
+  L.sort((a,b)=>a[0]-b[0]);let P=null,pc=0;for(const[c,x,z]of L){if(P&&c>pc+10)break;if(qaH(x,z)>-dr||!eau(x,z)||!qaLibre(id,x,z,h,A,0))continue;if(qaLibre(id,x,z,h,[],1)&&sort(x,z))return[x,z,h];if(!P){P=[x,z,h];pc=c}} // on préfère une sortie dégagée devant la proue
   if(P)return P;
   for(const w of[1,0])for(let r=5;r<(w?90:240);r+=r<60?3:6)for(let i=0,n=Math.ceil(r*.5)+8;i<n;i++){const a=i/n*6.2832,x=d.ex+Math.cos(a)*r,z=d.ez+Math.sin(a)*r;if(qaH(x,z)<-dr&&(!w||eau(x,z)))for(let e=0;e<8;e++)if(qaLibre(id,x,z,h+e*.7854,A,0))return[x,z,h+e*.7854]} // anse trop petite : au mouillage, dans n'importe quel sens
   return null}

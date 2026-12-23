@@ -44,7 +44,7 @@ function bkShore(R,c){const m=c?0:bkMast();if(!c&&!m)return null;const X=c?c[0]:
 const bkReach=id=>byId(BOATS,id).big?Math.max(12,Math.min(30,bkDeck(id).l+9)):7;
 function bkAshore(){const m=bkMast();if(!m)return false;const p=bkShore(bkReach(m.id));if(!p)return false;
   recall();if(m.me){bt.v=0;bt.px=bt.pz=0;bkOff();S.boat=null}else{BK.on=0;G.ride=null}pl.x=p[0];pl.z=p[1];pl.y=p[2]+1.68;const d=nearDock(p[0],p[1],60);if(d)S.dock=d.i;sfx('step');toast(m.me?'Ton bateau reste ici. '+kl('KeyB')+' pour remonter à bord.':'Tu débarques.',2200);save();return true}
-const bkNear=()=>!!(bt.g&&bt.id&&!S.boat&&!S.riding&&!G.ride&&!IN.on&&(S.own[bt.id]||G.guestBoat)&&Math.hypot(bt.x-pl.x,bt.z-pl.z)<bkReach(bt.id)+1);
+const bkNear=()=>!!(bt.g&&bt.id&&!S.boat&&!S.riding&&!G.ride&&!IN.on&&(S.own[bt.id]||G.guestBoat)&&(Math.hypot(bt.x-pl.x,bt.z-pl.z)<bkReach(bt.id)+1||/*QA:quai*/qaProche()));
 function bkBoard(){if(!bkNear())return false;if(lineBusy())return true;recall();S.last=S.boat=bt.id;bt.v=0;BK.on=0;pl.yaw=bt.h;pl.pitch=-.1;sfx('splash');toast(byId(BOATS,bt.id).n,1500);save();return true}
 /* ---- allure de traîne ---- */
 function bkCru(){if(!S.boat)return;const b=boat(),L=[0,1.3,2.4,Math.max(3.2,b.sp*.6)].filter(v=>v<=b.sp),i=L.findIndex(v=>Math.abs(v-BK.cru)<.01);BK.cru=L[(i+1)%L.length]||0;toast(BK.cru?`${BK.cru<3?'Traîne':'Croisière'} : ${nf(BK.cru*3.6,0)} km/h. Le bateau garde son cap.`:'Allure relâchée',1900);sfx('click')}

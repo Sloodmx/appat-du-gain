@@ -253,7 +253,7 @@ function moor(){ // amarre la dernière embarcation utilisée au quai courant
   /*GL:amarre*/if(w_ice){if(bt.g)W.scene.remove(bt.g);bt.g=null;bt.id=null;return}
   let id=S.last;if(!id||!S.own[id])id=BOATS.filter(b=>S.own[b.id]&&(!b.big||PLACES[S.place].big)).pop()?.id;const b=BOATS.find(q=>q.id===id);
   if(!b||(b.big&&!PLACES[S.place].big)){if(bt.g)W.scene.remove(bt.g);bt.g=null;bt.id=null;return}
-  setBoat(id);bt.v=0;bt.px=bt.pz=0;const d=theDock(),off=d.w/2+(b.big?({hauturier:2.6,yacht:3,cata:4.4,chalutier:4,mega:5}[id]||/*OB:ecart*/b.off||3.4):1.5);
+  setBoat(id);bt.v=0;bt.px=bt.pz=0;/*QA:place*/if(qaMoor(id,theDock()))return;const d=theDock(),off=d.w/2+(b.big?({hauturier:2.6,yacht:3,cata:4.4,chalutier:4,mega:5}[id]||/*OB:ecart*/b.off||3.4):1.5);
   bt.h=Math.atan2(-d.dx,-d.dz);const sx=-d.dz,sz=d.dx;let t=d.len-(b.big?-3:2.5)+/*OB:avance*/(b.quai||0);
   const at=k=>{bt.x=d.x+d.dx*k+sx*off;bt.z=d.z+d.dz*k+sz*off};at(t);while(height(bt.x,bt.z)>-b.dr-.2&&t<d.len+60)at(++t)}
 function setBoat(id){if(bt.id===id&&bt.g&&bt.g.parent===W.scene)return;if(bt.g)W.scene.remove(bt.g);bt.id=id;bt.g=boatMesh(id);modAll('dress',bt.g,'boat',id,null);W.scene.add(bt.g)}

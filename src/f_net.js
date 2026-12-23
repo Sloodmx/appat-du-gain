@@ -28,6 +28,8 @@ function ntClean(o){ // null si l'état est inutilisable
   s.rd=byId(RODS,o.rd)?o.rd:'r0';s.re=byId(REELS,o.re)?o.re:'m0';s.lu=typeof o.lu==='string'&&Object.hasOwn(L,o.lu)?o.lu:'ver';
   s.dk=Array.isArray(o.dk)&&[0,1,2].every(i=>ntNum(o.dk[i],-60,60)!==null)?o.dk.slice(0,3):null;s.tr=[];if(Array.isArray(o.tr))for(const a of o.tr.slice(0,6))if(Array.isArray(a)&&ntInt(a[0],0,5)!==null&&byId(RODS,a[1]))s.tr.push([a[0],a[1],a[2]===1?1:0,ntNum(a[3],5,80)??25]);
   s.tl=typeof o.tl==='string'?o.tl.slice(0,20):null;s.xm={};if(o.xm&&typeof o.xm==='object')for(const m of MODS)if(m.netClean&&Object.hasOwn(o.xm,m.id)){let v=null;try{v=m.netClean(o.xm[m.id])}catch(e){}if(v!=null)s.xm[m.id]=v}
+  // horloge de l'expéditeur (ms), vitesse réelle [vx,vz,lacet] et hauteur au-dessus du sol : servent à l'interpolation
+  s.ts=ntNum(o.ts,0,1e10);s.u=null;if(o.u===0)s.u=[0,0,0,0];else if(Array.isArray(o.u)){const u=[ntNum(o.u[0],-90,90),ntNum(o.u[1],-90,90),ntNum(o.u[2],-25,25),ntNum(o.u[3]??0,0,40)];if(!u.includes(null))s.u=u}
   return s;
 }
 const ntCfg={n:'',look:0,code:''};
@@ -36,6 +38,7 @@ if(!ntCfg.n)ntCfg.n='Pêcheur '+(10+Math.floor(Math.random()*90));
 const ntKeep=()=>{try{localStorage.setItem(ntSET,JSON.stringify(ntCfg))}catch(e){}};
 let ntBase=null,ntRoom=null,ntOff=[],ntStat='Connexion en cours…',ntSent='',ntSentT=0,ntSeq=0,ntMine={ask:null,give:null,took:null,q:null},ntGiveT=0,ntAskT=0,ntPrev=null,ntLastGive=null,ntLost=0,ntBusy=0;
 const ntNow=()=>performance.now()/1000;
+const ntFT=()=>{const n=ntNow(),a=document.timeline&&document.timeline.currentTime;return typeof a==='number'&&Math.abs(n-a/1000)<.1?a/1000:n}; // heure de l'image en cours : la même pendant tout le calcul de l'image
 
 /* ---- salle ---- */
 function ntDrop(){ntOff.forEach(f=>{try{f()}catch(e){}});ntOff=[];NET.peers.forEach(ntGone);NET.peers.clear();NET.on=false;NET.me=null;ntPrev=null;ntLastGive=null;ntSent='';ntMine={ask:null,give:null,took:null,q:ntMine.q}}
@@ -64,34 +67,59 @@ function ntPeers(ch){
     if(!q.first&&s.ev&&(!o.ev||o.ev[0]!==s.ev[0])&&t-(q.eT||-9)>.6){q.eT=t;CHAT.sys(s.n+' '+s.ev[1])}
     if(s.t)q.tT=t;
     q.raw=p.presence;q.s=s;q.first=false;for(const k of['id','n','look','p','b','v','r'])if(k!=='id')q[k]=s[k];
-    const e=s.b||s.v,L=q.snaps,a=L[L.length-1],n={t,x:s.x,y:s.y,z:s.z,w:s.w,e:e?e.slice():null,l:s.l,p:s.p+(s.in?'*':'')};
-    if(a&&(a.p!==n.p||Math.hypot(a.x-n.x,a.z-n.z)>40||(a.e&&a.e[0])!==(n.e&&n.e[0])))L.length=0; // téléporté : pas de glissade
-    else if(a&&t-a.t>.45)a.t=t-.12;
-    L.push(n);if(L.length>8)L.shift();
+    ntSnap(q,s,t);
   }
   for(const[id,q]of NET.peers)if(!seen.has(id)){CHAT.sys(q.s.n+' est parti');ntGone(q);NET.peers.delete(id);chg=1}
   ntPrev=1;if(chg)ntRefresh();
 }
 const ntAng=(a,b,k)=>{let d=(b-a)%6.283185;if(d>3.141593)d-=6.283185;if(d<-3.141593)d+=6.283185;return a+d*k};
-function ntPose(q){ // position affichée, 0,16 s en arrière, prolongée au plus 0,5 s
-  const L=q.snaps,t=ntNow()-.16;if(!L.length)return null;let a=L[0],b=a;for(let i=0;i<L.length;i++){if(L[i].t<=t){a=L[i];b=L[i+1]||a}}
-  const o={x:b.x,y:b.y,z:b.z,w:b.w,e:b.e&&b.e.slice(),l:b.l};
-  if(a!==b){const k=Math.min(1,Math.max(0,(t-a.t)/Math.max(.001,b.t-a.t))),m=(u,v)=>u+(v-u)*k;o.x=m(a.x,b.x);o.y=m(a.y,b.y);o.z=m(a.z,b.z);o.w=ntAng(a.w,b.w,k);
-    if(a.e&&b.e){o.e[1]=m(a.e[1],b.e[1]);o.e[2]=m(a.e[2],b.e[2]);o.e[3]=ntAng(a.e[3],b.e[3],k);o.e[4]=m(a.e[4],b.e[4])}
-    if(a.l&&b.l)o.l=a.l.map((v,i)=>m(v,b.l[i]))}
-  else if(o.e){const d=Math.min(.5,Math.max(0,t-a.t))*o.e[4];o.e[1]-=Math.sin(o.e[3])*d;o.e[2]-=Math.cos(o.e[3])*d}
-  return o;
+/* Interpolation : chaque état porte l'heure de l'expéditeur. On estime le décalage d'horloge (plus petit retard vu) et la gigue,
+   puis on affiche un peu dans le passé, avec un délai qui s'ajuste doucement. */
+function ntSnap(q,s,t){
+  const L=q.snaps,K=q.k||(q.k={d:[],iv:.1,off:null,goal:0,n:0}),e=s.b||s.v,old=s.ts===null;let a=L[L.length-1],T=old?t:s.ts/1000;
+  const u=s.u||(e?[-Math.sin(e[3])*e[4],-Math.cos(e[3])*e[4],0,0]:null),n={t:T,x:s.x,y:s.y,z:s.z,w:s.w,e:e?e.slice():null,l:s.l,dk:s.dk,u,p:s.p+(s.in?'*':'')};
+  if(a&&a.p===n.p){if(!old&&T<=a.t&&a.t-T<2)return; // déjà reçu, ou en retard
+    if(old&&a.x===n.x&&a.z===n.z&&a.w===n.w&&!e===!a.e&&(!e||e.every((v,i)=>v===a.e[i])))return}
+  const d=t-T,D=K.d;if(D.length&&Math.abs(d-D[D.length-1])>2.5){D.length=L.length=0;K.off=null;a=null} // horloge repartie (page rechargée, onglet endormi)
+  D.push(d);if(D.length>60)D.shift();
+  if(a&&T-a.t<.4)K.iv+=(T-a.t-K.iv)*.1;
+  {const m=Math.min(...D),r=D.slice(-40).map(v=>v-m).sort((x,y)=>y-x),J=old?.06:r.length<8?Math.max(.05,r[0]):r[1];K.goal=m+Math.min(.35,Math.max(.12,K.iv+J+.015))}
+  const raw=a&&K.pt!==undefined?ntRaw(q,K.pt):null;
+  if(a&&(a.p!==n.p||Math.hypot(a.x-n.x,a.z-n.z)>40+Math.min(2,T-a.t)*35||(a.e&&a.e[0])!==(n.e&&n.e[0]))){L.length=0;q.er=null} // téléporté : pas de glissade
+  else if(a&&T-a.t>(old?.45:.3)&&(old||!a.u||Math.hypot(a.u[0],a.u[1])<.2))L.push({...a,t:T-Math.min(.12,K.iv),u:[0,0,0,0]}); // il était arrêté : le mouvement commence maintenant
+  L.push(n);while(L.length>14)L.shift();
+  if(raw&&L.length>1){const r=ntRaw(q,K.pt),A=raw.e?[raw.e[1],raw.e[2],raw.e[3]]:[raw.x,raw.z,raw.w],B=r.e?[r.e[1],r.e[2],r.e[3]]:[r.x,r.z,r.w],E=q.er||(q.er=[0,0,0]);E[0]+=A[0]-B[0];E[1]+=A[1]-B[1];E[2]+=ntAng(0,A[2]-B[2],1);if(Math.hypot(E[0],E[1])>8)q.er=null} // l'écart de prédiction se résorbe en douceur
 }
+const ntHer=(p,q,m,n,D,s)=>{const c=(q-p)/D,f=v=>Math.abs(v-c)>Math.abs(c)*.9+2?c:v,s2=s*s,s3=s2*s;return p+(q-p)*(3*s2-2*s3)+(f(m)*(s3-2*s2+s)+f(n)*(s3-s2))*D};
+function ntRaw(q,T){ // état au temps T de l'expéditeur : courbe d'Hermite entre deux états, courte prolongation après le dernier
+  const L=q.snaps;if(!L.length)return null;let i=L.length-1;while(i>0&&L[i].t>T)i--;const a=L[i],b=L[i+1],E=a.e,o={x:a.x,y:a.y,z:a.z,w:a.w,e:E&&E.slice(),l:a.l,dk:a.dk,a:a.u?a.u[3]:0};
+  if(b){const D=Math.max(.001,b.t-a.t),k=Math.min(1,Math.max(0,(T-a.t)/D)),m=(u,v)=>u+(v-u)*k,B=b.e,c=[(b.x-a.x)/D,(b.z-a.z)/D],U=a.u||c,V=b.u||c;o.y=m(a.y,b.y);o.w=ntAng(a.w,b.w,k);
+    if(E&&B){o.x=m(a.x,b.x);o.z=m(a.z,b.z);o.e[1]=ntHer(E[1],B[1],U[0],V[0],D,k);o.e[2]=ntHer(E[2],B[2],U[1],V[1],D,k);o.e[3]=a.u[2]||b.u[2]?ntHer(E[3],E[3]+ntAng(0,B[3]-E[3],1),a.u[2],b.u[2],D,k):ntAng(E[3],B[3],k);o.e[4]=m(E[4],B[4])}
+    else{o.x=ntHer(a.x,b.x,U[0],V[0],D,k);o.z=ntHer(a.z,b.z,U[1],V[1],D,k)}
+    o.a=m(o.a,b.u?b.u[3]:0);if(a.l&&b.l)o.l=a.l.map((v,i)=>m(v,b.l[i]));if(a.dk&&b.dk)o.dk=a.dk.map((v,i)=>m(v,b.dk[i]))}
+  else if(a.u&&(a.u[0]||a.u[1]||a.u[2])){let d=Math.max(0,T-a.t);d=d<.2?d:.2+.15*(1-Math.exp((.2-d)/.15));const h=E?a.u[2]*d:0,c=Math.cos(h/2),s=Math.sin(h/2),x=(a.u[0]*c+a.u[1]*s)*d,z=(a.u[1]*c-a.u[0]*s)*d;o.x+=x;o.z+=z;if(E){o.e[1]+=x;o.e[2]+=z;o.e[3]+=h}}
+  return o}
+function ntPose(q){ // position affichée, calculée une seule fois par image
+  const K=q.k,now=ntFT();if(!K||!q.snaps.length)return null;if(q.po&&K.n===now&&q.poL===q.snaps[q.snaps.length-1])return q.po;
+  const dt=Math.min(.25,Math.max(0,now-K.n)),g=K.goal-(K.off??1e9);if(K.off===null||Math.abs(g)>.6)K.off=K.goal;else K.off+=Math.min(Math.abs(g),dt*Math.min(g>0?.1:.05,Math.abs(g)*2))*Math.sign(g);K.n=now;K.pt=now-K.off;
+  const o=ntRaw(q,K.pt),E=q.er;if(E){const c=Math.exp(-dt/.16);for(let i=0;i<3;i++)E[i]*=c;if(o.e){o.e[1]+=E[0];o.e[2]+=E[1];o.e[3]+=E[2]}else{o.x+=E[0];o.z+=E[1];o.w+=E[2]}}
+  q.poL=q.snaps[q.snaps.length-1];return q.po=o}
 
 /* ---- envoi ---- */
 const ntHost=()=>{let m=NET.me;if(!m)return null;for(const id of NET.peers.keys())if(id<m)m=id;return m};
 function ntX(){const x={};let k=0;for(const m of MODS)if(m.net){const v=modTry(m,'net',[]);if(v!==undefined&&v!==null){x[m.id]=v;k=1}}return k?x:undefined}
+let ntRep=0,ntTk=null;
+function ntTrack(){ // vitesse réelle de ce que je conduis (ou de mes pas), mesurée d'une image à l'autre
+  const t=ntFT(),B=S.boat&&bt.g?['b'+S.boat,bt.x,bt.z,bt.h,0]:S.riding?['v'+S.riding,vh.x,vh.z,vh.h,Math.max(0,vh.y-Math.max(ground(vh.x,vh.z),walkHeight(vh.x,vh.z)??-9))]:IN.on?['i',IN.x,IN.z,pl.yaw,0]:['p',pl.x,pl.z,pl.yaw,jumpY()],o=ntTk;if(o&&t<=o.t)return;
+  const D=o?t-o.t:1,ok=o&&o.B[0]===B[0]&&D<.3&&Math.hypot(B[1]-o.B[1],B[2]-o.B[2])<20,u=ok?[1,2,3].map(i=>(B[i]-o.B[i])/D):[0,0,0];ntTk={t,B,u:ok?u.map((v,i)=>o.u[i]+(v-o.u[i])*.75):u}}
 function ntSend(){
-  const t=ntNow();if(!ntRoom||!NET.on||!NET.me||t-ntSentT<.1)return;let g;try{g=G.net()}catch(e){return}if(!g)return;
-  const r=(v,k)=>Math.round((+v||0)*k)/k,en=a=>a?[a[0],r(a[1],100),r(a[2],100),r(a[3],1000),r(a[4],10)]:null;
-  const s={n:ntCfg.n,look:ntCfg.look,p:g.p,x:r(g.x,100),y:r(g.y,100),z:r(g.z,100),w:r(g.w,50),st:g.st||'idle',b:en(g.b),v:en(g.v),r:g.r||null,s:g.r?NET.seat:0,l:g.l?g.l.map(v=>r(v,20)):null,c:g.c||null,q:ntMine.q,ask:ntMine.ask,give:ntMine.give,took:ntMine.took,
+  const t=ntNow();if(!ntRoom||!NET.on||!NET.me||t-ntSentT<.095)return;let g;try{g=G.net()}catch(e){return}if(!g)return;
+  const r=(v,k)=>Math.round((+v||0)*k)/k,en=a=>a?[a[0],r(a[1],1e3),r(a[2],1e3),r(a[3],1e3),r(a[4],100)]:null,fo=!g.b&&!g.v&&!g.r&&!g.in;
+  if(g.b)g.b=[g.b[0],bt.x,bt.z,bt.h,bt.v];if(g.v)g.v=[g.v[0],vh.x,vh.z,vh.h,vh.v];
+  const s={n:ntCfg.n,look:ntCfg.look,p:g.p,x:r(fo?pl.x:g.x,fo?1e3:100),y:r(g.y,100),z:r(fo?pl.z:g.z,fo?1e3:100),w:r(fo?pl.yaw:g.w,500),st:g.st||'idle',b:en(g.b),v:en(g.v),r:g.r||null,s:g.r?NET.seat:0,l:g.l?g.l.map(v=>r(v,20)):null,c:g.c||null,q:ntMine.q,ask:ntMine.ask,give:ntMine.give,took:ntMine.took,
     in:g.in?1:0,m:CHAT.out(),pb:en(g.pb),pv:en(g.pv),sp:g.sp,ev:anLast||undefined,tl:TOOL.cur||undefined,xm:ntX(),rd:g.rd,re:g.re,lu:g.lu,dk:g.dk,tr:g.tr&&g.tr.length?g.tr:undefined,t:ntHost()===NET.me?[g.d,r(g.h,20),g.we]:null};
-  const j=JSON.stringify(s);if(j===ntSent&&!((ntMine.ask||ntMine.give)&&t-ntSentT>.35))return;ntSent=j;ntSentT=t;
+  const j=JSON.stringify(s);if(j!==ntSent)ntRep=0;else if(++ntRep>2&&!((ntMine.ask||ntMine.give)&&t-ntSentT>.35))return;ntSent=j;ntSentT=t; // répété deux fois à l'arrêt : les amis savent que je ne bouge plus
+  if(ntTk){s.ts=Math.round(ntTk.t*1000);const u=ntTk.u.map(v=>r(Math.max(-24,Math.min(24,v/4))*4,100)),a=r(Math.min(39,ntTk.B[4]),100);u[2]=Math.max(-24,Math.min(24,u[2]));s.u=u[0]||u[1]||u[2]||a?(a?[...u,a]:u):0}
   ntRoom.presence(s).catch(()=>{ntSent=''});
 }
 
@@ -143,7 +171,7 @@ function ntStuff(q,t){
   for(const k in want){const[id,a]=want[k];let o=u[k];
     if(!o){let m;try{m=k==='pb'?boatMesh(a[0]):k==='pv'?vehicleMesh(a[0]):/*OB:support*/ntStand(a,obKit(q,+k.slice(1)))}catch(e){continue}if(k[0]!=='s')modAll('dress',m,k==='pb'?'boat':'veh',a[0],q);o=u[k]={k:id,m};W.scene.add(m)}
     if(o.m.parent!==W.scene)W.scene.add(o.m);
-    if(k==='pb')o.m.position.set(a[1],Math.sin(t*1.1+a[1])*.04,a[2]),o.m.rotation.set(Math.sin(t*.9)*.015,a[3],Math.sin(t*1.3+1)*.018);
+    if(k==='pb'){const P=/*QA:montre*/qaMontre(q,a,t);o.m.position.set(P[0],Math.sin(t*1.1+a[1])*.04,P[1]);o.m.rotation.set(Math.sin(t*.9)*.015,a[3],Math.sin(t*1.3+1)*.018)}
     else if(k==='pv')o.m.position.set(a[1],ground(a[1],a[2]),a[2]),o.m.rotation.y=a[3];
     else{o.m.position.set(a[0],a[1],a[2]);const c=o.m.userData;c.top.rotation.y=a[3];c.arm.rotation.x=-.95+(a[6]?Math.sin(t*28)*.05:0);c.bob.position.set(a[4]-a[0],-a[1]+.03+(a[6]?-.15:Math.sin(t*2)*.02),a[5]-a[2]);
       const p=c.line.geometry.attributes.position,e=c.end.getWorldPosition(ntQ);p.setXYZ(0,e.x-a[0],e.y-a[1],e.z-a[2]);p.setXYZ(1,c.bob.position.x,c.bob.position.y,c.bob.position.z);p.needsUpdate=true}}
@@ -153,25 +181,36 @@ const ntP=new THREE.Vector3(),ntQ=new THREE.Vector3(),ntE=new THREE.Euler();
 const ntSeats=(kind,id,eng)=>{let a=null;try{a=kind==='b'?boatSeats(id):eng&&eng.userData.seats}catch(e){}return Array.isArray(a)&&a.length?a:[[0,.2,.3,0]]};
 function ntFeet(eng,kind,id,seat,out){const a=ntSeats(kind,id,eng),s=a[Math.min(seat,a.length-1)];eng.updateMatrixWorld(true);return eng.localToWorld(out.set(s[0],s[1],s[2]))}
 const ntDkW=(v,s,t)=>{const k=s.dk.join();if(v.dkk!==k){v.dkk=k;v.dkt=t}return t-v.dkt<.35};
+// bateau ou véhicule d'un ami : posé une fois par image, avant ses passagers et avant ma caméra si je suis à bord
+function ntEng(q){
+  const s=q.s,o=ntPose(q),t=ntFT();if(!o)return;const v=q.view||ntView(q),e=o.e,kind=s.b?'b':s.v?'v':'',ek=e&&kind?kind+e[0]:'';
+  if(v.ek!==ek){ntFree(v.eng);v.eng=null;v.ek=ek;v.gy=v.wy=v.eh=undefined;if(ek)try{v.eng=kind==='b'?boatMesh(e[0]):vehicleMesh(e[0]);modAll('dress',v.eng,kind==='b'?'boat':'veh',e[0],q);W.scene.add(v.eng)}catch(x){v.eng=null}}
+  const m=v.eng;if(!m||v.ep===o)return;const dt=Math.min(.1,Math.max(0,t-(v.et||t)));v.et=t;v.ep=o;const X=e[1],Z=e[2],h=e[3],sn=Math.sin(h),cs=Math.cos(h),V=e[4],mix=(a,b,k)=>a===undefined?b:a+(b-a)*(1-Math.exp(-dt*k));
+  if(dt>0){const w=v.eh===undefined?0:ntAng(0,h-v.eh,1)/dt;v.wr=mix(v.wr,Math.max(-4,Math.min(4,w)),8)}v.eh=h;m.rotation.order='YXZ';
+  if(kind==='b'){const b=byId(BOATS,e[0]),k=still()?0:1,l=b.big?5:1.4,A=waveAt(X-sn*l,Z-cs*l),C=waveAt(X+sn*l,Z+cs*l),D=waveAt(X+cs*l*.5,Z-sn*l*.5),E=waveAt(X-cs*l*.5,Z+sn*l*.5),f=b.big?.55:.85,big=b.big?.35:1;
+    v.wy=mix(v.wy,((A+C+D+E)/4*f+Math.sin(t*1.1)*.02)*k,5);v.wp=mix(v.wp,(Math.atan2(A-C,2*l)*f+Math.sin(t*.9)*.01*big)*k,5);v.wl=mix(v.wl,(Math.atan2(D-E,l)*f*.7+Math.sin(t*1.3+1)*.014*big)*k,5);
+    m.position.set(X,v.wy,Z);m.rotation.set(v.wp+V/b.sp*(b.sp>6?.06:.01),h,v.wl);
+    const u=m.userData,st=Math.max(-1,Math.min(1,-(v.wr||0)/(b.turn*Math.min(1,.35+Math.abs(V)/b.sp))));if(u.paddle&&Math.abs(V)>.15){u.paddle.rotation.z=Math.sin(t*3.2)*.42;u.paddle.rotation.y=Math.cos(t*3.2)*.3}
+    if(u.motor)u.motor.rotation.y=st*.45;if(u.crank)u.crank.rotation.x-=V*dt*2;if(u.steer)u.steer.rotation.y=-st*.5;
+    if(Math.abs(V)>2&&Math.random()<dt*8)ring(X+sn*2,Z+cs*2,1.2+Math.abs(V)*.08)}
+  else{const c=byId(VEHICLES,e[0]),l=c.wb/2,G1=(x,z)=>Math.max(ground(x,z),walkHeight(x,z)??-9),g=G1(X,Z),a=G1(X-sn*l,Z-cs*l),b=G1(X+sn*l,Z+cs*l),d=G1(X+cs*.5,Z-sn*.5),f=G1(X-cs*.5,Z+sn*.5),two=/^(velo|ebike|moto)/.test(c.id),air=o.a>.15;
+    const j=v.gy===undefined?0:g-v.gy;v.yo=(v.yo||0)*Math.exp(-dt*10);if(Math.abs(j)>Math.max(.25,Math.abs(V)*dt*1.3))v.yo-=j;v.gy=g; // marche de quai ou de pont : montée douce
+    const k=V/c.sp,st=Math.max(-1,Math.min(1,-(v.wr||0)*Math.sign(V)/(c.turn*Math.max(.3,Math.min(1,Math.abs(V)/1.8))*(1-.45*Math.min(1,Math.abs(k)))))),ln=two?-st*Math.max(0,Math.min(.5,k*1.4)):st*k*.05;
+    v.rx=mix(v.rx,air?0:Math.atan2(a-b,c.wb),air?2:9);v.rz=mix(v.rz,two?ln:Math.atan2(d-f,1)+ln,8);m.position.set(X,g+Math.max(-1.5,Math.min(1.5,v.yo))+o.a,Z);m.rotation.set(v.rx,h,v.rz);vehTick(m,dt,V,st,t)}
+}
 function ntDraw(q,dt,t){
   const v=q.view||ntView(q),s=q.s,o=ntPose(q);if(!o)return;q.pose=o;
-  {const sc=s.in?IN.scene:W.scene;if(!sc||s.in!==IN.on){v.g.visible=false;if(v.eng)v.eng.visible=false;v.lx=undefined;return}v.g.visible=true;if(v.eng)v.eng.visible=true;if(v.g.parent!==sc)sc.add(v.g)}
+  {const sc=s.in?IN.scene:W.scene;if(!sc||s.in!==IN.on){v.g.visible=false;if(v.eng)v.eng.visible=false;v.lx=undefined;return}v.g.visible=true;if(v.g.parent!==sc)sc.add(v.g)}
   if(v.look!==s.look){v.look=s.look;if(v.av)v.g.remove(v.av);try{v.hand=undefined;v.av=avatarMesh(s.look)}catch(e){v.av=new THREE.Mesh(new THREE.CapsuleGeometry(.25,1.1,4,10).translate(0,.8,0),ntBobM)}v.g.add(v.av);v.anim=''}
-  const e=o.e,kind=s.b?'b':s.v?'v':'',ek=e?kind+e[0]:'';
-  if(v.ek!==ek){ntFree(v.eng);v.eng=null;v.ek=ek;if(ek)try{v.eng=kind==='b'?boatMesh(e[0]):vehicleMesh(e[0]);modAll('dress',v.eng,kind==='b'?'boat':'veh',e[0],q);W.scene.add(v.eng)}catch(x){v.eng=null}}
-  if(v.eng){const m=v.eng;m.rotation.order='YXZ';
-    if(kind==='b'){const big=BOATS.find(b=>b.id===e[0]).big?.35:1,k=W.calm?0:big;m.position.set(e[1],Math.sin(t*1.1)*.045*k,e[2]);m.rotation.set(Math.sin(t*.9)*.018*k,e[3],Math.sin(t*1.3+1)*.022*k);
-      const u=m.userData;if(u.paddle&&Math.abs(e[4])>.15){u.paddle.rotation.z=Math.sin(t*3.2)*.42;u.paddle.rotation.y=Math.cos(t*3.2)*.3}
-      if(Math.abs(e[4])>2&&Math.random()<dt*8)ring(e[1]+Math.sin(e[3])*2,e[2]+Math.cos(e[3])*2,1.2+Math.abs(e[4])*.08)}
-    else{const wb=VEHICLES.find(b=>b.id===e[0]).wb/2,G=typeof ground==='function'?ground:height,sn=Math.sin(e[3]),cs=Math.cos(e[3]),a=G(e[1]-sn*wb,e[2]-cs*wb),b=G(e[1]+sn*wb,e[2]+cs*wb);m.position.set(e[1],(a+b)/2,e[2]);m.rotation.set(Math.atan2(a-b,wb*2),e[3],0);
-      const r=o.e[4]*dt/.35;(m.userData.wheels||[]).forEach(w=>w.rotation.x-=r)}}
-  // où se tient l'ami : siège de pilote, siège de passager ou sol
-  const p=ntP.set(o.x,o.y,o.z);let yaw=o.w,ride=null;
+  ntEng(q);if(v.eng)v.eng.visible=true;const e=o.e,kind=s.b?'b':s.v?'v':'';
+  // où se tient l'ami : siège de pilote, siège de passager, pont ou sol. À bord, sa place est calculée dans le repère du bateau affiché.
+  const p=ntP.set(o.x,o.y,o.z);let yaw=o.w,ride=null,H=null;
   ntTroll(v,s,e&&e[0]);
-  if(v.eng&&s.dk&&kind==='b'){v.eng.updateMatrixWorld(true);v.eng.localToWorld(p.set(...s.dk))}
-  else if(v.eng)ntFeet(v.eng,kind,e[0],0,p);
-  else if(s.r){const h=ntDriver(s.r);if(h&&h.id===NET.me){let w=null;try{w=G.seatWorld&&G.seatWorld(s.s)}catch(x){}if(s.dk&&bt.g&&S.boat){bt.g.updateMatrixWorld();bt.g.localToWorld(p.set(...s.dk))}else if(w)p.set(w.x,w.y,w.z)}
-    else if(h&&h.q&&h.q.view&&h.q.view.eng&&s.dk){h.q.view.eng.updateMatrixWorld();h.q.view.eng.localToWorld(p.set(...s.dk))}else if(h&&h.q&&h.q.view&&h.q.view.eng)ntFeet(h.q.view.eng,h.q.s.b?'b':'v',(h.q.s.b||h.q.s.v)[0],s.s,p);ride=1}
+  if(v.eng)H={g:v.eng,k:kind,id:e[0],i:0};
+  else if(s.r){const h=ntDriver(s.r);if(h&&h.id===NET.me){const g=S.boat?bt.g:S.riding?vh.g:null;if(g)H={g,k:S.boat?'b':'v',id:S.boat||S.riding,i:s.s}}
+    else if(h&&h.q){ntEng(h.q);const g=h.q.view&&h.q.view.eng,c=h.q.s.b||h.q.s.v;if(g&&c)H={g,k:h.q.s.b?'b':'v',id:c[0],i:s.s}}ride=1}
+  if(H){const k=H.k+H.id+(ride?s.r:''),a=ntSeats(H.k,H.id,H.g),c=H.k==='b'&&s.dk?o.dk||s.dk:a[Math.min(H.i,a.length-1)],l=v.lo||(v.lo=[0,0,0]),f=v.lk0===k?1-Math.exp(-dt*11):1;v.lk0=k;for(let i=0;i<3;i++)l[i]+=(c[i]-l[i])*f;H.g.updateMatrixWorld(true);H.g.localToWorld(p.set(l[0],l[1],l[2]))}
+  else{v.lk0='';if(!s.in&&!ride){const g=walkHeight(o.x,o.z),y=g!==null&&Math.abs(g-o.y)<.9?g:o.y;v.fy=v.fy===undefined||Math.abs(v.fy-y)>2.5?y:v.fy+(y-v.fy)*(1-Math.exp(-dt*12));p.y=v.fy+o.a}else v.fy=undefined}
   const seated=kind==='v';if(seated)yaw=e[3];
   v.sp=v.sp||0;if(v.lx!==undefined)v.sp+=(Math.min(9,Math.hypot(p.x-v.lx,p.z-v.lz)/Math.max(dt,.001))-v.sp)*Math.min(1,dt*7);v.lx=p.x;v.lz=p.z;
   if(v.av){v.av.position.copy(p);v.av.rotation.y=yaw;
@@ -224,13 +263,13 @@ function ntPic(i){if(ntPics[i]!==undefined)return ntPics[i];let u='';try{if(type
 function ntRefresh(){try{if(panelOpen&&tab==='amis'&&!CHAT.busy()&&!(document.activeElement&&/^nt(name|code)$/.test(document.activeElement.id)))renderPanel(1)}catch(e){}}
 const NET={ready:false,on:false,peers:new Map(),me:null,seat:1,askFrom:null,phrases:ntPH,
   get name(){return ntCfg.n},get look(){return ntCfg.look},get code(){return ntCfg.code},
-  tick(dt){const t=ntNow();if(!ntRoom)return;try{ntHelm(t);ntRide(t)}catch(e){console.warn('réseau',e)}
+  tick(dt){const t=ntFT();if(!ntRoom)return;ntTrack();try{ntHelm(t);ntRide(t)}catch(e){console.warn('réseau',e)}
     let k=0;for(const q of NET.peers.values()){if(q.s.p===S.place&&k<ntMAX){k++;try{ntDraw(q,dt,t);if(IN.on||(q.stT||0)<t){q.stT=t;ntStuff(q,t)}modAll('netDraw',q,q.s.xm,dt,t)}catch(e){if(!q.err){q.err=1;console.warn('ami',e)}}}else if(q.view||q.stuff)ntGone(q)}
     ntSend()},
   nearBoat(x,z){let best=null,bd=1e9;for(const[id,q]of NET.peers){const e=q.s.b||q.s.v;if(!e||q.s.p!==S.place)continue;const o=q.pose&&q.pose.e||e,b=q.s.b&&BOATS.find(v=>v.id===e[0]),d=Math.hypot(o[1]-x,o[2]-z);if(d<(b&&b.big?14:7)&&d<bd&&ntFreeSeat(id)){bd=d;best={id,n:q.s.n,veh:!q.s.b}}}return best},
   freeSeat:ntFreeSeat,
   pickSeat(id){return NET.seat=ntFreeSeat(id)},
-  rideAt(id){const h=ntDriverOf(id);if(!h)return null;const q=h.q,e=(q.pose||ntPose(q)||{}).e||q.s.b||q.s.v,m=q.view&&q.view.eng,kind=q.s.b?'b':'v',r={id:h.id,x:e[1],y:m?m.position.y:0,z:e[2],h:e[3],v:e[4],pitch:m?m.rotation.x:0,roll:m?m.rotation.z:0,boat:q.s.b?e[0]:null,veh:q.s.v?e[0]:null,seat:NET.seat,foot:null};
+  rideAt(id){const h=ntDriverOf(id);if(!h)return null;const q=h.q;ntEng(q);const e=(ntPose(q)||{}).e||q.s.b||q.s.v,m=q.view&&q.view.eng,kind=q.s.b?'b':'v',r={id:h.id,x:e[1],y:m?m.position.y:0,z:e[2],h:e[3],v:e[4],pitch:m?m.rotation.x:0,roll:m?m.rotation.z:0,boat:q.s.b?e[0]:null,veh:q.s.v?e[0]:null,seat:NET.seat,foot:null};
     if(m){const f=ntFeet(m,kind,e[0],NET.seat,new THREE.Vector3());r.foot={x:f.x,y:f.y,z:f.z}}return r},
   time(){const h=ntHost();if(!h||h===NET.me)return null;const q=NET.peers.get(h);if(!q||!q.s.t)return null;const[d,hr,we]=q.s.t,x=hr+Math.min(3,ntNow()-(q.tT||0))/60;return x>=24?{d:d+1,h:x-24,we}:{d,h:x,we}},
   askHelm(){if(!G.ride)return false;const q=NET.peers.get(G.ride);if(!q||!q.s.b){toast('Pas de barre à demander ici',1400);return false}if(!ntMine.ask||ntMine.ask[0]!==G.ride)ntMine.ask=[G.ride,Math.max(++ntSeq,ntSeq=Math.floor(Date.now()/100)%1e9)];ntAskT=ntNow();ntSentT=0;toast('Barre demandée à '+q.s.n,1800);return true},

@@ -65,7 +65,8 @@ function ppApply(r,P,yaw,pit){
   }}
 const ppIW=new THREE.Matrix4();
 // P : 0 hanche y, 1 inclinaison, 2 torsion, 3 hanche z, 4-6 main G, 7-9 main D (relatives aux épaules), 10-12 pied G, 13-15 pied D, 16 doigts, 17 roulis
-function ppPose(n,t,T){const s=Math.sin,b=s(t*1.7);
+const PP_POSE={}; // poses ajoutées par les modules : nom -> (t,T) => tableau P
+function ppPose(n,t,T){if(Object.hasOwn(PP_POSE,n))return PP_POSE[n](t,T);const s=Math.sin,b=s(t*1.7);
   switch(n){/*NR:poses*/
     case'accroupi':case'accroupi2':{const m=n==='accroupi2'?s(t*7.5):0;return[-.4+Math.abs(m)*.02,.62,m*.1,-.1,.2,-.38,.3+m*.06,.2,-.38,.3-m*.06,.14,Math.max(0,m)*.07,.16+m*.1,.13,Math.max(0,-m)*.07,-.14-m*.1,.6,0]}
     case'toux':return[-.05,.42+s(t*11)*.07,s(t*5)*.14,0,.07,-.02+s(t*11)*.02,.2,.07,-.03+s(t*11)*.02,.21,.15,0,.05,.14,0,-.07,.8,0];

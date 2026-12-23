@@ -62,7 +62,7 @@ function inEnter(){
   IN.on=true;IN.x=0;IN.z=5.6;pl.yaw=0;pl.pitch=-.04;IN.scene.add(W.cam);setMotor(0);sfx('bell');$('mm').classList.add('hide');toast('Casino du Vieux Quai',2000)}
 function inLeave(){if(!IN.on)return;IN.on=false;W.scene.add(W.cam);$('mm').classList.remove('hide');const c=W.casinoF;if(c){pl.x=c.x+2.15*c.q;pl.z=c.z+2.15*c.c;pl.yaw=Math.atan2(-c.q,-c.c);pl.y=c.y+.845+1.68}}
 const inSpot=()=>IN.z>5.7&&Math.abs(IN.x)<1.5?{door:1,n:'sortir'}:IN.spots.map(s=>[Math.hypot(s.x-IN.x,s.z-IN.z),s]).filter(q=>q[0]<1.9).sort((a,b)=>a[0]-b[0])[0]?.[1]||null;
-function inUse(){const s=inSpot();if(!s)return;if(s.door){inLeave();return}csU.game=s.game;openT('casino')}
+function inUse(){const s=inSpot();if(!s)return;if(s.door){inLeave();return}if(s.go){s.go();return}csU.game=s.game;openT('casino')}
 function inTick(dt){
   const[f,s]=axis();IN.t+=dt;
   if(f||s){const v=(key.ShiftLeft||key.ShiftRight||PAD.fast?5:3)*dt/Math.max(1,Math.hypot(f,s)),sy=Math.sin(pl.yaw),cy=Math.cos(pl.yaw),dx=(-sy*f+cy*s)*v,dz=(-cy*f-sy*s)*v;

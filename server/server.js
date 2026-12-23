@@ -205,6 +205,7 @@ const server = http.createServer(async (req, res) => {
   try {
     const p = req.url.split('?')[0], M = req.method;
     if (p === '/health') return send(200, { ok: true, joueurs: wss.clients.size });
+    if (p === '/api/photos' || p.startsWith('/api/photos/')) return await photos(p.slice(12), M, req, res, send);
     if (p.startsWith('/api/')) return await api(p.slice(5), M, req, send);
     if (M !== 'GET' && M !== 'HEAD') return send(405, { erreur: 'Méthode refusée' });
     const a = auth(req);
@@ -327,6 +328,66 @@ async function api(p, M, req, send) {
   throw err(404, 'Introuvable');
 }
 const rate = new Map();
+
+/* ---- tableaux de photos : un par carte et un au casino, communs à tous. Images dans photos/<id>.jpg, index dans photos.json ---- */
+const PH = { max: 90 * 1024, places: 12, parTableau: 3, total: 20, duree: 60 * DAY }, phDir = path.join(DATA, 'photos');
+fs.mkdirSync(phDir, { recursive: true, mode: 0o700 });
+const phIdx = store('photos', { b: {} }), phFile = id => path.join(phDir, id + '.jpg'), phBoard = b => b === 'casino' || Object.hasOwn(PLACES, b);
+if (!isObj(phIdx.d.b)) phIdx.d.b = {};
+for (const b of Object.keys(phIdx.d.b)) { const l = phIdx.d.b[b]; if (!phBoard(b) || !Array.isArray(l)) delete phIdx.d.b[b]; else phIdx.d.b[b] = l.filter(q => isObj(q) && /^[0-9a-f]{16}$/.test(q.id) && Number.isInteger(q.s) && q.s >= 0 && q.s < PH.places && typeof q.u === 'string' && typeof q.n === 'string' && Number.isFinite(q.at)); }
+const phOf = b => (Object.hasOwn(phIdx.d.b, b) ? phIdx.d.b[b] : []).filter(q => Object.hasOwn(users, q.u) && now() - q.at < PH.duree);
+const phCan = (u, q) => q.u === u.id || u.role === 'admin' || (u.role === 'moderateur' && (users[q.u] || { role: 'joueur' }).role === 'joueur');
+const phList = (u, b) => ({ max: PH.parTableau, l: phOf(b).map(q => ({ id: q.id, s: q.s, n: q.n, u: users[q.u].nom, at: q.at, moi: q.u === u.id, del: phCan(u, q) })) });
+const phTell = b => { for (const w of wss.clients) if (w.room) say(w, { t: 'photos', b }); };
+// vérifie la structure du JPEG et enlève les métadonnées ; null si ce n'est pas une image acceptable
+function jpeg(b) {
+  const n = b.length; if (n < 200 || n > PH.max || b[0] !== 0xff || b[1] !== 0xd8 || b[n - 2] !== 0xff || b[n - 1] !== 0xd9) return null;
+  const out = [b.subarray(0, 2)]; let i = 2, sof = false;
+  while (i + 4 <= n) {
+    if (b[i] !== 0xff) return null; const m = b[i + 1], l = b.readUInt16BE(i + 2);
+    if (m < 0xc0 || (m >= 0xd0 && m <= 0xd9) || l < 2 || i + 2 + l > n) return null;
+    if (m === 0xc0 || m === 0xc1 || m === 0xc2) { if (sof || l < 11 || b[i + 4] !== 8) return null; const h = b.readUInt16BE(i + 5), w = b.readUInt16BE(i + 7); if (h < 16 || w < 16 || h > 640 || w > 640) return null; sof = true; }
+    if (m === 0xda) { out.push(b.subarray(i)); return sof ? Buffer.concat(out) : null; }
+    if (!(m >= 0xe1 && m <= 0xef) && m !== 0xfe) out.push(b.subarray(i, i + 2 + l)); i += 2 + l;
+  }
+  return null;
+}
+// photos expirées, comptes supprimés et fichiers orphelins
+function phClean() {
+  let n = 0; const keep = new Set();
+  for (const b of Object.keys(phIdx.d.b)) { const l = phOf(b).filter(q => fs.existsSync(phFile(q.id))); if (l.length !== phIdx.d.b[b].length) { phIdx.d.b[b] = l; n++; } for (const q of l) keep.add(q.id + '.jpg'); }
+  if (n) phIdx.save(); for (const f of fs.readdirSync(phDir)) if (!keep.has(f)) fs.rmSync(path.join(phDir, f), { force: true });
+}
+phClean(); setInterval(() => { try { phClean(); } catch (e) { console.error('photos', e.message); } }, 600e3).unref();
+async function photos(p, M, req, res, send) {
+  const wr = M !== 'GET' && M !== 'HEAD'; if (wr && !sameOrigin(req)) throw err(403, 'Origine refusée');
+  const u = need(auth(req)); p = p.replace(/^\//, ''); if (!take('pg' + u.id, 150, 5)) throw err(429, 'Trop de demandes. Attends un peu.');
+  if (!wr) {
+    const m = /^img\/([0-9a-f]{16})\.jpg$/.exec(p);
+    if (m) {
+      if (!Object.keys(phIdx.d.b).some(b => phOf(b).some(q => q.id === m[1]))) throw err(404, 'Photo introuvable');
+      let f; try { f = await fs.promises.readFile(phFile(m[1])); } catch { throw err(404, 'Photo introuvable'); }
+      res.writeHead(200, { ...heads(req), 'content-type': 'image/jpeg', 'content-length': f.length, 'content-disposition': 'inline; filename="photo.jpg"', 'cache-control': 'private, max-age=3600' }); return res.end(M === 'HEAD' ? undefined : f);
+    }
+    if (phBoard(p)) return send(200, phList(u, p));
+  } else if (M === 'POST' && p === '') {
+    if (isMuted(u.id)) throw err(403, 'Tu es en sourdine : tu ne peux pas accrocher de photo.');
+    if (!take('pp' + u.id, 6, 1 / 20)) throw err(429, 'Trop de photos en peu de temps. Attends une minute.');
+    const b = await body(req, Math.ceil(PH.max * 4 / 3) + 2048), n = cleanMsg(b.n).slice(0, 90) || 'Sans titre';
+    if (typeof b.b !== 'string' || !phBoard(b.b) || !Number.isInteger(b.s) || b.s < 0 || b.s >= PH.places) throw err(422, 'Tableau inconnu');
+    const img = typeof b.j === 'string' && /^[A-Za-z0-9+/]+={0,2}$/.test(b.j) ? jpeg(Buffer.from(b.j, 'base64')) : null; if (!img) throw err(422, "Cette image n'est pas acceptée.");
+    const l = phOf(b.b); if (l.some(q => q.s === b.s)) throw err(409, 'Cette place vient d\'être prise.');
+    if (l.filter(q => q.u === u.id).length >= PH.parTableau) throw err(422, `Tu as déjà ${PH.parTableau} photos sur ce tableau. Retires-en une.`);
+    if (Object.keys(phIdx.d.b).reduce((a, k) => a + phOf(k).filter(q => q.u === u.id).length, 0) >= PH.total) throw err(422, `Tu as déjà ${PH.total} photos accrochées en tout. Retires-en une.`);
+    const id = crypto.randomBytes(8).toString('hex'); writeAtomic(phFile(id), img); // l'image d'abord : un arrêt entre les deux laisse un orphelin, effacé au nettoyage
+    phIdx.d.b[b.b] = [...l, { id, s: b.s, u: u.id, n, at: now() }]; phIdx.save(); phTell(b.b); return send(200, phList(u, b.b));
+  } else if (M === 'POST' && p === 'retirer') {
+    const b = await body(req, 1024), k = Object.keys(phIdx.d.b).find(k => phOf(k).some(q => q.id === b.id)); if (!k) throw err(404, 'Cette photo a déjà été retirée.');
+    const q = phIdx.d.b[k].find(q => q.id === b.id); if (!phCan(u, q)) throw err(403, "Tu peux retirer seulement tes photos.");
+    phIdx.d.b[k] = phIdx.d.b[k].filter(x => x !== q); phIdx.save(); fs.rmSync(phFile(q.id), { force: true }); if (q.u !== u.id) audit(u.nom, 'photo retirée', users[q.u].nom, k); phTell(k); return send(200, phList(u, k));
+  }
+  throw err(404, 'Introuvable');
+}
 
 /* ---- relais multijoueur : le nom et le rôle viennent du compte, jamais du client ---- */
 const wss = new WebSocketServer({ noServer: true, maxPayload: 16384 }); // 16 Ko seulement pour la signalisation vocale, 4 Ko pour le reste

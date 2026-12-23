@@ -69,6 +69,10 @@ Use HTTPS: the session cookie is marked `Secure` when the proxy sends `X-Forward
 
 Everything is in `./data`: accounts, sessions, saves, scores, contest and log. Back up that folder. Files are written atomically and the previous version of each is kept as `.bak.json`.
 
+## Photo boards
+
+Players hang photos on a cork board on each map and in the casino. Images (JPEG, 90 KB at most) are in `./data/photos`, indexed by `photos.json`. Limits: 12 per board, 3 per player per board, 20 per player. The author, moderators and admins can take a photo down. Photos expire after 60 days.
+
 ## Weekly contest
 
 It runs Monday 00:00 to Sunday 23:59 in `TZ_JEU`. Each player's best fish counts, as a percentage of the species' maximum weight. The top three win in-game money and a trophy. If the server is off at midnight, the week closes at the next start.

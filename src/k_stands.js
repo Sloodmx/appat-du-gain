@@ -53,7 +53,7 @@ function stTick(dt){
       if(u.gold)u.gold.emissiveIntensity=S.own.grelot2?1.5+1.5*Math.sin(clock*14):.15;
       if(Math.random()<dt*5)splash(o.lx,o.lz,.5);
       if(o.ft<=0){
-        if(S.own.treuil&&o.fish.w<byId(RODS,o.rod).kg*.75&&coolerKg()+o.fish.w<=coolerCap()){const f=o.fish;f.o=o.place;S.cooler.push(f);EV('support',{fish:f});const g=S.log[f.sp]||(S.log[f.sp]={n:0,max:0,cm:0});g.n++;if(f.w>g.max){g.max=f.w;g.cm=f.cm}addXp(Math.round(F[f.sp].x*.5));sfx('cash');toast(`Treuil : ${F[f.sp].n}, ${kg(f.w)}, dans la glacière`,3000);save()}
+        if(S.own.treuil&&o.fish.w<byId(RODS,o.rod).kg*.75&&coolerKg()+o.fish.w<=coolerCap()){const f=o.fish;f.o=o.place||S.place;S.cooler.push(f);CPT.prise(f);EV('support',{fish:f});const g=S.log[f.sp]||(S.log[f.sp]={n:0,max:0,cm:0});g.n++;if(f.w>g.max){g.max=f.w;g.cm=f.cm}addXp(Math.round(F[f.sp].x*.5));sfx('cash');toast(`Treuil : ${F[f.sp].n}, ${kg(f.w)}, dans la glacière`,3000);save()}
         else toast(`Le poisson du support ${o.n} s'est décroché.`,2200);
         o.fish=null}
     }else{

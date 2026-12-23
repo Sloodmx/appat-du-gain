@@ -6,7 +6,7 @@ const chSrv=self.PECHE_CHAT||null,chLS='peche-chat-1';
 const chClean=s=>Array.from((typeof s==='string'?s.slice(0,1000):'').normalize('NFC').replace(/[\p{Cc}\p{Cf}\p{Co}\p{Cs}\u2028\u2029]/gu,c=>c==='\u200d'?c:' ').replace(/\p{M}{4,}/gu,'').replace(/\s+/g,' ').trim()).slice(0,200).join('');
 const chNum=(v,a,b,d)=>typeof v==='number'&&v>=a&&v<=b?v:d,chKey=n=>String(n).toLowerCase().slice(0,40);
 const chCfg=(()=>{let o={};try{o=JSON.parse(localStorage.getItem(chLS))||{}}catch(e){}const vol=new Map();if(o.vol&&typeof o.vol==='object')for(const[k,v]of Object.entries(o.vol).slice(0,200))vol.set(chKey(k),chNum(v,0,2,1));
-  return{hide:new Set(Array.isArray(o.hide)?o.hide.slice(0,300).map(chKey):[]),filter:!!o.filter,hud:o.hud!==false,open:!!o.open,near:o.near!==false,master:chNum(o.master,0,2,1),chan:o.chan==='prox'?'prox':'salon',vol}})();
+  return{hide:new Set(Array.isArray(o.hide)?o.hide.slice(0,300).map(chKey):[]),filter:!!o.filter,hud:o.hud!==false,v2:1,open:o.v2?!!o.open:true,near:o.v2?o.near!==false:false,master:chNum(o.master,0,2,1),chan:o.chan==='prox'?'prox':'salon',vol}})();
 function chSave(){try{localStorage.setItem(chLS,JSON.stringify({...chCfg,hide:[...chCfg.hide],vol:Object.fromEntries(chCfg.vol)}))}catch(e){}}
 const chBAD=/(?<!\p{L})(tabarnak|t[aâ]barnac|c[aâ]lisse?|ostie|osti|estie|criss?e?|cibo[iî]re|merde|marde|put(?:ain|e)|encul[ée]e?s?|connard|conne|connasse|salope|b[aâ]tard|fuck(?:er|ing)?|shit|bitch|asshole|cunt)(?!\p{L})/giu;
 const chShow=t=>chCfg.filter?t.replace(chBAD,w=>w[0]+'*'.repeat(w.length-1)):t;
@@ -41,6 +41,7 @@ function chOn(m){
     case'chatdel':{const i=chMsgs.findIndex(q=>q.id===m.id);if(i>=0){chBub.delete(chMsgs[i].from);chMsgs.splice(i,1);chVer++}break}
     case'chatno':chSay(Object.hasOwn(chWhy,m.c)?chWhy[m.c]:'Refusé par le serveur.');if((m.c==='muet'||m.c==='plein')&&chV.on)chVStop();break;
     case'muets':chMuted=ids(m.l);chVer++;chPanel();break;
+    case'relais':chV.rn=chNum(m.n,0,20,0);break;
     case'glace':chV.ice=Array.isArray(m.ice)?m.ice.slice(0,4).filter(o=>o&&typeof o==='object'):[];break;
     case'voix':chV.list=ids(m.l);chVSync();chPanel();break;
     case'rtc':chVSig(m.from,m.d);break;
@@ -59,8 +60,8 @@ const chP=new THREE.Vector3();
 const chNear=(q,d)=>q.s.p===S.place&&!!q.s.in===IN.on&&Math.hypot(q.s.x-(IN.on?IN.x:pl.x),q.s.z-(IN.on?IN.z:pl.z))<d;
 
 /* ---- vocal : maillage WebRTC, la plus petite identité appelle ---- */
-const chV={on:false,busy:false,stream:null,ctx:null,mine:null,list:new Set(),ice:[],peers:new Map(),cut:false,listen:false,talk:false,q:[],qt:0,err:'',tk:0};
-const chVocalWhy=()=>!chSrv?'claude':!self.isSecureContext||!navigator.mediaDevices?'https':!self.RTCPeerConnection?'nav':'';
+const chV={on:false,busy:false,stream:null,ctx:null,mine:null,list:new Set(),ice:[],peers:new Map(),cut:false,listen:false,talk:false,rn:0,q:[],qt:0,err:'',tk:0};
+const chVocalWhy=()=>!chSrv?'claude':!self.isSecureContext||!navigator.mediaDevices?'https':'';
 const chVErr=e=>({NotAllowedError:'Le navigateur a refusé le micro. Autorise-le dans les réglages du site, à côté de l\'adresse, puis réessaie.',NotFoundError:'Aucun micro trouvé. Branche-en un, ou écoute sans micro.',NotReadableError:'Le micro est déjà utilisé par un autre programme.'})[e&&e.name]||'Le micro n\'a pas démarré. Réessaie.';
 async function chVStart(listen){
   if(chV.on||chV.busy||chVocalWhy())return;if(!NET.on||!chSrv.me){chV.err='Connecte-toi à un salon d\'abord.';chPanel();return}
@@ -71,35 +72,50 @@ async function chVStart(listen){
     if(!listen){const s=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});
       if(!chV.busy){s.getTracks().forEach(t=>t.stop());return}
       chV.stream=s;const tr=s.getAudioTracks()[0];tr.enabled=false;tr.onended=()=>{if(chV.stream===s){chVStop();chV.err='Le micro a été débranché.';chPanel()}};
-      const an=chV.ctx.createAnalyser();an.fftSize=512;const src=chV.ctx.createMediaStreamSource(s);src.connect(an);chV.mine={an,src,t:-9}}
+      const an=chV.ctx.createAnalyser();an.fftSize=512;const src=chV.ctx.createMediaStreamSource(s);src.connect(an);chV.mine={an,src,t:-9};chVCapt(src)}
     chV.on=true;chV.listen=!!listen;chV.cut=false;if(!chSrv.send({t:'voix',on:true}))throw Error('ws');
   }catch(e){chVStop();chV.err=e.message==='ws'?'La connexion est coupée. Réessaie.':chVErr(e)}
   chV.busy=false;chPanel();
 }
 function chVStop(){ // coupe tout : pistes, connexions, liste
   const was=chV.on;chV.on=chV.busy=chV.talk=false;chVClose();if(chV.stream){const s=chV.stream;chV.stream=null;s.getTracks().forEach(t=>t.stop())}
-  if(chV.mine){chV.mine.src.disconnect();chV.mine=null}if(was)chSrv.send({t:'voix',on:false});if(chV.ctx)chV.ctx.suspend().catch(()=>{});chPanel();
+  if(chV.mine){chV.mine.src.disconnect();if(chV.mine.pr){chV.mine.pr.onaudioprocess=null;chV.mine.pr.disconnect()}chV.mine=null}if(was)chSrv.send({t:'voix',on:false});if(chV.ctx)chV.ctx.suspend().catch(()=>{});chPanel();
 }
-function chVDrop(p){p.dead=true;chV.peers.delete(p.id);try{p.pc.onicecandidate=p.pc.ontrack=p.pc.onconnectionstatechange=null;p.pc.close()}catch(e){}for(const n of p.nodes)try{n.disconnect()}catch(e){}if(p.el){p.el.srcObject=null;p.el=null}}
+function chVDrop(p){p.dead=true;if(p.rel)chSrv.send({t:'relais',to:p.id,on:false});chV.peers.delete(p.id);if(p.pc)try{p.pc.onicecandidate=p.pc.ontrack=p.pc.onconnectionstatechange=null;p.pc.close()}catch(e){}for(const n of p.nodes)try{n.disconnect()}catch(e){}if(p.el){p.el.srcObject=null;p.el=null}}
 function chVClose(){for(const p of[...chV.peers.values()])chVDrop(p);chV.q.length=0}
 const chVPut=(to,d)=>{if(chV.q.length<400)chV.q.push({t:'rtc',to,d})};
+/* Secours : si la connexion directe entre deux joueurs échoue (pare-feu, VPN, réseau mobile), la voix passe par le serveur.
+   16 kHz, un octet par échantillon (loi mu), seulement quand on parle. */
+const chMu=x=>{const s=x<0?128:0;x=Math.min(32635,Math.abs(x)*32767)+132;let e=7;for(let m=16384;e>0&&!(x&m);m>>=1)e--;return~(s|e<<4|(x>>e+3)&15)&255};
+const chMuT=new Float32Array(256);for(let i=0;i<256;i++){const u=~i&255,e=u>>4&7,v=(((u&15)<<3)+132<<e)-132;chMuT[i]=(u&128?-v:v)/32768}
+function chVCapt(src){const c=chV.ctx,pr=c.createScriptProcessor(2048,1,1),z=c.createGain();z.gain.value=0;let acc=0,n=0,ph=0,out=[];const st=16000/c.sampleRate;
+  pr.onaudioprocess=e=>{if(!chV.on||!chV.talk||!(chV.rn>0)){out=[];return}const d=e.inputBuffer.getChannelData(0);for(let i=0;i<d.length;i++){acc+=d[i];n++;ph+=st;if(ph>=1){ph-=1;out.push(chMu(acc/n));acc=n=0}}while(out.length>=960)chSrv.bin&&chSrv.bin(new Uint8Array(out.splice(0,960)))};
+  src.connect(pr);pr.connect(z);z.connect(c.destination);chV.mine.pr=pr}
+function chVSon(b){ // [longueur de l'identité][identité][son]
+  if(!chV.on||!(b instanceof ArrayBuffer)||b.byteLength<4||b.byteLength>2300)return;const u=new Uint8Array(b),k=u[0];if(k>40||k+1>=u.length)return;const p=chV.peers.get(String.fromCharCode(...u.subarray(1,1+k)));if(!p||!p.rel)return;
+  const c=chV.ctx,s=u.subarray(1+k),B=c.createBuffer(1,s.length,16000),f=B.getChannelData(0);for(let i=0;i<s.length;i++)f[i]=chMuT[s[i]];const now=c.currentTime;if(!(p.nt>now))p.nt=now+.14;else if(p.nt>now+.7)return;const q=c.createBufferSource();q.buffer=B;q.connect(p.inn);q.start(p.nt);p.nt+=B.duration;p.heard=(p.heard||0)+1}
+function chVRelay(p){if(p.rel)return;p.rel=true;if(!p.nodes.length)chVChain(p);chSrv.send({t:'relais',to:p.id,on:true});chVer++}
+if(chSrv)chSrv.son=chVSon;
 function chVPeer(id,n,tries){
   const old=chV.peers.get(id);if(old)chVDrop(old);
-  let pc;try{pc=new RTCPeerConnection({iceServers:chV.ice})}catch(e){pc=new RTCPeerConnection()}
+  let pc;try{pc=new RTCPeerConnection({iceServers:chV.ice})}catch(e){try{pc=new RTCPeerConnection()}catch(x){pc=null}}
   const p={id,n,pc,wait:[],nodes:[],tries:tries||0,born:chNow(),bad:0,t:-9,ok:false,ready:false};chV.peers.set(id,p);
+  if(!pc){chVRelay(p);return p}
   const tr=chV.stream&&chV.stream.getAudioTracks()[0];if(tr)pc.addTrack(tr,chV.stream);else if(chSrv.me<id)pc.addTransceiver('audio',{direction:'recvonly'});
   pc.onicecandidate=e=>{if(e.candidate&&e.candidate.candidate)chVPut(id,{k:'ice',n,c:e.candidate.candidate,mid:e.candidate.sdpMid,li:e.candidate.sdpMLineIndex})};
   pc.ontrack=e=>chVSound(p,e.track);
-  pc.onconnectionstatechange=()=>{const s=pc.connectionState;p.ok=s==='connected';if(p.ok){p.bad=0;p.tries=0}else if(s==='failed')p.bad=1;else if(s==='disconnected')p.bad=chNow()+5;chVer++};
+  pc.onconnectionstatechange=()=>{const s=pc.connectionState;p.ok=s==='connected';if(p.ok){p.bad=0;p.tries=0;if(p.rel){p.rel=false;chSrv.send({t:'relais',to:p.id,on:false})}}else if(s==='failed')p.bad=1;else if(s==='disconnected')p.bad=chNow()+5;chVer++};
   return p;
 }
 function chVSound(p,track){
-  if(p.nodes.length||track.kind!=='audio')return;const c=chV.ctx,s=new MediaStream([track]);p.el=new Audio();p.el.muted=true;p.el.srcObject=s;p.el.play().catch(()=>{}); // Chrome ne remplit la source que si un élément lit le flux
-  const src=c.createMediaStreamSource(s),an=c.createAnalyser(),g=c.createGain(),pn=c.createPanner(),dir=c.createGain(),spa=c.createGain();an.fftSize=512;g.gain.value=0;
+  if(p.src||track.kind!=='audio')return;const c=chV.ctx,s=new MediaStream([track]);p.el=new Audio();p.el.muted=true;p.el.srcObject=s;p.el.play().catch(()=>{}); // Chrome ne remplit la source que si un élément lit le flux
+  if(!p.nodes.length)chVChain(p);p.src=c.createMediaStreamSource(s);p.src.connect(p.inn);p.nodes.push(p.src)}
+function chVChain(p){
+  const c=chV.ctx,src=c.createGain(),an=c.createAnalyser(),g=c.createGain(),pn=c.createPanner(),dir=c.createGain(),spa=c.createGain();an.fftSize=512;g.gain.value=0;
   pn.panningModel='HRTF';pn.distanceModel='linear';pn.refDistance=3;pn.maxDistance=60;pn.rolloffFactor=1;
-  src.connect(an);src.connect(g);g.connect(dir);dir.connect(c.destination);g.connect(pn);pn.connect(spa);spa.connect(c.destination);dir.gain.value=spa.gain.value=0;Object.assign(p,{an,g,pn,dir,spa,nodes:[src,an,g,pn,dir,spa]});
+  src.connect(an);src.connect(g);g.connect(dir);dir.connect(c.destination);g.connect(pn);pn.connect(spa);spa.connect(c.destination);dir.gain.value=spa.gain.value=0;Object.assign(p,{inn:src,an,g,pn,dir,spa,nodes:[src,an,g,pn,dir,spa]});
 }
-async function chVCall(id,tries){const p=chVPeer(id,crypto.getRandomValues(new Uint32Array(1))[0]%1e9,tries);try{const o=await p.pc.createOffer();if(p.dead)return;await p.pc.setLocalDescription(o);if(!p.dead)chVPut(id,{k:'offer',n:p.n,sdp:p.pc.localDescription.sdp})}catch(e){if(!p.dead)p.bad=1}}
+async function chVCall(id,tries){const p=chVPeer(id,crypto.getRandomValues(new Uint32Array(1))[0]%1e9,tries);if(!p.pc)return;try{const o=await p.pc.createOffer();if(p.dead)return;await p.pc.setLocalDescription(o);if(!p.dead)chVPut(id,{k:'offer',n:p.n,sdp:p.pc.localDescription.sdp})}catch(e){if(!p.dead)p.bad=1}}
 function chVSync(){
   const me=chSrv.me;for(const p of[...chV.peers.values()])if(!chV.on||!chV.list.has(p.id))chVDrop(p);
   if(!chV.on||!chV.list.has(me))return;for(const id of chV.list)if(id!==me&&me<id&&!chV.peers.has(id)&&chV.peers.size<7)chVCall(id);
@@ -107,8 +123,8 @@ function chVSync(){
 async function chVSig(id,d){
   if(!chV.on||typeof id!=='string'||!chV.list.has(id)||!d||typeof d!=='object')return;let p=chV.peers.get(id);const first=chSrv.me<id;
   try{
-    if(d.k==='offer'&&!first&&typeof d.sdp==='string'){if(!p&&chV.peers.size>=7)return;p=chVPeer(id,d.n,p?p.tries:0);await p.pc.setRemoteDescription({type:'offer',sdp:d.sdp});if(p.dead)return;const a=await p.pc.createAnswer();if(p.dead)return;await p.pc.setLocalDescription(a);if(p.dead)return;chVPut(id,{k:'answer',n:p.n,sdp:p.pc.localDescription.sdp});await chVIce(p)}
-    else if(d.k==='again'&&first){if(!p||chNow()-p.born>2.5)chVCall(id,p?p.tries+1:0)}
+    if(d.k==='offer'&&!first&&typeof d.sdp==='string'){if(!p&&chV.peers.size>=7)return;p=chVPeer(id,d.n,p?p.tries:0);if(!p.pc)return;await p.pc.setRemoteDescription({type:'offer',sdp:d.sdp});if(p.dead)return;const a=await p.pc.createAnswer();if(p.dead)return;await p.pc.setLocalDescription(a);if(p.dead)return;chVPut(id,{k:'answer',n:p.n,sdp:p.pc.localDescription.sdp});await chVIce(p)}
+    else if(d.k==='again'&&first){if(!p||!p.rel&&chNow()-p.born>2.5)chVCall(id,p?p.tries+1:0)}
     else if(!p||d.n!==p.n)return;
     else if(d.k==='answer'&&first&&p.pc.signalingState==='have-local-offer'){await p.pc.setRemoteDescription({type:'answer',sdp:d.sdp});if(!p.dead)await chVIce(p)}
     else if(d.k==='ice'){const c={candidate:String(d.c),sdpMid:String(d.mid),sdpMLineIndex:d.li|0};if(p.ready)await p.pc.addIceCandidate(c).catch(()=>{});else if(p.wait.length<60)p.wait.push(c)}
@@ -134,6 +150,7 @@ function chVTick(){
     if(p.g){const vol=hid?0:(chCfg.vol.get(k)??1)*chCfg.master,near=q&&chNear(q,60);chAt(p.g.gain,vol,ct);chAt(p.dir.gain,chCfg.near?0:1,ct);chAt(p.spa.gain,chCfg.near&&near?1:0,ct);
       if(near){const o=q.pose||q.s;if(p.pn.positionX){chAt(p.pn.positionX,o.x,ct);chAt(p.pn.positionY,(o.y||0)+1.6,ct);chAt(p.pn.positionZ,o.z,ct)}else p.pn.setPosition(o.x,(o.y||0)+1.6,o.z)}
       if(!hid&&(near||!chCfg.near)&&chLoud(p.an))p.t=t}
+    if(!p.ok&&!p.rel&&(t-p.born>5||p.tries>0||p.bad===1))chVRelay(p);if(p.rel){if(t-p.born>90&&chSrv.me<p.id&&p.pc)chVCall(p.id,1);continue}
     const late=!p.ok&&t-p.born>15;
     if((p.bad&&t>p.bad||late)&&t-p.born>Math.min(20,2+p.tries*4)){if(chSrv.me<p.id)chVCall(p.id,p.tries+1);else{p.born=t;p.tries++;p.bad=0;chVPut(p.id,{k:'again',n:p.n})}}
   }
@@ -230,9 +247,9 @@ function chVVoc(){
   const slider=(k,val,t)=>`<input type="range" min="0" max="200" step="5" value="${Math.round(val*100)}" data-chv="${ntEsc(k)}" aria-label="${ntEsc(t)}">`;
   return `${err}${v.on?`<div class="row" style="margin-bottom:14px">${v.listen?'':chB('cut','',v.cut?'Rétablir le micro':'Couper le micro',v.cut)}${chB('stop','','Quitter le vocal')}</div>
 ${v.listen?'<p style="margin-bottom:12px">Tu écoutes sans micro. Quitte puis active le micro pour parler.</p>':`<h3 class="sec">Façon de parler</h3><div class="row seg" style="margin-bottom:14px">${chB('ptt','','Appuyer pour parler ('+ntEsc(kl('KeyZ'))+')',0,!chCfg.open)}${chB('open','','Micro ouvert',0,chCfg.open)}</div>`}`
-  :`<p style="margin-bottom:12px">Le son va directement d'un joueur à l'autre : les participants du vocal peuvent donc voir l'adresse IP des autres. N'active le vocal qu'avec des gens de confiance.</p><div class="row" style="margin-bottom:14px">${v.busy?'<p role="status">Le navigateur te demande la permission.</p>':chB('mic','','Activer le micro',1)+chB('ecoute','','Écouter sans micro')}</div>`}
+  :`<p style="margin-bottom:12px">Le son va directement d'un joueur à l'autre, ou passe par le serveur si la connexion directe est bloquée. Les participants peuvent donc voir l'adresse IP des autres. N'active le vocal qu'avec des gens de confiance.</p><div class="row" style="margin-bottom:14px">${v.busy?'<p role="status">Le navigateur te demande la permission.</p>':chB('mic','','Activer le micro',1)+chB('ecoute','','Écouter sans micro')}</div>`}
 <h3 class="sec">Entendre</h3><div class="row seg">${chB('near','','Selon la distance',0,chCfg.near)}${chB('all','','Salon entier',0,!chCfg.near)}</div><label class="chr">Volume des voix ${slider('*',chCfg.master,'Volume des voix')}</label>
-<h3 class="sec">Dans le vocal, ${v.list.size} sur 8</h3>${v.on?`<ul class="chv"><li data-chw="${ntEsc(me)}"><div><b>${ntEsc(chMyName())} (toi)</b><span></span></div></li>${list.map(id=>{const n=chName(id),k=chKey(n);return `<li data-chw="${ntEsc(id)}"><div><b>${ntEsc(n)}</b><span></span></div><label>Volume ${slider(k,chCfg.vol.get(k)??1,'Volume de '+n)}</label>${chB(chCfg.hide.has(k)?'show':'hide',k,chCfg.hide.has(k)?'Réafficher':'Masquer')}${mod?chB('mute',id,'Rendre muet'):''}</li>`}).join('')}</ul>`:`<p>${list.length?ntEsc(list.map(chName).join(', ')):'Personne pour le moment.'}</p>`}
+<h3 class="sec">Dans le vocal, ${v.list.size} sur 8</h3>${v.on?`${v.listen?'':'<div style="margin-bottom:12px"><b>Ton micro</b><div class="bar" style="width:220px;height:12px;background:#0b2f3626;border-radius:6px;overflow:hidden"><i id="chlev" style="display:block;height:100%;width:0;background:#0a7050"></i></div><small>La barre doit bouger quand tu parles.</small></div>'}<ul class="chv"><li data-chw="${ntEsc(me)}"><div><b>${ntEsc(chMyName())} (toi)</b><span></span></div></li>${list.map(id=>{const n=chName(id),k=chKey(n);return `<li data-chw="${ntEsc(id)}"><div><b>${ntEsc(n)}</b><span></span></div><label>Volume ${slider(k,chCfg.vol.get(k)??1,'Volume de '+n)}</label>${chB(chCfg.hide.has(k)?'show':'hide',k,chCfg.hide.has(k)?'Réafficher':'Masquer')}${mod?chB('mute',id,'Rendre muet'):''}</li>`}).join('')}</ul>`:`<p>${list.length?ntEsc(list.map(chName).join(', ')):'Personne pour le moment.'}</p>`}
 ${mod&&chMuted.size?`<h3 class="sec">Joueurs muets</h3><div class="row">${[...chMuted].filter(i=>i!==me).map(i=>chB('unmute',i,'Rendre la parole à '+ntEsc(chName(i)))).join('')}</div>`:''}`;
 }
 const chRole={admin:'admin',moderateur:'modérateur'};
@@ -249,7 +266,8 @@ function chFill(l){ // le texte des autres entre seulement par textContent
 function chLive(){ // appelé pendant que le panneau est ouvert
   if(!panelOpen||tab!=='amis')return;const l=$('chlist');if(l&&l.dataset.v!==chVer+'/'+chPick)chFill(l);
   const i=$('chin');if(i&&!i.chOk){i.chOk=1;i.value=chDraft}
-  if(chSub==='vocal')for(const e of document.querySelectorAll('[data-chw]')){const id=e.dataset.chw,p=chV.peers.get(id),t=chMuted.has(id)?'Rendu muet':chTalks(id)?'Parle':id===chMyId()?(chV.listen?'Écoute':chV.cut?'Micro coupé':'Silencieux'):!p||!p.ok?(p&&p.tries>2?'Connexion difficile, nouvel essai':'Connexion'):'Silencieux',s=e.querySelector('span');if(s&&s.textContent!==t)s.textContent=t}
+  const lv=$('chlev');if(lv&&chV.mine){chV.mine.an.getFloatTimeDomainData(chBuf);let s=0;for(let i=0;i<512;i+=2)s+=chBuf[i]*chBuf[i];lv.style.width=Math.min(100,Math.sqrt(s/256)*420)+'%'}
+  if(chSub==='vocal')for(const e of document.querySelectorAll('[data-chw]')){const id=e.dataset.chw,p=chV.peers.get(id),t=chMuted.has(id)?'Rendu muet':chTalks(id)?'Parle':id===chMyId()?(chV.listen?'Écoute':chV.cut?'Micro coupé':'Silencieux'):!p||!p.ok&&!p.rel?'Connexion':p.rel?'Prêt, par le serveur':'Prêt, en direct',s=e.querySelector('span');if(s&&s.textContent!==t)s.textContent=t}
 }
 document.addEventListener('input',e=>{const t=e.target;if(t.id==='chin')chDraft=t.value;else if(t.dataset&&t.dataset.chv){const v=clamp(+t.value/100,0,2);if(t.dataset.chv==='*')chCfg.master=v;else chCfg.vol.set(t.dataset.chv,v);chSave()}});
 document.addEventListener('submit',e=>{if(e.target.id!=='chform')return;e.preventDefault();const i=$('chin');if(chSend(i.value,chCfg.chan)){i.value=chDraft='';const n=$('chnote');chNote='';if(n)n.textContent=''}i.focus()});

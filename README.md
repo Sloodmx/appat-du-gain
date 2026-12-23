@@ -6,7 +6,7 @@ A 3D first-person fishing game that runs in the browser, with online multiplayer
 
 ## Text and voice chat
 
-Text chat is relayed by the server and kept in memory only (last 50 messages per room). Voice is peer to peer (WebRTC), so people in the voice channel can see each other's IP address. The microphone needs HTTPS.
+Text chat is relayed by the server and kept in memory only (last 50 messages per room). Voice is peer to peer (WebRTC), so people in the voice channel can see each other's IP address. When a direct connection fails, the server relays the audio over the existing WebSocket (about 16 KB/s per speaker and listener) and never records it. The microphone needs HTTPS.
 
 | Variable | Default | Purpose |
 |---|---|---|

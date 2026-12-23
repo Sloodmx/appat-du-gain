@@ -50,10 +50,10 @@ const PAD={on:false,kind:'xbox',move:{x:0,y:0},throttle:0,fast:false,
     }else if(gpCast){gpCast=false;release();self.padReel=null}
     if(hit(12))adjust(1);if(hit(13))adjust(-1);if(hit(14))G.nextLure(-1);if(hit(15))G.nextLure(1);
     gpRep=(now[12]||now[13])?gpRep+dt:0;if(gpRep>.45){gpRep=.33;adjust(now[12]?1:-1)}
-    if(hit(2))useKey();if(hit(3))boatKey();if(hit(4))vehKey();
+    if(hit(2))useKey();if(hit(3))boatKey();if(hit(4))S.boat?bkCru():vehKey();
     if(hit(1)){if(FS.st==='water'||FS.st==='fight'||FS.st==='fly')quickBack();else if(G.ride)G.unboard();else if(drive)vehKey()}
     if(hit(9))openT('sac');if(hit(8))openT('map');
-    if(typeof NET!=='undefined'){if(hit(11))NET.talk(true);if(hit(10)&&(G.ride||NET.askFrom))NET.helm()}
+    if(typeof NET!=='undefined'){if(hit(11))NET.talk(true);if(hit(10)){if(G.ride||NET.askFrom)NET.helm();else if(S.boat)stPlace();else bkCrouch()}}
     gpFeel(dt);
   },
   view(){const h=PAD.hint,R=[['Stick gauche','Marcher, naviguer, diriger'],['Stick droit','Regarder'],[h('cast'),'Tenir pour charger, relâcher pour lancer, puis mouliner. Plus tu appuies, plus tu moulines vite.'],[h('strike')+' ou '+h('brake'),'Ferrer. '+h('brake')+' freine en véhicule, '+h('cast')+' accélère.'],['Croix haut et bas','Frein du moulinet pendant le combat, profondeur du flotteur sinon'],['Croix gauche et droite','Changer de leurre'],[h('use'),'Parler, interagir'],[h('boat'),'Embarquer ou débarquer'],[h('veh'),'Prendre ou laisser un véhicule'],[h('back'),'Descendre, fermer'],[h('fast'),'Mouliner plus vite, courir'],[h('shop')+' / '+h('map'),'Boutique / carte'],['Clic du stick droit','Phrases rapides'],['Clic du stick gauche','Demander ou donner la barre']];

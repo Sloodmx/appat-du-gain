@@ -2,7 +2,7 @@
    Règle de sûreté : mise retirée et sauvegardée, puis tirage et règlement dans le même appel.
    L'animation ne fait que montrer un résultat déjà réglé. Seul le blackjack dure : il vit dans S.cs.bj. */
 const csMult=f=>Math.min(32,Math.max(1,+f.m||1));
-function fishVal(f){return Math.round(price(f.sp,f.w)*csMult(f)*(f.ou&&OUTF[f.ou]?OUTF[f.ou].mul:1))}
+function fishVal(f){return Math.round((price(f.sp,f.w)+prime(f))*csMult(f)*(f.ou&&OUTF[f.ou]?OUTF[f.ou].mul:1))}
 const csRnd=n=>{const a=new Uint32Array(1),lim=Math.floor(4294967296/n)*n;do crypto.getRandomValues(a);while(a[0]>=lim);return a[0]%n};
 const csMax=()=>Math.round(100*S.lv**1.7/50)*50;
 const csNew=()=>({day:S.day,net:0,shoe:'6'.repeat(52),bj:null});

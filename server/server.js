@@ -340,7 +340,8 @@ server.on('upgrade', (req, sock, head) => {
   wss.handleUpgrade(req, sock, head, ws => {
     ws.uid = a.u.id; ws.sh = a.h; ws.id = (++seq).toString(36).padStart(6, '0') + crypto.randomBytes(3).toString('hex'); ws.room = null; ws.state = null; ws.alive = true; ws.tokens = 60; ws.last = Date.now();
     ws.on('pong', () => { ws.alive = true; }); ws.on('error', () => { }); ws.on('close', () => leave(ws));
-    ws.on('message', raw => {
+    ws.on('message', (raw, bin) => {
+      if (bin) return son(ws, raw);
       const t = Date.now(); ws.tokens = Math.min(60, ws.tokens + (t - ws.last) * .03); ws.last = t; if (--ws.tokens < 0) return ws.tokens < -200 ? ws.close(1008) : undefined;
       let m; try { m = JSON.parse(raw); } catch { return; } if (!isObj(m) || ws.readyState !== 1) return;
       if (raw.length > 4096 && m.t !== 'rtc') return ws.close(1009);
@@ -351,7 +352,7 @@ server.on('upgrade', (req, sock, head) => {
   });
 });
 const say = (ws, o) => { if (ws.readyState === 1 && ws.bufferedAmount < 262144) ws.send(typeof o === 'string' ? o : JSON.stringify(o)); };
-function leave(ws) { const r = rooms.get(ws.room); if (!r) return; r.delete(ws); if (ws.voix) { ws.voix = false; voixList(r); } r.dirty = true; if (!r.size) rooms.delete(ws.room); ws.room = null; }
+function leave(ws) { const r = rooms.get(ws.room); if (!r) return; r.delete(ws); if (ws.voix) { ws.voix = false; voixList(r); } ws.rel = null; r.dirty = true; if (!r.size) rooms.delete(ws.room); ws.room = null; }
 /* ---- chat écrit : en mémoire seulement, 50 messages par salon, jamais sur disque ---- */
 const STUN = E.STUN_URL === undefined ? 'stun:stun.l.google.com:19302' : E.STUN_URL, TURN = E.TURN_URL || '', TSEC = E.TURN_SECRET || '', MAX_VOIX = Math.min(8, int(E.MAX_VOCAL, 8));
 if (TURN && !TSEC) console.error('TURN_URL sans TURN_SECRET : relais TURN ignoré.');
@@ -366,7 +367,13 @@ const cast = (r, o) => { const t = JSON.stringify(o); for (const w of r) say(w, 
 const inRoom = (r, id) => { if (typeof id === 'string') for (const w of r) if (w.id === id) return w; return null; };
 let mseq = 0;
 function muets(r) { cast(r, { t: 'muets', l: [...r].filter(w => isMuted(w.uid)).map(w => w.id) }); }
-function voixList(r) { const l = [...r].filter(w => w.voix).map(w => w.id); for (const w of r) say(w, { t: 'voix', l }); }
+// voix relayée : seulement vers les joueurs du vocal qui l'ont demandée, jamais enregistrée
+function son(ws, raw) {
+  const r = rooms.get(ws.room); if (!r || !ws.voix || !ws.rel || !ws.rel.size || raw.length > 2048 || isMuted(ws.uid) || !take('s' + ws.uid, 64000, 24000, raw.length)) return;
+  const f = Buffer.concat([Buffer.from([ws.id.length]), Buffer.from(ws.id), raw]); for (const w of r) if (w.voix && ws.rel.has(w.id) && w.readyState === 1 && w.bufferedAmount < 65536) w.send(f, { binary: true });
+}
+function voixList(r) {
+  const on = new Set([...r].filter(w => w.voix).map(w => w.id)); for (const w of r) if (w.rel) { const n = w.rel.size; for (const id of w.rel) if (!w.voix || !on.has(id)) w.rel.delete(id); if (n !== w.rel.size) say(w, { t: 'relais', n: w.rel.size }); } const l = [...r].filter(w => w.voix).map(w => w.id); for (const w of r) say(w, { t: 'voix', l }); }
 function chatHello(ws) { const r = rooms.get(ws.room); say(ws, { t: 'hist', l: (r.hist || []).filter(q => q.c === 'salon').map(({ uid, ...q }) => q) }); muets(r); voixList(r); }
 function ice(uid) {
   const l = []; if (STUN) l.push({ urls: STUN.split(',').map(s => s.trim()) });
@@ -391,7 +398,8 @@ const CHAT = {
     const min = Number.isFinite(m.min) ? Math.min(43200, Math.max(0, m.min)) : 60; if (min) x.muet = now() + min * 6e4; else delete x.muet; comptes.save(); audit(u.nom, min ? 'muet' : 'parole redonnée', x.nom, min ? min + ' min' : '');
     if (min) { for (const [, q] of rooms) for (const y of q) if (y.uid === w.uid && y.voix) { y.voix = false; voixList(q); } } muets(r); say(w, { t: 'chatno', c: min ? 'muet' : 'parole' });
   },
-  /* ---- vocal : le serveur ne fait que transmettre la signalisation, jamais le son ---- */
+  /* ---- vocal : signalisation entre joueurs, et relais du son quand la connexion directe est bloquée ---- */
+  relais(ws, m, r) { const w = inRoom(r, m.to); if (!w || w === ws || !w.voix || !ws.voix || !take('q' + ws.uid, 30, .5)) return; w.rel = w.rel || new Set(); if (m.on === true) w.rel.add(ws.id); else w.rel.delete(ws.id); say(w, { t: 'relais', n: w.rel.size }); },
   voix(ws, m, r) {
     if (m.on !== true) { if (ws.voix) { ws.voix = false; voixList(r); } return; }
     if (isMuted(ws.uid)) return say(ws, { t: 'chatno', c: 'muet' }); if (!ws.voix && [...r].filter(w => w.voix).length >= MAX_VOIX) return say(ws, { t: 'chatno', c: 'plein' });

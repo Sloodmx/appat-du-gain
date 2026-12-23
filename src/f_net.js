@@ -25,6 +25,8 @@ function ntClean(o){ // null si l'état est inutilisable
   s.pb=ntVeh(o.pb,BOATS);s.pv=ntVeh(o.pv,VEHICLES);s.sp=[];
   if(Array.isArray(o.sp))for(const a of o.sp.slice(0,4))if(Array.isArray(a)){const n=[ntNum(a[0],-3e3,3e3),ntNum(a[1],-30,600),ntNum(a[2],-3e3,3e3),ntNum(a[3],-1e5,1e5),ntNum(a[4],-3e3,3e3),ntNum(a[5],-3e3,3e3)];if(!n.includes(null))s.sp.push([...n,a[6]===1?1:0,byId(RODS,a[7])?a[7]:'r0'])}
   s.ev=Array.isArray(o.ev)&&ntInt(o.ev[0],0,1e6)!==null&&typeof o.ev[1]==='string'?[o.ev[0],chClean(o.ev[1]).slice(0,110)]:null;
+  s.rd=byId(RODS,o.rd)?o.rd:'r0';s.re=byId(REELS,o.re)?o.re:'m0';s.lu=typeof o.lu==='string'&&Object.hasOwn(L,o.lu)?o.lu:'ver';
+  s.dk=Array.isArray(o.dk)&&[0,1,2].every(i=>ntNum(o.dk[i],-60,60)!==null)?o.dk.slice(0,3):null;s.tr=[];if(Array.isArray(o.tr))for(const a of o.tr.slice(0,6))if(Array.isArray(a)&&ntInt(a[0],0,5)!==null&&byId(RODS,a[1]))s.tr.push([a[0],a[1],a[2]===1?1:0,ntNum(a[3],5,80)??25]);
   s.tl=typeof o.tl==='string'?o.tl.slice(0,20):null;s.xm={};if(o.xm&&typeof o.xm==='object')for(const m of MODS)if(m.netClean&&Object.hasOwn(o.xm,m.id)){let v=null;try{v=m.netClean(o.xm[m.id])}catch(e){}if(v!=null)s.xm[m.id]=v}
   return s;
 }
@@ -88,7 +90,7 @@ function ntSend(){
   const t=ntNow();if(!ntRoom||!NET.on||!NET.me||t-ntSentT<.1)return;let g;try{g=G.net()}catch(e){return}if(!g)return;
   const r=(v,k)=>Math.round((+v||0)*k)/k,en=a=>a?[a[0],r(a[1],100),r(a[2],100),r(a[3],1000),r(a[4],10)]:null;
   const s={n:ntCfg.n,look:ntCfg.look,p:g.p,x:r(g.x,100),y:r(g.y,100),z:r(g.z,100),w:r(g.w,50),st:g.st||'idle',b:en(g.b),v:en(g.v),r:g.r||null,s:g.r?NET.seat:0,l:g.l?g.l.map(v=>r(v,20)):null,c:g.c||null,q:ntMine.q,ask:ntMine.ask,give:ntMine.give,took:ntMine.took,
-    in:g.in?1:0,m:CHAT.out(),pb:en(g.pb),pv:en(g.pv),sp:g.sp,ev:anLast||undefined,tl:TOOL.cur||undefined,xm:ntX(),t:ntHost()===NET.me?[g.d,r(g.h,20),g.we]:null};
+    in:g.in?1:0,m:CHAT.out(),pb:en(g.pb),pv:en(g.pv),sp:g.sp,ev:anLast||undefined,tl:TOOL.cur||undefined,xm:ntX(),rd:g.rd,re:g.re,lu:g.lu,dk:g.dk,tr:g.tr&&g.tr.length?g.tr:undefined,t:ntHost()===NET.me?[g.d,r(g.h,20),g.we]:null};
   const j=JSON.stringify(s);if(j===ntSent&&!((ntMine.ask||ntMine.give)&&t-ntSentT>.35))return;ntSent=j;ntSentT=t;
   ntRoom.presence(s).catch(()=>{ntSent=''});
 }
@@ -102,11 +104,37 @@ function ntTag(sp,n,say){const c=document.createElement('canvas'),k=c.getContext
   if(say){k.fillStyle='#ffffffee';k.beginPath();k.roundRect?k.roundRect(16,4,480,70,18):k.rect(16,4,480,70);k.fill();k.fillStyle='#0b2f36';k.font='700 38px Barlow,sans-serif';k.fillText(say,256,52,450)}
   w(n,130,"700 50px 'Barlow Condensed',Arial,sans-serif",490);
   const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;if(sp.material.map)sp.material.map.dispose();sp.material.map=t;sp.material.needsUpdate=true}
+// canne complète d'un ami : poignée, moulinet, brin qui plie, anneaux, et le leurre qu'il a vraiment choisi
+function ntRodMk(rod,reel){const g=new THREE.Group(),m=rodMats(rod),cy=(a,b,h,mt,y,p)=>{const q=new THREE.Mesh(new THREE.CylinderGeometry(a,b,h,10),mt);q.position.y=y;p.add(q);return q};
+  cy(.019,.022,.26,m.handle,-.17,g);cy(.014,.014,.14,m.metal,.02,g);cy(.017,.02,.2,m.handle,.18,g);cy(.024,.024,.025,m.metal,-.31,g);
+  let r=null;try{r=reelMesh(reel);r.position.set(0,.02,-.065);r.scale.setScalar(1);g.add(r)}catch(e){}
+  const J=[];let p=g,y=.28;for(let i=0;i<5;i++){const j=new THREE.Group();j.position.y=y;p.add(j);const a=.0125*(1-i/5.6)+.0015,b=.0125*(1-(i+1)/5.6)+.0015;cy(b,a,.43,m.blank,.215,j);const t=new THREE.Mesh(new THREE.TorusGeometry(.017-.0022*i,.0025,5,12),m.metal);t.position.set(0,.42,-.016);t.rotation.x=Math.PI/2;j.add(t);J.push(j);p=j;y=.43}
+  const end=new THREE.Object3D();end.position.y=.43;p.add(end);g.userData={J,end,reel:r};return g}
+function ntHand(v){if(v.hand===undefined){v.hand=null;v.av.traverse(o=>{if(!v.hand&&o.isBone&&/^Hand[._]?R$/i.test(o.name))v.hand=o});}return v.hand}
+function ntRodPose(v,s,o,p,yaw,t,dt,fish){ // tient la canne dans la main, plie vers le poisson, laisse pendre le leurre
+  const k=s.rd+'/'+s.re;if(v.rk!==k){v.rk=k;if(v.rod){v.g.remove(v.rod);v.rod.traverse(q=>q.geometry&&q.geometry.dispose())}v.rod=ntRodMk(s.rd,s.re);v.g.add(v.rod)}
+  if(v.lk!==s.lu){v.lk=s.lu;if(v.lur){v.g.remove(v.lur)}v.lur=lureMesh(s.lu);v.g.add(v.lur)}
+  const sn=Math.sin(yaw),cs=Math.cos(yaw),h=ntHand(v),R=v.rod;v.rod.visible=v.lur.visible=v.line.visible=true;
+  const fx=-sn,fz=-cs,rx=cs,rz=-sn;R.position.set(p.x+rx*.2+fx*.36,p.y+1.08,p.z+rz*.2+fz*.36);if(h){v.av.updateMatrixWorld();const w=h.getWorldPosition(ntQ),d=w.distanceTo(R.position);if(d<.9)R.position.set(w.x+fx*.1-rx*.02,w.y-.02,w.z+fz*.1-rz*.02)}
+  const up=s.st==='fight'?1.15+Math.sin(t*2.3)*.06:s.st==='charge'?2.3:s.st==='fly'?.6:s.st==='water'?.62:.95;v.ru=v.ru===undefined?up:v.ru+(up-v.ru)*Math.min(1,dt*9);
+  let a=yaw;if(o.l&&fish){const w=Math.atan2(-(o.l[0]-R.position.x),-(o.l[2]-R.position.z)),d=Math.atan2(Math.sin(w-yaw),Math.cos(w-yaw));a=yaw+Math.max(-1.1,Math.min(1.1,d))}
+  R.rotation.set(v.ru-Math.PI/2,a,0,'YXZ');const bd=s.st==='fight'?.2+.05*Math.sin(t*9):s.st==='water'?.03:.012;v.rb=v.rb===undefined?bd:v.rb+(bd-v.rb)*Math.min(1,dt*8);R.userData.J.forEach((j,i)=>j.rotation.x=-v.rb*(.5+i*.32));
+  if(R.userData.reel&&R.userData.reel.userData.handle&&s.st==='fight')R.userData.reel.userData.handle.rotation.x+=dt*8;
+  R.updateMatrixWorld(true);const tip=R.userData.end.getWorldPosition(ntQ),A=v.line.geometry.attributes.position.array,out=!!(o.l&&fish),fl=out&&s.st!=='fight'&&L[s.lu].m==='flotteur';
+  let ex=tip.x+Math.sin(t*1.7)*.03,ey=tip.y-.5,ez=tip.z+Math.cos(t*1.4)*.03,sg=0;if(out){ex=o.l[0];ez=o.l[2];ey=s.st==='fly'?o.l[1]:Math.max(o.l[1],.03);sg=s.st==='fight'?.02:.07}
+  const D=Math.hypot(ex-tip.x,ez-tip.z);for(let i=0;i<12;i++){const k=i/11;A[i*3]=tip.x+(ex-tip.x)*k;A[i*3+1]=out?Math.max(tip.y+(ey-tip.y)*k-D*sg*2*k*(1-k),Math.min(ey,.02)):tip.y+(ey-tip.y)*k;A[i*3+2]=tip.z+(ez-tip.z)*k}v.line.geometry.attributes.position.needsUpdate=true;
+  const far=Math.min(3,1+W.cam.position.distanceTo(R.position)*.04);v.lur.visible=s.st!=='fight'&&!(fl);v.lur.position.set(ex,out&&s.st==='water'?Math.max(-.25,Math.min(o.l[1],0)):ey,ez);v.lur.scale.setScalar(out?far*1.4:1.25);v.lur.rotation.y=out?Math.atan2(tip.x-ex,tip.z-ez):t*.4;
+  v.bob.visible=fl;if(fl){v.bob.position.set(ex,ey+Math.sin(t*2+ex)*.02,ez);v.bob.scale.setScalar(far*.6)}
+  if(s.st==='fight'&&Math.random()<dt*3)ring(ex,ez,1)}
+function ntRodHide(v){if(v.rod)v.rod.visible=false;if(v.lur)v.lur.visible=false;v.line.visible=v.bob.visible=false}
+// cannes à la traîne sur le bateau d'un ami
+function ntTroll(v,s,id){const k=v.eng?s.tr.map(a=>a.join()).join('|'):'';if(v.trk===k)return;v.trk=k;if(v.trg){v.trg.parent&&v.trg.parent.remove(v.trg);v.trg.traverse(o=>o.geometry&&o.geometry.dispose());v.trg=null}if(!k)return;
+  const G0=v.trg=new THREE.Group();v.eng.add(G0);for(const[i,rod,f,len]of s.tr){const h=bkHold(id,i),m=stModel(rod,0,{k:'porte1',t:0,g:0});m.position.set(h[0],h[1]-.86,h[2]);m.rotation.y=h[3];G0.add(m);if(f)m.userData.arm.rotation.x=-1.25;G0.updateMatrixWorld(true);const e=v.eng.worldToLocal(m.userData.end.getWorldPosition(new V3())),l=new THREE.Line(new THREE.BufferGeometry().setFromPoints([e,new V3(h[0]*1.6,.02,h[2]+len)]),ntLineM);l.frustumCulled=false;G0.add(l)}}
 function ntView(q){
   const g=new THREE.Group(),v={g,look:-1,av:null,eng:null,ek:'',tk:'',anim:''};
-  v.rod=new THREE.Mesh(ntRodG,ntRodM);v.rod.castShadow=false;v.line=new THREE.Line(new THREE.BufferGeometry().setAttribute('position',new THREE.BufferAttribute(new Float32Array(36),3)),ntLineM);v.line.frustumCulled=false;
+  v.line=new THREE.Line(new THREE.BufferGeometry().setAttribute('position',new THREE.BufferAttribute(new Float32Array(36),3)),ntLineM);v.line.frustumCulled=false;
   v.bob=new THREE.Mesh(ntBobG,ntBobM);v.tag=new THREE.Sprite(new THREE.SpriteMaterial({transparent:true,depthWrite:false,fog:false}));v.tag.scale.set(1.6,.5,1);
-  g.add(v.rod,v.line,v.bob,v.tag);W.scene.add(g);return q.view=v}
+  g.add(v.line,v.bob,v.tag);W.scene.add(g);return q.view=v}
 // ce que l'ami a laissé sur la carte : bateau au quai, véhicule garé, cannes sur support
 function ntStuffOff(q){const u=q.stuff;if(!u)return;q.stuff=null;for(const k in u)ntFree(u[k].m)}
 function ntStuff(q,t){
@@ -124,10 +152,11 @@ function ntStand(a,kit){/*OB:modele*/const g=new THREE.Group(),top=stModel(a[7],
 const ntP=new THREE.Vector3(),ntQ=new THREE.Vector3(),ntE=new THREE.Euler();
 const ntSeats=(kind,id,eng)=>{let a=null;try{a=kind==='b'?boatSeats(id):eng&&eng.userData.seats}catch(e){}return Array.isArray(a)&&a.length?a:[[0,.2,.3,0]]};
 function ntFeet(eng,kind,id,seat,out){const a=ntSeats(kind,id,eng),s=a[Math.min(seat,a.length-1)];eng.updateMatrixWorld(true);return eng.localToWorld(out.set(s[0],s[1],s[2]))}
+const ntDkW=(v,s,t)=>{const k=s.dk.join();if(v.dkk!==k){v.dkk=k;v.dkt=t}return t-v.dkt<.35};
 function ntDraw(q,dt,t){
   const v=q.view||ntView(q),s=q.s,o=ntPose(q);if(!o)return;q.pose=o;
   {const sc=s.in?IN.scene:W.scene;if(!sc||s.in!==IN.on){v.g.visible=false;if(v.eng)v.eng.visible=false;v.lx=undefined;return}v.g.visible=true;if(v.eng)v.eng.visible=true;if(v.g.parent!==sc)sc.add(v.g)}
-  if(v.look!==s.look){v.look=s.look;if(v.av)v.g.remove(v.av);try{v.av=avatarMesh(s.look)}catch(e){v.av=new THREE.Mesh(new THREE.CapsuleGeometry(.25,1.1,4,10).translate(0,.8,0),ntBobM)}v.g.add(v.av);v.anim=''}
+  if(v.look!==s.look){v.look=s.look;if(v.av)v.g.remove(v.av);try{v.hand=undefined;v.av=avatarMesh(s.look)}catch(e){v.av=new THREE.Mesh(new THREE.CapsuleGeometry(.25,1.1,4,10).translate(0,.8,0),ntBobM)}v.g.add(v.av);v.anim=''}
   const e=o.e,kind=s.b?'b':s.v?'v':'',ek=e?kind+e[0]:'';
   if(v.ek!==ek){ntFree(v.eng);v.eng=null;v.ek=ek;if(ek)try{v.eng=kind==='b'?boatMesh(e[0]):vehicleMesh(e[0]);modAll('dress',v.eng,kind==='b'?'boat':'veh',e[0],q);W.scene.add(v.eng)}catch(x){v.eng=null}}
   if(v.eng){const m=v.eng;m.rotation.order='YXZ';
@@ -138,24 +167,17 @@ function ntDraw(q,dt,t){
       const r=o.e[4]*dt/.35;(m.userData.wheels||[]).forEach(w=>w.rotation.x-=r)}}
   // où se tient l'ami : siège de pilote, siège de passager ou sol
   const p=ntP.set(o.x,o.y,o.z);let yaw=o.w,ride=null;
-  if(v.eng)ntFeet(v.eng,kind,e[0],0,p);
-  else if(s.r){const h=ntDriver(s.r);if(h&&h.id===NET.me){let w=null;try{w=G.seatWorld&&G.seatWorld(s.s)}catch(x){}if(w)p.set(w.x,w.y,w.z)}
-    else if(h&&h.q&&h.q.view&&h.q.view.eng)ntFeet(h.q.view.eng,h.q.s.b?'b':'v',(h.q.s.b||h.q.s.v)[0],s.s,p);ride=1}
+  ntTroll(v,s,e&&e[0]);
+  if(v.eng&&s.dk&&kind==='b'){v.eng.updateMatrixWorld(true);v.eng.localToWorld(p.set(...s.dk))}
+  else if(v.eng)ntFeet(v.eng,kind,e[0],0,p);
+  else if(s.r){const h=ntDriver(s.r);if(h&&h.id===NET.me){let w=null;try{w=G.seatWorld&&G.seatWorld(s.s)}catch(x){}if(s.dk&&bt.g&&S.boat){bt.g.updateMatrixWorld();bt.g.localToWorld(p.set(...s.dk))}else if(w)p.set(w.x,w.y,w.z)}
+    else if(h&&h.q&&h.q.view&&h.q.view.eng&&s.dk){h.q.view.eng.updateMatrixWorld();h.q.view.eng.localToWorld(p.set(...s.dk))}else if(h&&h.q&&h.q.view&&h.q.view.eng)ntFeet(h.q.view.eng,h.q.s.b?'b':'v',(h.q.s.b||h.q.s.v)[0],s.s,p);ride=1}
   const seated=kind==='v';if(seated)yaw=e[3];
   v.sp=v.sp||0;if(v.lx!==undefined)v.sp+=(Math.min(9,Math.hypot(p.x-v.lx,p.z-v.lz)/Math.max(dt,.001))-v.sp)*Math.min(1,dt*7);v.lx=p.x;v.lz=p.z;
   if(v.av){v.av.position.copy(p);v.av.rotation.y=yaw;
-    const fish=s.st==='water'||s.st==='fight'||s.st==='fly',an=/*NR:ami*/s.xm&&s.xm.noir&&s.xm.noir.c&&!v.eng?(v.sp>.3?'accroupi2':'accroupi'):s.st==='catch'?'cheer':s.st==='charge'||s.st==='fly'?'cast':s.st==='fight'||s.st==='water'?'reel':q.sayT>t?'wave':v.eng&&Math.abs(e[4])>.3||seated?'drive':ride?'sit':v.eng?'idle':v.sp>4.6?'run':v.sp>.4?'walk':'idle';
+    const fish=s.st==='water'||s.st==='fight'||s.st==='fly',an=/*NR:ami*/s.xm&&s.xm.noir&&s.xm.noir.c&&!v.eng?(v.sp>.3?'accroupi2':'accroupi'):s.st==='catch'?'cheer':s.st==='charge'||s.st==='fly'?'cast':s.st==='fight'||s.st==='water'?'reel':q.sayT>t?'wave':s.dk?ntDkW(v,s,t)?'walk':'idle':v.eng&&Math.abs(e[4])>.3||seated?'drive':ride?'sit':v.eng?'idle':v.sp>4.6?'run':v.sp>.4?'walk':!s.tl&&!s.in?'reel':'idle';
     const u=v.av.userData;if(an!==v.anim){v.anim=an;u.play&&u.play(an)}u.tick&&u.tick(dt);
-    v.rod.visible=!s.tl&&!s.in&&!seated&&!(v.eng&&an==='drive');
-    if(v.rod.visible){const sn=Math.sin(yaw),cs=Math.cos(yaw),up=s.st==='fight'?.75:s.st==='charge'?1.9:1.05;
-      v.rod.position.set(p.x+cs*.24-sn*.34,p.y+1.08,p.z-sn*.24-cs*.34);v.rod.rotation.set(up-Math.PI/2,yaw,0,'YXZ');
-      const tip=ntQ.set(0,2.1,0).applyEuler(v.rod.rotation).add(v.rod.position);
-      v.line.visible=v.bob.visible=!!(o.l&&fish);
-      if(v.line.visible){const A=v.line.geometry.attributes.position.array,y=s.st==='fly'?o.l[1]:Math.max(o.l[1],.03),sg=s.st==='fight'?.02:.07,d=Math.hypot(o.l[0]-tip.x,o.l[2]-tip.z);
-        for(let i=0;i<12;i++){const k=i/11;A[i*3]=tip.x+(o.l[0]-tip.x)*k;A[i*3+1]=Math.max(tip.y+(y-tip.y)*k-d*sg*2*k*(1-k),Math.min(y,.02));A[i*3+2]=tip.z+(o.l[2]-tip.z)*k}
-        v.line.geometry.attributes.position.needsUpdate=true;v.bob.position.set(o.l[0],y+(s.st==='water'?Math.sin(t*2+o.l[0])*.02:0),o.l[2]);v.bob.scale.setScalar(Math.min(3,1+W.cam.position.distanceTo(v.bob.position)*.05));
-        if(s.st==='fight'&&Math.random()<dt*3)ring(o.l[0],o.l[2],1)}
-    }else v.line.visible=v.bob.visible=false}
+    if(!s.tl&&!s.in&&!seated&&!(v.eng&&an==='drive'&&!s.dk)&&s.st!=='catch')ntRodPose(v,s,o,p,yaw,t,dt,fish);else ntRodHide(v)}
   const say=q.sayT>t?q.say:'',tk=s.n+'|'+say;if(tk!==v.tk){v.tk=tk;ntTag(v.tag,s.n,say)}
   const D=Math.max(3,W.cam.position.distanceTo(p));v.tag.position.set(p.x,p.y+(seated||ride?2:2.15)+D*.018,p.z);v.tag.scale.set(D*.16,D*.05,1);v.tag.visible=D>1.4&&D<260;
 }

@@ -33,10 +33,10 @@ function inBuild(){
     for(let i=0;i<4;i++)M.push({g:w_box(.13,.008,.19),c:i%3?'#ffffff':'#a01d2a',m:w_M(-.2+i*.16,.972,.5,0,(i-1.5)*.08,0)});
     g.add(new THREE.Mesh(w_merge(M),new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide})),m);IN.box.push([x,z+.3,1.35,1.25]);IN.spots.push({x:x+Math.sin(ry)*1.4,z:z+Math.cos(ry)*1.4,game:'bj',n:'jouer au blackjack'})}
   // roulette
-  {const x=5.6,z=.2,cv=own(512,256,g=>{g.fillStyle='#12573f';g.fillRect(0,0,512,256);g.strokeStyle='#f3e3b5';g.lineWidth=3;g.textAlign='center';g.font='700 26px "Barlow Condensed",Arial Narrow,sans-serif';for(let i=0;i<36;i++){const c=i/3|0,r=2-i%3,X=60+c*35,Y=24+r*50;g.fillStyle=csRed.has(i+1)?'#b3202c':'#15181a';g.fillRect(X,Y,35,50);g.strokeRect(X,Y,35,50);g.fillStyle='#fff';g.fillText(i+1,X+17,Y+34)}g.fillStyle='#23804a';g.fillRect(18,24,42,150);g.strokeRect(18,24,42,150);g.fillStyle='#fff';g.fillText('0',39,108);['1-18','Pair','Rouge','Noir','Impair','19-36'].forEach((t,i)=>{g.strokeRect(60+i*70,174,70,46);g.fillText(t,95+i*70,206)})});
-    box(1.7,.12,3.9,x,.9,z,W2);box(1.3,.8,3.2,x,.42,z,Wd);const f=add(new THREE.PlaneGeometry(2.5,1.45).rotateX(-Math.PI/2),cv,x,.97,z+.55,Math.PI/2);
-    cyl(.68,.6,.16,x,1.0,z-1.3,W2,28);const wt=w_canvas(256,256,g=>{g.translate(128,128);for(let i=0;i<37;i++){g.fillStyle=i===0?'#23804a':i%2?'#b3202c':'#15181a';g.beginPath();g.moveTo(0,0);g.arc(0,0,124,i*.1698,(i+1)*.1698);g.fill()}g.fillStyle='#7a4a2c';g.beginPath();g.arc(0,0,74,0,7);g.fill();g.strokeStyle='#d9a441';g.lineWidth=7;g.stroke();for(let i=0;i<4;i++){g.rotate(.785);g.beginPath();g.moveTo(-50,0);g.lineTo(50,0);g.stroke()}});
-    const wh=add(new THREE.CircleGeometry(.58,40).rotateX(-Math.PI/2),new THREE.MeshLambertMaterial({map:wt}),x,1.1,z-1.3);IN.spin.push([wh,1.1]);cyl(.03,.05,.2,x,1.18,z-1.3,Gd);const ball=new THREE.Mesh(w_sph(.03,10,8),new THREE.MeshLambertMaterial({color:'#fff'}));sc.add(ball);IN.ball=[ball,x,1.13,z-1.3];
+  {const x=5.6,z=.2,cv=own(1024,512,rtFelt);
+    box(1.7,.12,3.9,x,.9,z,W2);box(1.3,.8,3.2,x,.42,z,Wd);add(new THREE.PlaneGeometry(2.5,1.45).rotateX(-Math.PI/2),cv,x,.97,z+.55,-Math.PI/2);
+    cyl(.72,.6,.16,x,1.0,z-1.3,W2,32);const wh=add(new THREE.CircleGeometry(.58,40).rotateX(-Math.PI/2),new THREE.MeshLambertMaterial({map:w_canvas(512,512,rtWheelTex)}),x,1.1,z-1.3);cyl(.03,.05,.2,x,1.18,z-1.3,Gd);
+    const ball=new THREE.Mesh(w_sph(.03,10,8),new THREE.MeshLambertMaterial({color:'#fff'}));sc.add(ball);rtBuild(sc,wh,ball,x,z-1.3);
     IN.box.push([x,z,.95,2.05]);IN.spots.push({x:x-1.5,z,game:'ro',n:'jouer à la roulette'})}
   // machines à sous, contre le mur droit et le fond
   const scr=w_canvas(256,192,g=>{g.fillStyle='#fff6dc';g.fillRect(0,0,256,192);g.fillStyle='#7d1420';g.fillRect(0,0,256,34);g.fillStyle='#ffe6a6';g.font='800 28px "Barlow Condensed",Arial Narrow,sans-serif';g.textAlign='center';g.fillText('TROIS POISSONS',128,26);['maski','saumon','dore'].forEach((k,i)=>{g.fillStyle='#d6ecec';g.fillRect(10+i*82,50,72,120);g.drawImage(fishCanvas(k),12+i*82,88,68,34);g.drawImage(fishCanvas('brochet'),12+i*82,44,68,34);g.drawImage(fishCanvas('perchaude'),12+i*82,132,68,34)});g.fillStyle='#d3222f';g.fillRect(4,108,248,3)}),sm=new THREE.MeshBasicMaterial({map:scr});
@@ -62,14 +62,14 @@ function inEnter(){
   IN.on=true;IN.x=0;IN.z=5.6;pl.yaw=0;pl.pitch=-.04;IN.scene.add(W.cam);setMotor(0);sfx('bell');$('mm').classList.add('hide');toast('Casino du Vieux Quai',2000)}
 function inLeave(){if(!IN.on)return;IN.on=false;W.scene.add(W.cam);$('mm').classList.remove('hide');const c=W.casinoF;if(c){pl.x=c.x+2.15*c.q;pl.z=c.z+2.15*c.c;pl.yaw=Math.atan2(-c.q,-c.c);pl.y=c.y+.845+1.68}}
 const inSpot=()=>IN.z>5.7&&Math.abs(IN.x)<1.5?{door:1,n:'sortir'}:IN.spots.map(s=>[Math.hypot(s.x-IN.x,s.z-IN.z),s]).filter(q=>q[0]<1.9).sort((a,b)=>a[0]-b[0])[0]?.[1]||null;
-function inUse(){const s=inSpot();if(!s)return;if(s.door){inLeave();return}csU.game=s.game;openT('casino')}
+function inUse(){const s=inSpot();if(!s)return;if(s.door){inLeave();return}if(s.go){s.go();return}csU.game=s.game;openT('casino')}
 function inTick(dt){
   const[f,s]=axis();IN.t+=dt;
   if(f||s){const v=(key.ShiftLeft||key.ShiftRight||PAD.fast?5:3)*dt/Math.max(1,Math.hypot(f,s)),sy=Math.sin(pl.yaw),cy=Math.cos(pl.yaw),dx=(-sy*f+cy*s)*v,dz=(-cy*f-sy*s)*v;
     const can=(x,z)=>Math.abs(x)<8.6&&z>-6.6&&z<6.6&&!IN.box.some(b=>Math.abs(x-b[0])<b[2]+.28&&Math.abs(z-b[1])<b[3]+.28)&&!IN.people.some(p=>Math.hypot(p.position.x-x,p.position.z-z)<.5);
     if(can(IN.x+dx,IN.z)||!can(IN.x,IN.z))IN.x+=dx;if(can(IN.x,IN.z+dz)||!can(IN.x,IN.z))IN.z+=dz;const o=IN.bob;IN.bob+=v*2.6;if(Math.floor(o/6.28)!==Math.floor(IN.bob/6.28))sfx('step')}
   for(const p of IN.people)p.userData.tick?.(dt);for(const[m,v]of IN.spin)m.rotation.y+=v*dt;
-  if(IN.ball){const[b,x,y,z]=IN.ball,a=-IN.t*2.3;b.position.set(x+Math.cos(a)*.54,y,z+Math.sin(a)*.54)}
+  rtTick3(dt);
 }
 function inCam(){W.cam.position.set(IN.x,1.68+jumpY()+(still()?0:Math.sin(IN.bob)*.025),IN.z);W.cam.rotation.set(pl.pitch,pl.yaw,0,'YXZ');if(fov!==S.opt.fov){fov=S.opt.fov;W.cam.fov=fov;W.cam.updateProjectionMatrix()}W.cam.updateMatrixWorld()}
 
@@ -91,7 +91,7 @@ function adView(){const b=(sub,id,t,go)=>`<button data-act="adm" data-sub="${sub
   <h3 class="sec">Progression</h3><div class="row">${b('lv',1,'Niveau +1')}${b('lv',5,'Niveau +5')}${b('lv',30,'Niveau max.')}${b('all','','Tout débloquer',1)}${b('bait','','Remplir les leurres')}</div>
   <h3 class="sec">Monde</h3><div class="row">${[[6.5,'Aube'],[13,'Midi'],[19.3,'Coucher'],[23,'Nuit']].map(h=>b('hour',h[0],h[1])).join('')}</div><div class="row" style="margin-top:8px">${['Ensoleillé','Nuageux','Pluie','Brume'].map(w=>b('wx',w,w)).join('')}</div>
   <h3 class="sec">Se téléporter</h3><div class="row">${Object.entries(PLACES).map(([k,p])=>b('go',k,p.n)).join('')}</div>
-  <h3 class="sec">Poisson au bout de la ligne</h3><label for="adsp">Espèce<select id="adsp" ${sel}>${opt(FISH.map(f=>[f.id,f.n]),AD.sp||'brochet')}</select></label><label for="adw">Taille, de petit à trophée<input id="adw" type="range" min="0" max="1" step=".05" value="${AD.w??.4}"></label><div class="row">${b('fish','','Le ferrer maintenant',1)}${b('cool','','Le mettre dans la glacière')}</div><p role="status" style="margin-top:10px;font-weight:600">${AD.msg}</p>`}
+  <h3 class="sec">Poisson au bout de la ligne</h3><label for="adsp">Espèce<select id="adsp" ${sel}>${opt(FISH.map(f=>[f.id,f.n]),AD.sp||'brochet')}</select></label><label for="adw">Taille, de petit à trophée<input id="adw" type="range" min="0" max="1" step=".05" value="${AD.w??.4}"></label><div class="row">${b('fish','','Le ferrer maintenant',1)}${b('cool','','Le mettre dans la glacière')}</div><p role="status" style="margin-top:10px;font-weight:600">${AD.msg}</p>${/*WE:admin*/weAdm()}`}
 function adAct(sub,id){if(!adOk())return;AD.msg='';const give=()=>{const f=F[AD.sp=$('adsp').value]||FISH[0],t=AD.w=clamp(+$('adw').value||0,0,1),w=Math.round((f.w[0]+(f.w[1]-f.w[0])*t)*100)/100;return{sp:f.id,w,cm:Math.round(f.k*Math.cbrt(w))}};
   if(sub==='cash')S.money=Math.min(1e9,S.money+ +id);else if(sub==='zero')S.money=60;else if(sub==='set')S.money=Math.round(clamp(+$('adcash').value||0,0,1e9));
   else if(sub==='lv'){S.lv=Math.min(MAXLV,S.lv+ +id);S.xp=0}else if(sub==='all'){S.lv=Math.max(S.lv,MAXLV);for(const a of[RODS,REELS,LINES,BOATS,EXTRAS,VEHICLES,PERMITS])for(const o of a)S.own[o.id]=1;for(const l of LURES)if(l.id!=='ver')S.qty[l.id]=Math.max(S.qty[l.id]||0,50);AD.msg='Tout est à toi.'}

@@ -50,12 +50,12 @@ function bkBoard(){if(!bkNear())return false;if(lineBusy())return true;recall();
 function bkCru(){if(!S.boat)return;const b=boat(),L=[0,1.3,2.4,Math.max(3.2,b.sp*.6)].filter(v=>v<=b.sp),i=L.findIndex(v=>Math.abs(v-BK.cru)<.01);BK.cru=L[(i+1)%L.length]||0;toast(BK.cru?`${BK.cru<3?'Traîne':'Croisière'} : ${nf(BK.cru*3.6,0)} km/h. Le bateau garde son cap.`:'Allure relâchée',1900);sfx('click')}
 const bkMax=id=>/kayak|canot|pedalo|jet/.test(id)?2:byId(BOATS,id).big?6:4;
 function bkHold(id,i){const d=bkDeck(id),n=bkMax(id),s=i%2?-1:1,r=Math.floor(i/2),z=d.l*(n===2?.45:.8-r*.34),g=d.gun(d.w*.92*s,z);return[...g,Math.PI-s*(.5+r*.42)]}
-function bkPlace(){ // pose la canne en main dans un porte-canne du bateau, ligne à la traîne
+function bkPlace(rid=S.rod){ // pose la canne en main dans un porte-canne du bateau, ligne à la traîne
   if(G.ride&&!S.boat){toast("C'est au capitaine de garnir les porte-cannes.",1800);return}
   if(!['idle','water'].includes(FS.st))return;const used=ST.list.filter(o=>o.b!==undefined),mx=bkMax(S.boat);if(used.length>=mx){toast(`Tes ${mx} porte-cannes sont pleins.`,1800);return}
   const l=gear().lure;if(l.q&&!(S.qty[l.id]>0)){toast('Il te faut un leurre ou un appât.',1600);return}
-  const left=RODS.filter(r=>rodFree(r.id)-(r.id===S.rod?1:0)>0);if(!left.length){toast("Il te faut une canne de plus pour laisser celle-ci à la traîne. Josée en vend.",3000);return}
-  let i=0;while(used.some(o=>o.b===i))i++;const h=bkHold(S.boat,i),id=S.rod,g=stModel(id),L=20+i*6,sx=Math.sin(bt.h),cz=Math.cos(bt.h);
+  const left=RODS.filter(r=>rodFree(r.id)-(r.id===rid?1:0)>0);if(!left.length){toast("Il te faut une canne de plus pour laisser celle-ci à la traîne. Josée en vend.",3000);return}
+  let i=0;while(used.some(o=>o.b===i))i++;const h=bkHold(S.boat,i),id=rid,g=wmMien(stModel(id),id),L=20+i*6,sx=Math.sin(bt.h),cz=Math.cos(bt.h);
   g.position.set(h[0],h[1]-.86,h[2]);g.rotation.y=h[3];bt.g.add(g);
   const o={place:S.place,b:i,x:bt.x,z:bt.z,y:0,h:0,reel:S.reel,L,sp:0,lx:FS.st==='water'?FS.x:bt.x+sx*L*.6+cz*(i%2?-3:3),ly:-.3,lz:FS.st==='water'?FS.z:bt.z+cz*L*.6-sx*(i%2?-3:3),lure:S.lure,rod:id,g,fish:null,ft:0,n:i+1};
   o.fl=l.m==='flotteur'?floatMesh():lureMesh(S.lure);o.fl.scale.setScalar(2);W.scene.add(o.fl);o.ln=new THREE.Line(new THREE.BufferGeometry().setAttribute('position',new THREE.BufferAttribute(new Float32Array(48),3)),fline.material);o.ln.frustumCulled=false;W.scene.add(o.ln);

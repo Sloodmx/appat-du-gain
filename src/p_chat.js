@@ -6,7 +6,7 @@ const chSrv=self.PECHE_CHAT||null,chLS='peche-chat-1';
 const chClean=s=>Array.from((typeof s==='string'?s.slice(0,1000):'').normalize('NFC').replace(/[\p{Cc}\p{Cf}\p{Co}\p{Cs}\u2028\u2029]/gu,c=>c==='\u200d'?c:' ').replace(/\p{M}{4,}/gu,'').replace(/\s+/g,' ').trim()).slice(0,200).join('');
 const chNum=(v,a,b,d)=>typeof v==='number'&&v>=a&&v<=b?v:d,chKey=n=>String(n).toLowerCase().slice(0,40);
 const chCfg=(()=>{let o={};try{o=JSON.parse(localStorage.getItem(chLS))||{}}catch(e){}const vol=new Map();if(o.vol&&typeof o.vol==='object')for(const[k,v]of Object.entries(o.vol).slice(0,200))vol.set(chKey(k),chNum(v,0,2,1));
-  return{hide:new Set(Array.isArray(o.hide)?o.hide.slice(0,300).map(chKey):[]),filter:!!o.filter,hud:o.hud!==false,v2:1,open:o.v2?!!o.open:true,near:o.v2?o.near!==false:false,master:chNum(o.master,0,2,1),chan:o.chan==='prox'?'prox':'salon',vol}})();
+  return{hide:new Set(Array.isArray(o.hide)?o.hide.slice(0,300).map(chKey):[]),filter:!!o.filter,hud:o.hud!==false,v2:1,v3:1,auto:o.auto!==false,vu:o.vu?1:0,open:o.v3?!!o.open:false,near:o.v2?o.near!==false:false,master:chNum(o.master,0,2,1),chan:o.chan==='prox'?'prox':'salon',vol}})();
 function chSave(){try{localStorage.setItem(chLS,JSON.stringify({...chCfg,hide:[...chCfg.hide],vol:Object.fromEntries(chCfg.vol)}))}catch(e){}}
 const chBAD=/(?<!\p{L})(tabarnak|t[aâ]barnac|c[aâ]lisse?|ostie|osti|estie|criss?e?|cibo[iî]re|merde|marde|put(?:ain|e)|encul[ée]e?s?|connard|conne|connasse|salope|b[aâ]tard|fuck(?:er|ing)?|shit|bitch|asshole|cunt)(?!\p{L})/giu;
 const chShow=t=>chCfg.filter?t.replace(chBAD,w=>w[0]+'*'.repeat(w.length-1)):t;
@@ -288,7 +288,7 @@ const CHAT={
       case'ph':if(ntPH[+id])chSend(ntPH[+id],chCfg.chan);break;case'pick':chPick=chPick===+id?null:+id;chVer++;chLive();return;
       case'hide':chCfg.hide.add(chKey(id));chPick=null;chVer++;break;case'show':chCfg.hide.delete(chKey(id));chVer++;break;
       case'del':chSrv&&chSrv.send({t:'chatdel',id:+id});return;case'mute':chSrv&&chSrv.send({t:'muet',id,min:60});return;case'unmute':chSrv&&chSrv.send({t:'muet',id,min:0});return;
-      case'mic':chVStart(false);return;case'ecoute':chVStart(true);return;case'stop':chVStop();return;
+      case'mic':chCfg.auto=true;chSave();chVStart(false);return;case'ecoute':chCfg.auto=true;chSave();chVStart(true);return;case'stop':chCfg.auto=false;chSave();chVStop();return;
       case'cut':chV.cut=!chV.cut;break;case'ptt':chCfg.open=false;break;case'open':chCfg.open=true;break;case'near':chCfg.near=true;break;case'all':chCfg.near=false;break;
       default:return}
     chSave();renderPanel(1);chLive();

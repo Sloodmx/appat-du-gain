@@ -66,7 +66,10 @@ function ppApply(r,P,yaw,pit){
 const ppIW=new THREE.Matrix4();
 // P : 0 hanche y, 1 inclinaison, 2 torsion, 3 hanche z, 4-6 main G, 7-9 main D (relatives aux épaules), 10-12 pied G, 13-15 pied D, 16 doigts, 17 roulis
 function ppPose(n,t,T){const s=Math.sin,b=s(t*1.7);
-  switch(n){
+  switch(n){/*NR:poses*/
+    case'accroupi':case'accroupi2':{const m=n==='accroupi2'?s(t*7.5):0;return[-.4+Math.abs(m)*.02,.62,m*.1,-.1,.2,-.38,.3+m*.06,.2,-.38,.3-m*.06,.14,Math.max(0,m)*.07,.16+m*.1,.13,Math.max(0,-m)*.07,-.14-m*.1,.6,0]}
+    case'toux':return[-.05,.42+s(t*11)*.07,s(t*5)*.14,0,.07,-.02+s(t*11)*.02,.2,.07,-.03+s(t*11)*.02,.21,.15,0,.05,.14,0,-.07,.8,0];
+    case'lampe':case'lampe2':{const r=n==='lampe2',w=t*(r?10.5:6.6),a=r?.38:.24,c=Math.cos(w),q=s(w);return[-.03+Math.abs(c)*.025,r?.2:.05,q*.1,0,.27,-.45,-q*.22,.17,-.2,.34,.1,Math.max(0,c)*(r?.22:.11),q*a,.1,Math.max(0,-c)*(r?.22:.11),-q*a,.75,0]}
     case'walk':case'run':{const r=n==='run',w=t*(r?11:7.2),a=r?.42:.27,h=r?.24:.11,c=Math.cos(w),q=s(w);
       return[-.03+Math.abs(c)*(r?.05:.025),r?.24:.05,q*.16,0,.27,r?-.3:-.5,-q*(r?.36:.24)+(r?.1:.04),.27,r?-.3:-.5,q*(r?.36:.24)+(r?.1:.04),.1,Math.max(0,c)*h,q*a,.1,Math.max(0,-c)*h,-q*a,r?.9:.5,0]}
     case'sit':return[-.44,.04+b*.01,0,-.05,.19,-.42,.3,.19,-.42,.3,.13,0,.46,.13,0,.46,.35,0];

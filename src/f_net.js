@@ -110,17 +110,17 @@ function ntView(q){
 // ce que l'ami a laissé sur la carte : bateau au quai, véhicule garé, cannes sur support
 function ntStuffOff(q){const u=q.stuff;if(!u)return;q.stuff=null;for(const k in u)ntFree(u[k].m)}
 function ntStuff(q,t){
-  const u=q.stuff||(q.stuff={}),s=q.s,want={};if(s.pb&&!s.b)want.pb=['b'+s.pb[0],s.pb];if(s.pv&&!s.v)want.pv=['v'+s.pv[0],s.pv];s.sp.forEach((a,i)=>want['s'+i]=['s'+a[7],a]);
+  const u=q.stuff||(q.stuff={}),s=q.s,want={};if(s.pb&&!s.b)want.pb=['b'+s.pb[0],s.pb];if(s.pv&&!s.v)want.pv=['v'+s.pv[0],s.pv];s.sp.forEach((a,i)=>/*OB:cle*/want['s'+i]=['s'+a[7]+Object.values(obKit(q,i)).join(),a]);
   for(const k in u)if(!want[k]||want[k][0]!==u[k].k){ntFree(u[k].m);delete u[k]}
   for(const k in want){const[id,a]=want[k];let o=u[k];
-    if(!o){let m;try{m=k==='pb'?boatMesh(a[0]):k==='pv'?vehicleMesh(a[0]):ntStand(a)}catch(e){continue}if(k[0]!=='s')modAll('dress',m,k==='pb'?'boat':'veh',a[0],q);o=u[k]={k:id,m};W.scene.add(m)}
+    if(!o){let m;try{m=k==='pb'?boatMesh(a[0]):k==='pv'?vehicleMesh(a[0]):/*OB:support*/ntStand(a,obKit(q,+k.slice(1)))}catch(e){continue}if(k[0]!=='s')modAll('dress',m,k==='pb'?'boat':'veh',a[0],q);o=u[k]={k:id,m};W.scene.add(m)}
     if(o.m.parent!==W.scene)W.scene.add(o.m);
     if(k==='pb')o.m.position.set(a[1],Math.sin(t*1.1+a[1])*.04,a[2]),o.m.rotation.set(Math.sin(t*.9)*.015,a[3],Math.sin(t*1.3+1)*.018);
     else if(k==='pv')o.m.position.set(a[1],ground(a[1],a[2]),a[2]),o.m.rotation.y=a[3];
     else{o.m.position.set(a[0],a[1],a[2]);const c=o.m.userData;c.top.rotation.y=a[3];c.arm.rotation.x=-.95+(a[6]?Math.sin(t*28)*.05:0);c.bob.position.set(a[4]-a[0],-a[1]+.03+(a[6]?-.15:Math.sin(t*2)*.02),a[5]-a[2]);
       const p=c.line.geometry.attributes.position,e=c.end.getWorldPosition(ntQ);p.setXYZ(0,e.x-a[0],e.y-a[1],e.z-a[2]);p.setXYZ(1,c.bob.position.x,c.bob.position.y,c.bob.position.z);p.needsUpdate=true}}
 }
-function ntStand(a){const g=new THREE.Group(),top=stModel(a[7]),line=new THREE.Line(new THREE.BufferGeometry().setAttribute('position',new THREE.BufferAttribute(new Float32Array(6),3)),ntLineM),bob=new THREE.Mesh(ntBobG,ntBobM);line.frustumCulled=false;g.add(top,line,bob);g.userData={top,arm:top.userData.arm,end:top.userData.end,line,bob};return g}
+function ntStand(a,kit){/*OB:modele*/const g=new THREE.Group(),top=stModel(a[7],0,kit||{k:'porte1',t:0,g:0}),line=new THREE.Line(new THREE.BufferGeometry().setAttribute('position',new THREE.BufferAttribute(new Float32Array(6),3)),ntLineM),bob=new THREE.Mesh(ntBobG,ntBobM);line.frustumCulled=false;g.add(top,line,bob);g.userData={top,arm:top.userData.arm,end:top.userData.end,line,bob};return g}
 const ntP=new THREE.Vector3(),ntQ=new THREE.Vector3(),ntE=new THREE.Euler();
 const ntSeats=(kind,id,eng)=>{let a=null;try{a=kind==='b'?boatSeats(id):eng&&eng.userData.seats}catch(e){}return Array.isArray(a)&&a.length?a:[[0,.2,.3,0]]};
 function ntFeet(eng,kind,id,seat,out){const a=ntSeats(kind,id,eng),s=a[Math.min(seat,a.length-1)];eng.updateMatrixWorld(true);return eng.localToWorld(out.set(s[0],s[1],s[2]))}
@@ -144,7 +144,7 @@ function ntDraw(q,dt,t){
   const seated=kind==='v';if(seated)yaw=e[3];
   v.sp=v.sp||0;if(v.lx!==undefined)v.sp+=(Math.min(9,Math.hypot(p.x-v.lx,p.z-v.lz)/Math.max(dt,.001))-v.sp)*Math.min(1,dt*7);v.lx=p.x;v.lz=p.z;
   if(v.av){v.av.position.copy(p);v.av.rotation.y=yaw;
-    const fish=s.st==='water'||s.st==='fight'||s.st==='fly',an=s.st==='catch'?'cheer':s.st==='charge'||s.st==='fly'?'cast':s.st==='fight'||s.st==='water'?'reel':q.sayT>t?'wave':v.eng&&Math.abs(e[4])>.3||seated?'drive':ride?'sit':v.eng?'idle':v.sp>4.6?'run':v.sp>.4?'walk':'idle';
+    const fish=s.st==='water'||s.st==='fight'||s.st==='fly',an=/*NR:ami*/s.xm&&s.xm.noir&&s.xm.noir.c&&!v.eng?(v.sp>.3?'accroupi2':'accroupi'):s.st==='catch'?'cheer':s.st==='charge'||s.st==='fly'?'cast':s.st==='fight'||s.st==='water'?'reel':q.sayT>t?'wave':v.eng&&Math.abs(e[4])>.3||seated?'drive':ride?'sit':v.eng?'idle':v.sp>4.6?'run':v.sp>.4?'walk':'idle';
     const u=v.av.userData;if(an!==v.anim){v.anim=an;u.play&&u.play(an)}u.tick&&u.tick(dt);
     v.rod.visible=!s.tl&&!s.in&&!seated&&!(v.eng&&an==='drive');
     if(v.rod.visible){const sn=Math.sin(yaw),cs=Math.cos(yaw),up=s.st==='fight'?.75:s.st==='charge'?1.9:1.05;

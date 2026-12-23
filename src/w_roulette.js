@@ -138,7 +138,7 @@ MOD({id:'rt',
   netGone(q){rtG.seen.delete(q.id);rtG.solo.delete(q.id)}});
 /* ---- interface ---- */
 document.head.appendChild(Object.assign(document.createElement('style'),{textContent:`
-#rtbar{background:#083a2c;border:1px solid #c99b4177;border-radius:12px;padding:8px 12px 10px;margin-bottom:10px;position:sticky;top:0;z-index:4;outline:none;box-shadow:0 3px 10px #0006}.cs{overflow:clip}.rth{display:flex;align-items:center;justify-content:space-between;gap:12px;font:800 23px/1.1 var(--head);color:#ffe3a0;min-height:34px}.rth b{font-size:34px;line-height:1;min-width:1.3em;text-align:right;font-variant-numeric:tabular-nums}.rth b.hot{color:#ff8f7a}
+.cs .cstab button:disabled{opacity:.88}#rtbar{background:#083a2c;border:1px solid #c99b4177;border-radius:12px;padding:8px 12px 10px;margin-bottom:10px;position:sticky;top:0;z-index:4;outline:none;box-shadow:0 3px 10px #0006}.cs{overflow:clip}.rth{display:flex;align-items:center;justify-content:space-between;gap:12px;font:800 23px/1.1 var(--head);color:#ffe3a0;min-height:34px}.rth b{font-size:34px;line-height:1;min-width:1.3em;text-align:right;font-variant-numeric:tabular-nums}.rth b.hot{color:#ff8f7a}
 .rtb{height:6px;border-radius:3px;background:#0006;overflow:hidden;margin-top:4px}.rtb i{display:block;height:100%;background:#e0b65a;transform-origin:left;transition:transform .2s linear}
 .rtp{display:flex;flex-wrap:wrap;gap:6px;list-style:none;margin:0 0 14px;padding:0}.rtp li{display:flex;align-items:center;gap:7px;background:#0b4a38;border-radius:16px;padding:4px 12px 4px 5px;font-size:15px;font-weight:600;max-width:100%}.rtp li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rtp li em{font:700 17px/1 var(--head);color:#d4dfd3;white-space:nowrap}.rtp li em.up{color:#8df0a8}.rtp li em.dn{color:#ffab9c}
 .rtd,.rtc i{display:grid;place-items:center;border-radius:50%;color:#1c1408;font-style:normal;flex:none;border:2px dashed #0007}.rtd{width:24px;height:24px;font:800 13px/1 var(--head)}
@@ -190,5 +190,5 @@ function rtChips3(){const l=[],add=(b,k)=>{for(const[i,v]of b)l.push([i,k,Math.m
   m.count=n;m.instanceMatrix.needsUpdate=true;m.instanceColor.needsUpdate=true}
 function rtTick3(dt){if(!rtT.wh)return;const v=rtG.v3,el=v?ntNow()-v.t0:0;let ang,ball,rad=182;
   if(v&&el<v.D){const q=rtAtU(v,el/v.D);({ang,ball,rad}=q);rtG.a3=ang;v.fin=0}else{if(v&&!v.fin){v.fin=1;rtG.a3=v.a1}rtG.a3+=.35*dt;ang=rtG.a3;ball=v?ang+v.pock:-IN.t*2.3;if(!v)rad=262}
-  rtT.wh.rotation.y=-ang;const r=rad/245*.58;rtT.ball.position.set(rtT.x+Math.sin(ball)*r,1.125+Math.max(0,rad-182)*.0006,rtT.z-Math.cos(ball)*r);
+  rtT.wh.rotation.y=-ang;const r=Math.min(.63,rad/245*.58);rtT.ball.position.set(rtT.x+Math.sin(ball)*r,1.125+Math.max(0,rad-182)*.0006,rtT.z-Math.cos(ball)*r);
   if((rtT.next-=dt)<0){rtT.next=.2;rtSign();rtChips3()}}

@@ -54,7 +54,7 @@ const PAD={on:false,kind:'xbox',move:{x:0,y:0},throttle:0,fast:false,
     if(hit(2))useKey();if(hit(3))boatKey();if(hit(4))S.boat?bkCru():vehKey();
     if(hit(1)){if(FS.st==='water'||FS.st==='fight'||FS.st==='fly')quickBack();else if(G.ride)G.unboard();else if(drive)vehKey();else if(TOOL.cur)quickBack()}
     if(hit(9))openT('sac');if(hit(8))openT('map');
-    if(typeof NET!=='undefined'){if(hit(11))NET.talk(true);if(hit(10)){if(G.ride||NET.askFrom)NET.helm();else if(S.boat)stPlace();else bkCrouch()}}
+    if(typeof NET!=='undefined'){if(hit(11))NET.talk(true);if(hit(10)){if(G.ride||NET.askFrom)NET.helm();else if(S.boat)wmPose();else bkCrouch()}}
     gpFeel(dt);
   },
   view(){const h=PAD.hint,R=[['Stick gauche','Marcher, naviguer, diriger'],['Stick droit','Regarder'],[h('cast'),'Tenir pour charger, relâcher pour lancer, puis mouliner. Plus tu appuies, plus tu moulines vite.'],[h('strike')+' ou '+h('brake'),'Ferrer. '+h('brake')+' freine en véhicule, '+h('cast')+' accélère.'],['Croix haut et bas','Frein du moulinet pendant le combat, profondeur du flotteur sinon'],['Croix gauche et droite','Changer de leurre. Avec une arme : recharger, outil suivant'],[h('fast')+' et croix droite','Sortir ton arme ou un outil'],[h('brake')+' avec une arme','Viser, tenir enfoncé'],[h('use'),'Parler, interagir'],[h('boat'),'Embarquer ou débarquer'],[h('veh'),'Prendre ou laisser un véhicule'],[h('back'),'Descendre, fermer'],[h('fast'),'Mouliner plus vite, courir'],[h('shop')+' / '+h('map'),'Boutique / carte'],['Clic du stick droit','Phrases rapides'],['Clic du stick gauche','Demander ou donner la barre']];

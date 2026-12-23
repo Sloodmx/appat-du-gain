@@ -1,6 +1,6 @@
 /* ============ DÉFIS : HISTOIRE, QUOTIDIENS, SUCCÈS, TOURNOI ============ */
 const qtNight=h=>h>=20.5||h<5.5, qtHas=(...a)=>a.some(id=>S.own[id]), qtFish=(ids,min=0)=>(e,d)=>e==='catch'&&ids.includes(d.sp)&&d.w>=min?1:0;
-const QT_WHO={josee:'Josée, à la boutique',marcel:'Marcel, au marché',gardien:'Fernand, gardien des quais'};
+const QT_WHO={josee:'Josée, à la boutique',marcel:'Sylvain, au marché',gardien:'Fernand, gardien des quais'};
 // g : objectif, on(evt,data) : avancement ajouté, st() : avancement lu dans la partie, r:[argent, XP]
 const QT_STORY=[
 {w:'gardien',n:'La canne de grand-papa',t:"Ton grand-père pêchait ici tous les matins. Lance vers le large, attends que le flotteur cale, puis ferre d'un coup sec.",o:'Attrape ton premier poisson',g:1,on:e=>e==='catch'?1:0,r:[15,15]},
@@ -16,7 +16,7 @@ const QT_STORY=[
 {w:'gardien',n:'Les fosses du lac',t:"Les cercles jaunes sur la carte, c'est les fosses des vieux. Certaines espèces y mordent beaucoup plus.",o:'Attrape des poissons dans une fosse nommée',g:2,on:(e,d)=>e==='catch'&&d.spot?1:0,r:[100,80]},
 {w:'gardien',n:"Donner au suivant",t:"Si tout le monde vide le lac, y restera rien pour tes petits-enfants. Remets-en quelques-uns à l'eau.",o:"Relâche des poissons",g:3,on:(e,d)=>e==='catch'&&d.release?1:0,r:[80,120]},
 {w:'josee',n:"Les pieds pas mouillés",t:"L'eau creuse, c'est là que ça se passe. Un pédalo ou un kayak, pis tu décolles du quai.",o:'Navigue sur 400 mètres',g:400,u:'m',on:(e,d)=>e==='sail'?d.dist:0,r:[180,140]},
-{w:'marcel',n:'La carpe à Marcel',t:"J'ai un client qui fume la carpe. Va au Marais des Outardes avec du maïs ou de la pâte, et reste au fond.",o:"Attrape une carpe d'au moins 3 kg",g:1,on:qtFish(['carpe'],3),r:[220,180]},
+{w:'marcel',n:'La carpe à Sylvain',t:"J'ai un client qui fume la carpe. Va au Marais des Outardes avec du maïs ou de la pâte, et reste au fond.",o:"Attrape une carpe d'au moins 3 kg",g:1,on:qtFish(['carpe'],3),r:[220,180]},
 {w:'gardien',n:"L'eau vive",t:"La Rivière aux Saumons coule fort. Lance en amont, laisse dériver, et tu vas voir danser les truites.",o:'Attrape des truites à la rivière',g:4,on:(e,d)=>e==='catch'&&d.place==='riviere'&&['mouchetee','arc','brune'].includes(d.sp)?1:0,r:[300,240]},
 {w:'josee',n:'Le roi de la rivière',t:"Le saumon, ça se mérite. Une mouche posée doucement dans la Fosse à Saumon, à l'aube. Patience.",o:'Attrape un saumon atlantique',g:1,on:qtFish(['saumon']),r:[600,400]},
 {w:'josee',n:"Voir sous l'eau",t:"Le Réservoir du Nord, c'est immense. Sans sonar, tu pêches les yeux bandés.",o:'Possède un sonar',g:1,st:()=>qtHas('sonar1','sonar2')?1:0,r:[250,300]},

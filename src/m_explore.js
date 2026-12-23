@@ -30,7 +30,7 @@ reservoir:[['Normand',7,"Ici, mon ami, on compte pas les lacs, on compte les jou
 fjord:[['Anselme',2,"Paix à toi. Et bonne pêche, tant qu'à y être."],['Marjolaine',5,"Regarde-moi ces caps-là. Tu t'habitues jamais."]],
 estuaire:[['Capitaine Omer',7,"La marée attend personne, fait que je vais faire ça court."],['Jocelyne',3,"Ça sent bon le varech, hein ?"]],
 toundra:[['Elisapie',5,"Bonjour. Tu es loin de chez toi. C'est bien."],['Denis',0,"Le pilote est reparti. On a tout notre temps."]],
-tropique:[['Désirée',1,"Bienvenue au paradis. Garde ta tuque pour l'avion."],['Marcel-Antoine',4,"Mon cousin vend du poisson dans le Nord. Tu le connais ?"]]};
+tropique:[['Désirée',1,"Bienvenue au paradis. Garde ta tuque pour l'avion."],['Antoine',4,"Mon cousin vend du poisson dans le Nord. Tu le connais ?"]]};
 const EXM=[
 ['lac1','lac',0,'livraison','Le pain de Gisèle',"Mon pain sort du four pis mon frère l'attend au bout du sentier. Si tu y vas en roulant, il va encore être chaud.","Encore chaud ! Il va pouvoir faire ses toasts."],
 ['lac2','lac',1,'photo','Le grand timide',"Je veux une photo d'orignal pour le mur du chalet. Approche-toi doucement, sinon il décampe.","Oh, le beau panache ! Celle-là s'en va au-dessus du foyer.",{an:['orignal','chevreuil'],t:"un orignal ou un chevreuil"}],

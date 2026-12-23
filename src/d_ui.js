@@ -104,7 +104,7 @@ $('hot').addEventListener('click',e=>{const b=e.target.closest('[data-l]');if(b)
 /* ============ PANNEAUX ============ */
 let panelOpen=false,tab='shop',shopTab='lures',ask=false,ioMsg='';
 const SHOP=[['permits','Permis'],['inv','Revendre'],['lures','Leurres et appâts'],['rods','Cannes'],['reels','Moulinets'],['lines','Lignes'],['boats','Embarcations'],['vehicles','Véhicules'],['extras','Équipement']];
-const TITLES={shop:'Boutique de Josée',market:'Marché de Marcel',map:'Carte',log:"Carnet de pêche",admin:'Mode admin',quests:'Défis',missions:'Missions et secrets',casino:'Casino du Vieux Quai',amis:'Pêcher avec des amis',rang:'Classement',set:'Réglages',opt:'Aide',sac:'Mon équipement'};
+const TITLES={shop:'Boutique de Josée',market:'Marché de Sylvain',map:'Carte',log:"Carnet de pêche",admin:'Mode admin',quests:'Défis',missions:'Missions et secrets',casino:'Casino du Vieux Quai',amis:'Pêcher avec des amis',rang:'Classement',set:'Réglages',opt:'Aide',sac:'Mon équipement'};
 const TNAME={shop:'Boutique',market:'Marché',casino:'Casino',map:'Carte',sac:'Équipement',log:'Carnet',quests:'Défis',missions:'Missions',amis:'Amis',rang:'Classement',admin:'Admin',set:'Réglages',opt:'Aide'};
 const MODE={flotteur:'Flotteur',fond:'Posé au fond',leurre:'À mouliner',surface:'Surface'};
 const pick=a=>a[(S.day*7+S.cooler.length*3+Math.floor(S.hour))%a.length];
@@ -211,13 +211,13 @@ const trend=sp=>{const p=Math.round((demand(S.day,sp)-1)*100);return `<span clas
 function vMarket(){
   makeOrders();
   const n=S.cooler.filter(f=>!f.ill).length,nIll=S.cooler.length-n,cap=`<div class="pp-cap"><span>Glacière : ${n} poisson${n>1?'s':''}, ${nf(coolerKg(),1)} kg sur ${nf(coolerCap())} kg</span><div><i style="width:${Math.min(100,coolerKg()/coolerCap()*100)}%"></i></div></div>`;
-  const hero=(say,b,ice)=>{const u=npcImg('marcel');return `<div class="pp-shop"><div class="pp-aw"></div><div class="pp-in">${u?`<img src="${u}" alt="Marcel, le poissonnier">`:'<i></i>'}<div class="pp-r"><div class="pp-say"><b>Marcel, poissonnier</b>${say}</div>${cap}${b}</div></div><div class="pp-ice">${ice}</div></div>`};
+  const hero=(say,b,ice)=>{const u=npcImg('marcel');return `<div class="pp-shop"><div class="pp-aw"></div><div class="pp-in">${u?`<img src="${u}" alt="Sylvain, le poissonnier">`:'<i></i>'}<div class="pp-r"><div class="pp-say"><b>Sylvain, poissonnier</b>${say}</div>${cap}${b}</div></div><div class="pp-ice">${ice}</div></div>`};
   const sorted=S.cooler.map((f,i)=>({f,i,v:fishVal(f)})).filter(q=>!q.f.ill).sort((a,b)=>b.v-a.v),ice=n?sorted.slice(0,9).map(q=>fimg(q.f.sp)).join(''):"<p>L'étal attend tes prises.</p>";
   if(!G.nearQuay())return hero("« Crie pas, je t'entends pas d'ici. Rapporte-moi ça au quai, on va jaser prix. »",btn('quay','','Rentrer au quai',1),ice);
   const tot=sorted.reduce((a,q)=>a+q.v,0);
   const say=n?pick(["« Ouin, c'est du beau poisson ça. Mets-le sur la balance. »","« Si t'en as d'autres de même, gêne-toi pas. »","« Y'est frais, au moins ? Je te niaise, je le vois ben. »","« T'as pas chômé à matin, toi. »"]):pick(["« La glacière est vide ? Ça arrive aux meilleurs. Moi, j'attends. »","« Reviens me voir quand ça sentira le poisson. »","« Pas de poisson, pas d'argent. C'est de même. »"]);
   let h=hero(say,n?btn('sellall','',`Tout vendre pour ${fmt(tot)}`,1):'',ice);
-  if(nIll)h+=`<div class="tot"><span>${nIll>1?nIll+' poissons pris':'Un poisson pris'} sans permis. Marcel n'y touche pas. Il paraît qu'un gars en achète, à la noirceur, loin des quais.</span></div>`;
+  if(nIll)h+=`<div class="tot"><span>${nIll>1?nIll+' poissons pris':'Un poisson pris'} sans permis. Sylvain n'y touche pas. Il paraît qu'un gars en achète, à la noirceur, loin des quais.</span></div>`;
   if(n){h+=`<h3 class="sec">Dans ta glacière</h3><div class="pp-fish">${sorted.slice(0,60).map(({f,i,v})=>`<article class="pp-f"><div class="p">${fimg(f.sp)}${f.ou&&OUTF[f.ou]?`<span>${OUTF[f.ou].n}</span>`:isTrophy(f.sp,f.w)?'<span>Trophée</span>':''}</div><div class="t"><h4>${F[f.sp].n}</h4><span>${kg(f.w)}, ${f.cm} cm</span><div class="b"><b>${fmt(v)}</b>${btn('sell',i,'Vendre')}</div></div></article>`).join('')}</div>`;if(n>60)h+=`<p style="margin-top:10px">Et ${n-60} autres, de moindre valeur, compris dans « Tout vendre ».</p>`}
   h+=`<h3 class="sec">Commandes du jour</h3><div class="pp-ord">${S.orders.map((o,i)=>{const k=fits(o).length,ok=!o.done&&k>=o.n;return `<article class="pp-o${ok||o.done?' ok':''}"><h4>${o.n>1?o.n+' × ':''}${F[o.sp].n}</h4>${fimg(o.sp)}<p>${kg(o.min)} ou plus${o.n>1?' chacun':''}, ${o.xp} XP</p><div class="k" role="img" aria-label="${o.done?o.n:k} sur ${o.n}">${Array.from({length:o.n},(_,q)=>`<i class="${o.done||q<k?'y':''}"></i>`).join('')}</div><div class="b"><b>${fmt(o.pay)}</b>${btn('deliver',i,o.done?'Livrée':'Livrer',ok,!ok)}</div></article>`}).join('')}</div>`;
   h+=`<h3 class="sec">Cours du jour</h3><div class="pp-crs">${FISH.filter(f=>f.pl.some(p=>PLACES[p].lv<=S.lv)).sort((a,b)=>demand(S.day,b.id)-demand(S.day,a.id)).map(f=>{const p=Math.round((demand(S.day,f.id)-1)*100),up=p>=0;return `<div class="pp-c">${fimg(f.id)}<b>${f.n}</b><strong>${nf(f.p*demand(S.day,f.id),2)}\u00a0$/kg</strong><em class="${up?'up':'dn'}"><svg viewBox="0 0 12 12" aria-hidden="true"><path fill="currentColor" d="${up?'M6 1l5 9H1z':'M6 11L1 2h10z'}"/></svg>${up?'+':'−'}${Math.abs(p)}\u00a0%</em></div>`}).join('')}</div>`;
@@ -318,8 +318,8 @@ const pct=v=>Math.round(v*100)+' %';
 const rng=(id,t,a,b,st,v)=>`<label for="${id}"><span style="display:flex;justify-content:space-between"><span>${t}</span><output id="${id}v" for="${id}">${pct(v)}</output></span><input type="range" id="${id}" min="${a}" max="${b}" step="${st}" value="${v}"></label>`;
 let musPrev=.35;
 /* touches : le jeu raisonne avec les codes d'origine ; canon() traduit la touche choisie par le joueur */
-const BINDS=[['Déplacement',[['KeyW','Avancer, accélérer'],['KeyS','Reculer, tirer le poisson'],['KeyA','Aller à gauche'],['KeyD','Aller à droite'],['ShiftLeft','Courir, mouliner vite'],['Space','Sauter, mouliner'],['KeyP','Changer de vue']]],
-['Pêche et actions',[['KeyF','Ferrer'],['KeyX','Ramener la ligne tout de suite'],['KeyE','Agir, parler, monter'],['KeyV','Changer d\'outil'],['KeyO','Poser la canne sur un support'],['KeyB','Embarquer, débarquer'],['KeyT','Véhicule, allure de traîne en bateau'],['KeyQ','S\'accroupir'],['KeyL','Demander ou céder la barre'],['Enter','Écrire dans le chat'],['KeyZ','Parler (vocal)'],['KeyK','Phrases rapides']]],
+const BINDS=[['Déplacement',[['KeyW','Avancer, accélérer'],['KeyS','Reculer, tirer le poisson'],['KeyA','Aller à gauche'],['KeyD','Aller à droite'],['ShiftLeft','Courir, mouliner vite'],['Space','Sauter, mouliner'],['KeyQ','S\'accroupir, se relever'],['KeyP','Changer de vue']]],
+['Pêche et actions',[['KeyF','Ferrer'],['KeyX','Ramener la ligne tout de suite'],['KeyE','Agir, parler, monter'],['KeyV','Changer d\'outil'],['KeyO','Poser la canne sur un support'],['KeyB','Embarquer, débarquer'],['KeyT','Véhicule, allure de traîne en bateau'],['KeyN','Action secondaire (appeau, café)'],['KeyL','Demander ou céder la barre'],['Enter','Écrire dans le chat'],['KeyZ','Parler (vocal)'],['KeyK','Phrases rapides']]],
 ['Menus',[['KeyI','Équipement'],['KeyM','Carte'],['KeyC','Carnet'],['KeyJ','Défis'],['KeyY','Missions'],['KeyG','Classement'],['KeyU','Amis'],['KeyR','Réglages'],['KeyH','Aide']]]];
 const BSET=new Set(BINDS.flatMap(g=>g[1].map(b=>b[0]))),bindOf=d=>(S.opt.keys&&S.opt.keys[d])||d;
 const canon=c=>{for(const d of BSET)if(bindOf(d)===c)return d;return BSET.has(c)?'':c};
@@ -368,7 +368,7 @@ function renderPanel(keep){
 }
 const ATNPC=['shop','market','casino'],npcOk=t=>t==='casino'?IN.on:!IN.on&&near()===t;
 function openPanel(t){
-  if(!TITLES[t]&&!MODS.some(m=>m.tab&&m.id===t))t='sac';if(ATNPC.includes(t)&&!npcOk(t)){toast({shop:'La boutique est chez Josée, au quai principal.',market:'Le marché, c\'est chez Marcel. Va lui parler sur le quai.',casino:'Pour jouer, entre au casino et approche une table.'}[t],2600);return}
+  if(!TITLES[t]&&!MODS.some(m=>m.tab&&m.id===t))t='sac';if(ATNPC.includes(t)&&!npcOk(t)){toast({shop:'La boutique est chez Josée, au quai principal.',market:'Le marché, c\'est chez Sylvain. Va lui parler sur le quai.',casino:'Pour jouer, entre au casino et approche une table.'}[t],2600);return}
 if(t==='admin'&&!adOk())t='set';adErr='';
   tab=t;ask=false;ioMsg='';panelOpen=true;
   if(document.pointerLockElement)document.exitPointerLock();

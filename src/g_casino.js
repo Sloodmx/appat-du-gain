@@ -176,6 +176,7 @@ function csBetBox(){
 }
 function csHand(k,hide,base){return`<div class="cscards">${k.map((c,j)=>{const id=base+j+(hide&&j===1?'x':''),n=!csU.seen.has(id);if(n)csU.seen.add(id);const dl=n?(csU.dl++)*.2:0;return`<i class="${n?'nw':''}" style="animation-delay:${dl}s">${csCard(hide&&j===1?-1:c)}</i>`}).join('')}</div>`}
 function csVBj(){
+  if(bjOn())return bjView();
   const b=csS().bj;csU.dl=0;const T=k=>{const t=csTot(k);return csNat(k)?'Blackjack':t.t+(t.soft&&t.t<21?' souple':'')};
   let h='<div class="csb">';
   if(!b)h+=`<div class="cslab">Réal, croupier</div>${csHand([-1,-1].map(()=>-1),0,'z')}<div class="csarc">Le blackjack paie 3 pour 2. Réal reste à 17. L'assurance paie 2 pour 1.</div><div class="csmsg">Place ta mise</div>`;
@@ -267,7 +268,8 @@ const CASINO={
       case'again':{if(!u.roLast||u.ro.size)return;const t=u.roLast.reduce((a,b)=>a+b[1],0);if(t>S.money||t>mx){u.msg="Pas assez d'argent pour la même mise";break}u.roLast.forEach(([k,c])=>u.ro.set(k,{c,f:[]}));u.num=null;u.msg='';sfx('click');break}
       case'spin':{const kc=S.money-csRoCash(),sh=new Map(u.ro),r=csSpin();if(!r)return;u.busy=true;u.num=null;u.msg='Rien ne va plus';u.shown=sh;csRedrawKeep(kc);csWheelRun(r);return}
       case'pull':{const b=csBet();if(!b)return;const r=csPull(b);u.sel.clear();u.busy=true;u.msg='Ça tourne…';u.bet=Math.min(u.bet,S.money);const m=$('csmsg');if(m)m.textContent=u.msg;$('pbody').querySelector('[data-sub=pull]')?.setAttribute('aria-disabled','true');csReelRun(r);return}
-      case'deal':{if(csS().bj&&S.cs.bj.ph!=='end')return;const b=csBet();if(!b)return;u.seen.clear();csDeal(b);u.sel.clear();u.bet=Math.min(u.bet,S.money);csBjSnd();break}
+      case'deal':{if(bjJoin())break;if(csS().bj&&S.cs.bj.ph!=='end')return;const b=csBet();if(!b)return;u.seen.clear();csDeal(b);u.sel.clear();u.bet=Math.min(u.bet,S.money);csBjSnd();break}
+      case'bjt':bjAct(id);break;
       case'bj':{const b=csS().bj;if(!b)return;if(id==='split')for(const k of[...u.seen])if(k[0]==='h')u.seen.delete(k);csPlay(id);csBjSnd();break}
       default:return;
     }

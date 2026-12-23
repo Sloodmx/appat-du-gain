@@ -4,7 +4,7 @@ const $=id=>document.getElementById(id);
 const ADH='1luodjt1ahkf8g',adHash=t=>{let a=0x9e3779b9,b=0x41c6ce57;const s='quai-'+t+'-appat';for(let n=0;n<60000;n++)for(let i=0;i<s.length;i++){const c=s.charCodeAt(i)+n;a=Math.imul(a^c,2654435761);b=Math.imul(b^c^(a>>>15),1597334677)}return(a>>>0).toString(36)+(b>>>0).toString(36)},adOk=()=>self.PECHE_SRV?self.PECHE_SRV.moi.role==='admin':S.opt.adm===ADH; // sur le serveur, seul le rôle compte
 let adTry=0,adWait=0,adErr='';
 function adLogin(){const i=$('adpin'),v=i?i.value.trim():'';if(Date.now()<adWait)adErr=`Trop d'essais. Attends ${Math.ceil((adWait-Date.now())/1000)} secondes.`;else if(!/^\d{5}$/.test(v))adErr='Le code a 5 chiffres.';else if(adHash(v)===ADH){S.opt.adm=ADH;adTry=0;adErr='';tab='admin';setTimeout(()=>{$('pbody').scrollTop=0},0)}else{adErr='Mauvais code.';if(++adTry>=5){adTry=0;adWait=Date.now()+30000;adErr="Trop d'essais. Attends 30 secondes."}}}
-const hasP=k=>!!(S.own.pall||S.own[P_OF[k]&&P_OF[k].id]);
+const hasP=k=>!!(S.own.pall||S.own[P_OF[k]&&P_OF[k].id]||/*WE:permis*/weLic(k));
 const SAVE='appat-du-gain-1',MAXLV=50;
 const OPT0={fov:65,day:1,inv:0,lb:0,mini:1,mmp:0,mms:150,mmz:95,mmr:1,mk:1,goal:1,sway:1};
 const fresh=()=>({v:1,pv:1,money:60,xp:0,lv:1,rod:'r0',reel:'m0',line:'l0',lure:'ver',own:{r0:1,m0:1,l0:1,p0:1},qty:{ver:-1},sup:{},boat:null,riding:null,last:null,lastVeh:null,dock:0,place:'lac',day:1,hour:6.5,weather:'Ensoleillé',nextW:12,cooler:[],log:{},orders:[],oday:0,trophies:0,fav:[],opt:{sens:1,vol:.6,mus:.35,q:1,dif:1,adm:0,...OPT0}});
@@ -27,7 +27,7 @@ function clean(o){
   if(L[o.lure]&&s.qty[o.lure])s.lure=o.lure;
   s.fav=Array.isArray(o.fav)?[...new Set(o.fav)].filter(i=>typeof i==='string'&&Object.hasOwn(L,i)).slice(0,9):[];
   if(byId(BOATS,o.last)&&s.own[o.last])s.last=o.last;if(byId(VEHICLES,o.lastVeh)&&s.own[o.lastVeh])s.lastVeh=o.lastVeh;s.dock=Math.round(num(o.dock,0,0,9));
-  if(Object.hasOwn(PLACES,o.place)&&PLACES[o.place].lv<=s.lv&&(!PLACES[o.place].lock||s.own[PLACES[o.place].lock]))s.place=o.place;
+  if(Object.hasOwn(PLACES,o.place)&&PLACES[o.place].lv<=s.lv&&(!PLACES[o.place].lock||s.own[PLACES[o.place].lock]))s.place=o.place;/*WE:retour*/{const q=weBack(o,s.place);if(PLACES[q].lv<=s.lv)s.place=q}
   s.day=Math.round(num(o.day,1,1));s.hour=num(o.hour,6.5,0,23.99);s.nextW=num(o.nextW,12);
   if(['Ensoleillé','Nuageux','Pluie','Brume'].includes(o.weather))s.weather=o.weather;
   const fish=f=>f&&Object.hasOwn(F,f.sp)?{sp:f.sp,w:num(f.w,F[f.sp].w[0],.01,F[f.sp].w[1]*1.2),cm:Math.round(num(f.cm,10,1,900)),...(+f.m>1?{m:Math.min(32,+f.m)}:{}),...(f.ill?{ill:1}:{}),...(o=>typeof o==='string'&&Object.hasOwn(PLACES,o)?{o}:{})(f.o??f.pl),...(typeof f.ou==='string'&&Object.hasOwn(OUTF,f.ou)?{ou:f.ou}:{})}:null;
@@ -362,7 +362,7 @@ function renderPanel(keep){
   const main=[...Object.keys(TNAME).filter(k=>(k!=='admin'||adOk())&&(!ATNPC.includes(k)||k===tab)),...mt.map(m=>m.id)].map(k=>`<button data-tab="${k}" class="${k===tab?'on':''}"${k===tab?' aria-current="page"':''}>${TNAME[k]||mt.find(m=>m.id===k).tab.name}</button>`).join('');
   $('tabs').innerHTML=main;
   $('tabs').querySelector('.on')?.scrollIntoView({block:'nearest',inline:'center'});
-  b.innerHTML=(tab==='shop'?`<div class="row seg" style="margin-bottom:18px">${SHOP.map(([k,t])=>`<button data-shop="${k}" class="${k===shopTab?'on':''}" aria-pressed="${k===shopTab}">${t}</button>`).join('')}</div>`:'')+({shop:vShop,market:vMarket,map:vMap,log:vLog,quests:()=>QUESTS.view(),missions:()=>EX.view(),casino:()=>CASINO.view(),admin:()=>adView(),amis:()=>CHAT.view(),set:vSet,opt:vOpt,compte:()=>CPT.view(),rang:()=>CPT.boardView(),sac:vSac,...(mm?{[tab]:()=>modTry(mm,'view',[])||''}:{})})[tab]();
+  b.innerHTML=(tab==='shop'?`<div class="row seg" style="margin-bottom:18px">${SHOP.map(([k,t])=>`<button data-shop="${k}" class="${k===shopTab?'on':''}" aria-pressed="${k===shopTab}">${t}</button>`).join('')}</div>`:'')+({shop:vShop,market:vMarket,map:()=>/*WE:carte*/weCard()+vMap(),log:vLog,quests:()=>weCard()+QUESTS.view(),missions:()=>EX.view(),casino:()=>CASINO.view(),admin:()=>adView(),amis:()=>CHAT.view(),set:vSet,opt:vOpt,compte:()=>CPT.view(),rang:()=>CPT.boardView(),sac:vSac,...(mm?{[tab]:()=>modTry(mm,'view',[])||''}:{})})[tab]();
   b.scrollTop=keep?sc:0;
   if(keep&&fk){const same=[...b.querySelectorAll('[data-act]')].filter(x=>x.dataset.act===fk[0]&&(x.dataset.id||'')===fk[1]&&!x.disabled)[0];(same||$('pclose')).focus({preventScroll:true})}
 }

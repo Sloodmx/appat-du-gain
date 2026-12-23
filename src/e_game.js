@@ -553,7 +553,7 @@ function frame(t){requestAnimationFrame(frame);const raw=(t-last)/1000;last=t;if
   step(dt);
   try{CHAT.tick(dt)}catch(e){}try{NET.tick(dt)}catch(e){nE||console.error(nE=e)}
   try{npcTick(dt);EX.tick(dt);lifeTick(dt,clock,W.cam.position,S.hour,S.weather);audioTick(dt,{hour:S.hour,weather:/*GL:meteo*/glWx(),biome:PLACES[S.place].biome,speed:S.riding?Math.abs(vh.v):S.boat?Math.abs(bt.v):0,onWater:!!S.boat||!!G.ride,wave:PLACES[S.place].sea?1:.4,tension:FS.st==='fight'?FS.ten/maxLoad():0});if(playing&&!panelOpen)QUESTS.tick(dt)}catch(e){lE||console.error(lE=e)}
-/*GL:meteo2*/worldTick(dt,clock,S.hour,glWx(),W.cam.position);
+/*GL:meteo2*/worldTick(dt,clock,/*WE:nuit*/weHr(S.hour),weWx(glWx()),W.cam.position);
   if(!panelOpen||frames%20===0){if(IN.on)W.renderer.render(IN.scene,W.cam);else renderFrame()}
   if(raw<.5&&!panelOpen){slow=lerp(slow,raw,.03);if(++frames%200===0&&slow>.036){if(S.opt.q!==qSet)qSet=qNow=S.opt.q;if(qNow>0){setQuality(--qNow);slow=.02}else if(W.refl&&slow>.045)W.refl=false}}
 }

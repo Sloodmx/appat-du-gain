@@ -393,7 +393,7 @@ function worldTick(dt,time,hour,weather,camPos){
   const f=W.scene.fog;/*GL:brume*/f.density=w_mix(.0012,.021,Math.max(w_mist,W.brume||0))+w_over*.0006;f.color.copy(w_sky.hor.value).lerp(w_sky.top.value,.12);if(w_mist>.01)w_sky.hor.value.lerp(f.color,.5);
   w_WU.fogC.value.copy(f.color);w_WU.fogD.value=f.density;w_WU.light.value=Math.min(1.25,(w_sun.intensity*Math.max(.25,D.y)+amb)*.36);
   {const E=w_SEA[W.place]||w_SEA.lac;w_WU.wA.value=E[0]*(1+w_over*.45)*(W.calm?.35:1);w_WU.wL.value=E[1];w_WU.clar.value=E[2];w_WU.wind.value=(PLACES[W.place].sea?.6:PLACES[W.place].big?.07:0)*(1+w_over*.8);w_WU.rain.value+=((weather==='Pluie'?1:0)-w_WU.rain.value)*Math.min(1,dt*.6)}
-  /*GL:aurore*/w_sky.aur.value=PLACES[W.place].biome==='toundra'||PLACES[W.place].ice?nt*(1-w_over*.9):0;
+  /*GL:aurore*/w_sky.aur.value=PLACES[W.place].biome==='toundra'||PLACES[W.place].ice?nt*(1-w_over*.9):0;/*WE:aurore*/if(W.weAur)w_sky.aur.value=Math.max(w_sky.aur.value,nt*W.weAur);
   /*VQ:ciel*/{const X=w_XL[W.place];if(X&&X.ciel){X.ciel(dt,hour,nt,w_mist,w_over);w_WU.fogC.value.copy(f.color);w_WU.fogD.value=f.density}}
   {const M=W.masks||[];for(let k=0;k<4;k++){const m=M[k],v=w_WU.mk.value[k];if(m){v.set(m.x,m.z,Math.sin(m.h),Math.cos(m.h));w_WU.mz.value[k].set(m.w,m.l)}else v.x=1e6}}
   if(camPos)w_water.position.set(camPos.x,0,camPos.z);

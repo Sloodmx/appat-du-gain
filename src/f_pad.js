@@ -43,20 +43,21 @@ const PAD={on:false,kind:'xbox',move:{x:0,y:0},throttle:0,fast:false,
     const drive=gpDriving();PAD.move.x=mv[0];PAD.move.y=-mv[1];PAD.fast=now[5];
     PAD.throttle=drive?v[7]-v[6]:0;
     if(lk[0]||lk[1]){const k=2.7*gpCfg.sens*dt/.0021/(S.opt.sens||1),c=x=>Math.sign(x)*Math.pow(Math.abs(x),1.7);look(c(lk[0])*k,c(lk[1])*k*.75*(gpCfg.inv?-1:1))}
+    const hp=!drive&&!IN.on&&htPad(now,hit);
     if(!drive){
       if(now[7]&&!gpCast){gpCast=true;press()}else if(!now[7]&&gpCast){gpCast=false;release()}
       self.padReel=gpCast?Math.min(1,Math.max(.12,(v[7]-.1)/.85)):null;
-      if(IN.on){if(hit(0))inUse()}else if(hit(0)&&FS.st==='idle'&&!S.boat)jump();else if(hit(0)||hit(6))strike();
+      if(IN.on){if(hit(0))inUse()}else if(hit(0)&&FS.st==='idle'&&!S.boat)jump();else if(!hp&&(hit(0)||hit(6)))strike();
     }else if(gpCast){gpCast=false;release();self.padReel=null}
-    if(hit(12))adjust(1);if(hit(13))adjust(-1);if(hit(14))G.nextLure(-1);if(hit(15))G.nextLure(1);
+    if(hit(12))adjust(1);if(hit(13))adjust(-1);if(!hp){if(hit(14))G.nextLure(-1);if(hit(15))G.nextLure(1)}
     gpRep=(now[12]||now[13])?gpRep+dt:0;if(gpRep>.45){gpRep=.33;adjust(now[12]?1:-1)}
     if(hit(2))useKey();if(hit(3))boatKey();if(hit(4))S.boat?bkCru():vehKey();
-    if(hit(1)){if(FS.st==='water'||FS.st==='fight'||FS.st==='fly')quickBack();else if(G.ride)G.unboard();else if(drive)vehKey()}
+    if(hit(1)){if(FS.st==='water'||FS.st==='fight'||FS.st==='fly')quickBack();else if(G.ride)G.unboard();else if(drive)vehKey();else if(TOOL.cur)quickBack()}
     if(hit(9))openT('sac');if(hit(8))openT('map');
     if(typeof NET!=='undefined'){if(hit(11))NET.talk(true);if(hit(10)){if(G.ride||NET.askFrom)NET.helm();else if(S.boat)stPlace();else bkCrouch()}}
     gpFeel(dt);
   },
-  view(){const h=PAD.hint,R=[['Stick gauche','Marcher, naviguer, diriger'],['Stick droit','Regarder'],[h('cast'),'Tenir pour charger, relâcher pour lancer, puis mouliner. Plus tu appuies, plus tu moulines vite.'],[h('strike')+' ou '+h('brake'),'Ferrer. '+h('brake')+' freine en véhicule, '+h('cast')+' accélère.'],['Croix haut et bas','Frein du moulinet pendant le combat, profondeur du flotteur sinon'],['Croix gauche et droite','Changer de leurre'],[h('use'),'Parler, interagir'],[h('boat'),'Embarquer ou débarquer'],[h('veh'),'Prendre ou laisser un véhicule'],[h('back'),'Descendre, fermer'],[h('fast'),'Mouliner plus vite, courir'],[h('shop')+' / '+h('map'),'Boutique / carte'],['Clic du stick droit','Phrases rapides'],['Clic du stick gauche','Demander ou donner la barre']];
+  view(){const h=PAD.hint,R=[['Stick gauche','Marcher, naviguer, diriger'],['Stick droit','Regarder'],[h('cast'),'Tenir pour charger, relâcher pour lancer, puis mouliner. Plus tu appuies, plus tu moulines vite.'],[h('strike')+' ou '+h('brake'),'Ferrer. '+h('brake')+' freine en véhicule, '+h('cast')+' accélère.'],['Croix haut et bas','Frein du moulinet pendant le combat, profondeur du flotteur sinon'],['Croix gauche et droite','Changer de leurre. Avec une arme : recharger, outil suivant'],[h('fast')+' et croix droite','Sortir ton arme ou un outil'],[h('brake')+' avec une arme','Viser, tenir enfoncé'],[h('use'),'Parler, interagir'],[h('boat'),'Embarquer ou débarquer'],[h('veh'),'Prendre ou laisser un véhicule'],[h('back'),'Descendre, fermer'],[h('fast'),'Mouliner plus vite, courir'],[h('shop')+' / '+h('map'),'Boutique / carte'],['Clic du stick droit','Phrases rapides'],['Clic du stick gauche','Demander ou donner la barre']];
     return `<h3 class="sec">Manette</h3><p style="margin-bottom:10px">${gpBad?"Ce navigateur ne donne pas accès aux manettes ici. Essaie d'ouvrir le jeu dans son propre onglet.":PAD.on?'Manette active.':'Branche une manette Xbox ou PlayStation, puis appuie sur un bouton.'}</p>
 <label for="gpsens">Vitesse du regard<input type="range" id="gpsens" min=".3" max="3" step=".1" value="${gpCfg.sens}"></label><div class="row" style="margin-bottom:14px"><button data-pad="inv" aria-pressed="${gpCfg.inv}">Axe vertical ${gpCfg.inv?'inversé':'normal'}</button><button data-pad="vib" aria-pressed="${gpCfg.vib}">Vibrations ${gpCfg.vib?'activées':'coupées'}</button></div>
 <div class="keys">${R.map(r=>`<b>${r[0]}</b><span>${r[1]}</span>`).join('')}</div>`}

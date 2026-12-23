@@ -77,7 +77,7 @@ function poseLine(){
 }
 
 /* ---- lancer ---- */
-function press(){
+function press(){if(phIn('press'))return;
   if(playing&&S.riding&&!panelOpen&&!key.Space)toast('Descends du véhicule pour pêcher ('+kl('KeyT')+').',1400);
   if(!playing||panelOpen||FS.st==='catch'||S.riding||IN.on)return;
   act=true;{const t=TOOL.get();if(t){if(t.m.press)modTry(t.m,'press',[t.id]);return}}
@@ -85,7 +85,7 @@ function press(){
   if(FS.st==='idle'){FS.st='charge';FS.pt=0}
   else if(FS.st==='water'&&FS.ph==='bite')strike();
 }
-function quickBack(){
+function quickBack(){if(phIn('alt'))return;
   if(IN.on||panelOpen)return;{const t=TOOL.get();if(t){if(t.m.alt)modTry(t.m,'alt',[t.id]);return}}if(FS.st==='charge'){act=false;FS.st='idle';return}
   if(FS.st==='water'){if(FS.rapid)return;FS.rapid=true;FS.ph=null;FS.bite=null;act=false;if(fishM){disposeFish(fishM);fishM=null}setReelSound(4);toast('Ligne ramenée',900)}
   else if(FS.st==='fly')recall();
@@ -498,7 +498,7 @@ addEventListener('pointermove',e=>{if(!playing||panelOpen)return;
   else if(lockWorks===false&&e.target===gl){look(e.movementX,e.movementY,1.6);const u=e.clientX/innerWidth;edge.x=u<.07?-1:u>.93?1:0}else edge.x=0});
 gl.addEventListener('contextmenu',e=>e.preventDefault());
 gl.addEventListener('mouseleave',()=>edge.x=0);
-function adjust(s){if(FS.st==='fight'||HT_W[TOOL.cur])return;/*GL:regle*/if(FS.hole){glDepth(s);return}if(gear().lure.m==='flotteur'){FS.man=true;FS.leader=clamp(Math.round((FS.leader+s*(FS.leader>=5?1:.25))*4)/4,.25,25);if(FS.st==='idle')toast('Flotteur réglé à '+String(FS.leader).replace('.',',')+' m',900)}}
+function adjust(s){{const t=TOOL.get();if(t&&t.m.wheel){modTry(t.m,'wheel',[s,t.id]);return}}if(FS.st==='fight'||HT_W[TOOL.cur])return;/*GL:regle*/if(FS.hole){glDepth(s);return}if(gear().lure.m==='flotteur'){FS.man=true;FS.leader=clamp(Math.round((FS.leader+s*(FS.leader>=5?1:.25))*4)/4,.25,25);if(FS.st==='idle')toast('Flotteur réglé à '+String(FS.leader).replace('.',',')+' m',900)}}
 gl.addEventListener('wheel',e=>{e.preventDefault();if(playing&&!panelOpen)adjust(e.deltaY<0?1:-1)},{passive:false});
 const typing=e=>/INPUT|TEXTAREA|SELECT/.test(e.target.tagName||'');
 const openT=t=>{if(FS.st==='catch')return;release0();exitLock();setMenu(false);openPanel(t);key.KeyW=key.KeyS=key.KeyA=key.KeyD=0};
@@ -543,7 +543,7 @@ function step(dt){
     stTick(dt);
     jumpT-=dt;if(jumpT<0){jumpT=rnd(2,6);for(let i=0;i<8;i++){const a=rnd(6.28),r=rnd(12,60),x=pl.x+Math.cos(a)*r,z=pl.z+Math.sin(a)*r;if(/*GL:saute*/!w_ice&&height(x,z)<-.5&&Math.random()<spot(x,z)-.6){ring(x,z,1);if(Math.random()<.35){splash(x,z,.6);sfx('plop')}break}}}
   }else if(!playing){pl.yaw=calm?0:Math.sin(clock*.09)*.16;pl.pitch=-.03}
-  if(IN.on)inCam();else placeCam(dt);poseRod(dt);poseLine();
+  if(IN.on)inCam();else placeCam(dt);modAll('cam',dt);poseRod(dt);poseLine();
   if(FS.st==='catch'&&fishM){const as=W.cam.aspect,s=Math.min(1.25,1.45*as*.8);fishM.scale.setScalar(s*.92);fishM.position.set(0,.2,-1.75);fishM.rotation.set(.05,(calm?0:Math.sin(clock*.8)*.45),Math.sin(clock*1.7)*.02)}
   rig.visible=!TOOL.cur&&!IN.on&&FS.st!=='catch'&&!S.riding&&!(tp&&FS.st==='idle')&&playing;fline.visible=fline.visible&&rig.visible;if(!rig.visible)lureM.visible=false;lamp.intensity=FS.st==='catch'?9:S.riding&&vDef().mot&&(S.hour>19.6||S.hour<6)?70:S.own.lampe&&(S.hour>20||S.hour<5.6)?38:0;W.polar=!!S.own.polar;
   if(playing)uiTick(dt);

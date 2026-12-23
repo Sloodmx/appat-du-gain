@@ -17,6 +17,7 @@ self.PECHE_WS = async () => {
       let m; try { m = JSON.parse(e.data); } catch { return; }
       if (CH.has(m.t)) { if (me) tell(m); }
       else if (m.t === 'joined') { me = m.id; conn(true); tell(m); if (last) ws.send(JSON.stringify({ t: 'state', s: last })); }
+      else if (m.t === 'photos') { try { me && self.PECHE_PHOTOS && self.PECHE_PHOTOS(m); } catch (x) { console.warn('photos', x); } }
       else if (m.t === 'full') { conn(false); setTimeout(() => ws.readyState === 1 && join(), 4000); }
       else if (m.t === 'peers' && me) subs.peers.forEach(f => f({ peers: m.p.map(([peer, presence]) => ({ peer, presence: presence || {}, kind: 'user', sameTab: peer === me })) }));
     };

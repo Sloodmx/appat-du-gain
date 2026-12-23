@@ -92,7 +92,7 @@ function w_height0(x,z){
       if(p.kind==='carriere'){const st=w_ss(1.5,3.2,sd)*3.4+w_ss(7,9,sd)*3.6;q+=st*w_ss(-.75,-.35,rel)}
       const e=p.kind==='cascade'?w_ss(12,95,sd):w_ss(8,150,sd);h=w_mix(q,Math.max(h,q*.6),e)}}
   if(w_flatP===id)for(const f of w_flat){const a=x-f.x,b=z-f.z,d2=a*a+b*b;if(d2<f.r*f.r*4.4)h=w_mix(f.y,h,w_ss(f.r,f.r*2.1,Math.sqrt(d2)))}
-  return h+w_ss(815,900,Math.max(Math.abs(x),Math.abs(z)))*24}
+  /*GL:bord*/{const H=P.size||900;return h+w_ss(H-85,H,Math.max(Math.abs(x),Math.abs(z)))*24}}
 
 const w_patch=(x,z)=>noise(x*.035+40,z*.035+11);
 const spotAt=(x,z)=>W.spots.find(q=>Math.hypot(x-q.x,z-q.z)<q.r)||pondAt(x,z);
@@ -106,8 +106,8 @@ function spot(x,z){
   return Math.min(2.1,Math.max(.3,v));
 }
 // hauteur du maillage affiché (interpolée)
-const w_N=480,w_st=1800/w_N;
-function w_gh(x,z){const N=w_N,H=w_HH,u=(x+900)/w_st,v=(z+900)/w_st,i=Math.min(N-1,Math.max(0,u|0)),j=Math.min(N-1,Math.max(0,v|0)),a=u-i,b=v-j,k=j*(N+1)+i;
+/*GL:dim*/let w_H=900,w_N=480,w_st=1800/w_N,w_ice=null;function w_dim(id){const P=PLACES[id];w_H=P.size||900;w_N=w_H>900?720:480;w_st=2*w_H/w_N;W.size=w_H;W.lim=w_H-40;w_ice=null}
+function w_gh(x,z){const N=w_N,/*GL:gh*/H=w_HH,u=(x+w_H)/w_st,v=(z+w_H)/w_st,i=Math.min(N-1,Math.max(0,u|0)),j=Math.min(N-1,Math.max(0,v|0)),a=u-i,b=v-j,k=j*(N+1)+i;
   return a+b<1?H[k]+(H[k+1]-H[k])*a+(H[k+N+1]-H[k])*b:H[k+N+2]+(H[k+N+1]-H[k+N+2])*(1-a)+(H[k+1]-H[k+N+2])*(1-b)}
 const w_brAt=(x,z)=>{for(const b of w_brs)if(Math.abs(x-b.x)<=b.w/2&&z>=b.z0&&z<=b.z1)return b;return null};
 function w_brY(x,z){const b=w_brAt(x,z);if(!b)return null;
@@ -115,7 +115,7 @@ function w_brY(x,z){const b=w_brAt(x,z);if(!b)return null;
 function ground(x,z){
   if(!w_HH)return height(x,z);
   const b=w_brY(x,z);if(b!==null)return b;let h=w_gh(x,z);
-  for(const r of w_ramps){const X=x-r.x,Z=z-r.z;if(X*X+Z*Z>40)continue;const u=Math.abs(X*r.dx+Z*r.dz),v=Math.abs(X*r.dz-Z*r.dx);if(u<5&&v<1.6)h=Math.max(h,r.y+1.05*(1-u/5))}
+  if(w_ice)/*GL:sol*/h=glGround(x,z,h);for(const r of w_ramps){const X=x-r.x,Z=z-r.z;if(X*X+Z*Z>40)continue;const u=Math.abs(X*r.dx+Z*r.dz),v=Math.abs(X*r.dz-Z*r.dx);if(u<5&&v<1.6)h=Math.max(h,r.y+1.05*(1-u/5))}
   return h;
 }
 // Boîtes orientées (murs) et planchers (vérandas, marches). Repère local : x+u*c+v*s, z-u*s+v*c.
@@ -188,13 +188,13 @@ float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs(i)
 float fb(vec2 p){float s=0.,a=.5;for(int i=0;i<5;i++){s+=a*vn(p);p=p*2.07+vec2(3.1,1.7);a*=.5;}return s;}`;
 const w_sky={top:{value:w_C(0)},hor:{value:w_C(0)},sunC:{value:w_C(0)},sunD:{value:w_V(0,1,0)},cover:{value:.3},night:{value:0},dim:{value:1},t:w_time,cl:{value:w_C(0)},cs:{value:w_C(0)},aur:{value:0}};
 let w_fb=null,w_dec,w_dl=[],w_di=0,w_skyMesh,w_sun,w_hemi,w_water,w_rt,w_vcam,w_normT,w_grp=null,w_rain,w_pts,w_rings=[],w_drops=[],w_mtn=[],w_loons=[],w_npcs=[],w_lampM,w_over=0,w_mist=0,w_lastPlace='';
-const w_WU={tR:{value:null},tN:{value:null},tH:{value:null},mR:{value:new THREE.Matrix4()},t:w_time,deep:{value:w_C(0)},shal:{value:w_C(0)},hor:w_sky.hor,top:w_sky.top,sunC:w_sky.sunC,sunD:w_sky.sunD,light:{value:1},fogC:{value:w_C(0)},fogD:{value:.0013},hN:{value:1},hS:{value:1},cur:{value:0},rough:{value:1},useR:{value:1},polar:{value:0},sea:{value:0},tF:{value:null},tB:{value:null},useT:{value:0},res:{value:new THREE.Vector2(1,1)},wA:{value:.05},wL:{value:.3},clar:{value:.5},dim:w_sky.dim,wind:{value:0},rain:{value:0},mk:{value:[0,1,2,3].map(()=>new THREE.Vector4(1e6,0,0,1))},mz:{value:[0,1,2,3].map(()=>new THREE.Vector2(1,1))}};
+const w_WU={tR:{value:null},tN:{value:null},tH:{value:null},mR:{value:new THREE.Matrix4()},t:w_time,deep:{value:w_C(0)},shal:{value:w_C(0)},hor:w_sky.hor,top:w_sky.top,sunC:w_sky.sunC,sunD:w_sky.sunD,light:{value:1},fogC:{value:w_C(0)},fogD:{value:.0013},/*GL:uni*/hH:{value:900},hN:{value:1},hS:{value:1},cur:{value:0},rough:{value:1},useR:{value:1},polar:{value:0},sea:{value:0},tF:{value:null},tB:{value:null},useT:{value:0},res:{value:new THREE.Vector2(1,1)},wA:{value:.05},wL:{value:.3},clar:{value:.5},dim:w_sky.dim,wind:{value:0},rain:{value:0},mk:{value:[0,1,2,3].map(()=>new THREE.Vector4(1e6,0,0,1))},mz:{value:[0,1,2,3].map(()=>new THREE.Vector2(1,1))}};
 /* ---- Houle : même formule en GLSL et en JS (waveY) ---- */
 // [direction x, z, longueur m, amplitude relative]
 const w_SW=[[.9,.436,26,.42],[-.35,.937,17,.26],[.6,-.8,11.3,.16],[.995,.1,7.1,.1],[-.8,-.6,4.7,.06]];
 // par lieu : amplitude (m), échelle des longueurs, limpidité (petit = clair)
 const w_SEA={lac:[.05,.34,.42],marais:[.014,.25,1.5],riviere:[.045,.26,.42],reservoir:[.11,.5,.36],fjord:[.13,.62,.6],estuaire:[.3,1,.34],toundra:[.09,.48,.2],tropique:[.24,.9,.1]};
-const w_waveGLSL='uniform float wA,wL,hN,hS,t;uniform sampler2D tH;\nfloat hgt(vec2 p){return texture2D(tH,((p+900.)/hS+.5)/hN).r;}\nvec3 swell(vec2 p){float y=0.;vec2 g=vec2(0.);float k,f;'+w_SW.map(([x,z,l,a])=>`k=6.2832/(${l.toFixed(2)}*wL);f=k*dot(p,vec2(${x.toFixed(4)},${z.toFixed(4)}))-sqrt(9.8*k)*.8*t;y+=${a.toFixed(3)}*sin(f);g+=${a.toFixed(3)}*k*cos(f)*vec2(${x.toFixed(4)},${z.toFixed(4)});`).join('')+'float s=wA*smoothstep(.15,3.5,-hgt(p));return vec3(y,g)*s;}\n';
+const w_waveGLSL='uniform float wA,wL,hN,hS,hH,t;uniform sampler2D tH;/*GL:glsl*/\nfloat hgt(vec2 p){return texture2D(tH,((p+hH)/hS+.5)/hN).r;}\nvec3 swell(vec2 p){float y=0.;vec2 g=vec2(0.);float k,f;'+w_SW.map(([x,z,l,a])=>`k=6.2832/(${l.toFixed(2)}*wL);f=k*dot(p,vec2(${x.toFixed(4)},${z.toFixed(4)}))-sqrt(9.8*k)*.8*t;y+=${a.toFixed(3)}*sin(f);g+=${a.toFixed(3)}*k*cos(f)*vec2(${x.toFixed(4)},${z.toFixed(4)});`).join('')+'float s=wA*smoothstep(.15,3.5,-hgt(p));return vec3(y,g)*s;}\n';
 function waveY(x,z){const A=w_WU.wA.value*w_ss(.15,3.5,-height(x,z)),L=w_WU.wL.value,t=w_time.value;if(A<1e-4)return 0;let y=0;for(const[a,b,l,m]of w_SW){const k=6.2832/(l*L);y+=m*Math.sin(k*(x*a+z*b)-Math.sqrt(9.8*k)*.8*t)}return y*A}
 
 
@@ -377,7 +377,7 @@ const w_tmp=new THREE.Color(),w_tmp2=new THREE.Color(),w_gray=new THREE.Color();
 function worldTick(dt,time,hour,weather,camPos){
   w_time.value=time;hour=((hour%24)+24)%24;
   const jump=w_lastPlace!==W.place;w_lastPlace=W.place;
-  const tg={Ensoleillé:0,Nuageux:.62,Pluie:.9,Brume:.6}[weather]||0,mi=weather==='Brume'?1:0,e=jump?1:1-Math.exp(-dt*.5);w_over+=(tg-w_over)*e;w_mist+=(mi-w_mist)*e;
+  const tg={/*GL:neige*/Neige:.72,Ensoleillé:0,Nuageux:.62,Pluie:.9,Brume:.6}[weather]||0,mi=weather==='Brume'?1:0,e=jump?1:1-Math.exp(-dt*.5);w_over+=(tg-w_over)*e;w_mist+=(mi-w_mist)*e;
   let i=0;while(i<w_KEY.length-2&&hour>=w_KEY[i+1][0])i++;const A=w_KEY[i],B=w_KEY[i+1],u=(hour-A[0])/(B[0]-A[0]);
   const day=hour>5.6&&hour<20.4,nt=1-w_ss(4.9,6.1,hour)+w_ss(20,21.3,hour);
   w_sky.top.value.lerpColors(A[1],B[1],u);w_sky.hor.value.lerpColors(A[2],B[2],u);w_sky.sunC.value.lerpColors(A[3],B[3],u);
@@ -390,15 +390,16 @@ function worldTick(dt,time,hour,weather,camPos){
   if(day){const a=(hour-6)/14*Math.PI,s=Math.max(.03,Math.sin(a));D.set(Math.cos(a),s*.95,-.32-1.5*Math.max(0,(hour-15.5)/4.5)-1.5*Math.max(0,(9.5-hour)/3.5)).normalize()}else D.set(.35,.5,-.8).normalize();
   w_sun.color.copy(w_sky.sunC.value);const fade=day?w_ss(5.6,6.3,hour)*(1-w_ss(19.9,20.4,hour)):1;w_sun.intensity=w_mix(A[4],B[4],u)*(1-w_over*.8)*Math.max(.05,fade);
   const amb=w_mix(A[5],B[5],u);w_hemi.color.copy(w_sky.top.value).lerp(w_tmp.set(0xffffff),.55);w_hemi.color.lerp(w_tmp.copy(w_sky.hor.value),.3);w_hemi.groundColor.set(0x4b4a34);w_hemi.intensity=amb*(1+w_over*.35);
-  const f=W.scene.fog;f.density=w_mix(.0012,.021,w_mist)+w_over*.0006;f.color.copy(w_sky.hor.value).lerp(w_sky.top.value,.12);if(w_mist>.01)w_sky.hor.value.lerp(f.color,.5);
+  const f=W.scene.fog;/*GL:brume*/f.density=w_mix(.0012,.021,Math.max(w_mist,W.brume||0))+w_over*.0006;f.color.copy(w_sky.hor.value).lerp(w_sky.top.value,.12);if(w_mist>.01)w_sky.hor.value.lerp(f.color,.5);
   w_WU.fogC.value.copy(f.color);w_WU.fogD.value=f.density;w_WU.light.value=Math.min(1.25,(w_sun.intensity*Math.max(.25,D.y)+amb)*.36);
   {const E=w_SEA[W.place]||w_SEA.lac;w_WU.wA.value=E[0]*(1+w_over*.45)*(W.calm?.35:1);w_WU.wL.value=E[1];w_WU.clar.value=E[2];w_WU.wind.value=(PLACES[W.place].sea?.6:PLACES[W.place].big?.07:0)*(1+w_over*.8);w_WU.rain.value+=((weather==='Pluie'?1:0)-w_WU.rain.value)*Math.min(1,dt*.6)}
-  w_sky.aur.value=PLACES[W.place].biome==='toundra'?nt*(1-w_over*.9):0;
+  /*GL:aurore*/w_sky.aur.value=PLACES[W.place].biome==='toundra'||PLACES[W.place].ice?nt*(1-w_over*.9):0;
+  /*VQ:ciel*/{const X=w_XL[W.place];if(X&&X.ciel){X.ciel(dt,hour,nt,w_mist,w_over);w_WU.fogC.value.copy(f.color);w_WU.fogD.value=f.density}}
   {const M=W.masks||[];for(let k=0;k<4;k++){const m=M[k],v=w_WU.mk.value[k];if(m){v.set(m.x,m.z,Math.sin(m.h),Math.cos(m.h));w_WU.mz.value[k].set(m.w,m.l)}else v.x=1e6}}
   if(camPos)w_water.position.set(camPos.x,0,camPos.z);
   w_WU.useR.value=W.refl&&W.quality>0?1:0;w_WU.polar.value=W.polar?1:0;w_WU.rough.value=(PLACES[W.place].sea?1.15:PLACES[W.place].big?.85:PLACES[W.place].D<4?.45:.68)*(1+w_over*.4);
   if(camPos){const s=4,x=Math.round(camPos.x/s)*s,z=Math.round(camPos.z/s)*s;w_sun.target.position.set(x,0,z);w_sun.position.set(x,0,z).addScaledVector(D,120);w_skyMesh.position.copy(camPos)}
-  w_mtn.forEach((m,k)=>{m.material.color.set(['#2f4a3c','#3f5d5c','#57747c'][k]).multiplyScalar(w_mix(.12,.95,Math.min(1,amb/1.9)))});
+  w_mtn.forEach((m,k)=>{m.material.color.set(/*GL:monts2*/w_ice?'#c4d3de':['#2f4a3c','#3f5d5c','#57747c'][k]).multiplyScalar(w_mix(.12,.95,Math.min(1,amb/1.9)))});
   if(w_lampM)w_lampM.emissiveIntensity=nt*2.2;
   // pluie
   w_rain.visible=weather==='Pluie';if(w_rain.visible&&camPos){const p=w_rain.geometry.attributes.position,a=p.array,dy=dt*17;for(let k=0;k<a.length;k+=6){a[k+1]-=dy;a[k+4]-=dy;if(a[k+1]<-2){const q=18+Math.random()*2;a[k+1]+=q;a[k+4]+=q}}p.needsUpdate=true;w_rain.position.set(camPos.x,camPos.y-5,camPos.z);
@@ -414,7 +415,7 @@ function worldTick(dt,time,hour,weather,camPos){
 const w_nw=new THREE.Vector3(),w_pl=new THREE.Plane(),w_cp=new THREE.Vector4(),w_q=new THREE.Vector4(),w_bias=new THREE.Matrix4().set(.5,0,0,.5,0,.5,0,.5,0,0,.5,.5,0,0,0,1);
 function renderFrame(){
   const r=W.renderer,c=W.cam;c.updateMatrixWorld();
-  if(W.refl&&W.quality>0&&c.matrixWorld.elements[13]>.01){
+  /*GL:reflet*/w_water.visible=!w_ice||w_ice.open;if(w_water.visible&&W.refl&&W.quality>0&&c.matrixWorld.elements[13]>.01){
     const v=w_vcam,e=c.matrixWorld,p=w_V(0,0,0).setFromMatrixPosition(e),f=w_V(0,0,-1).transformDirection(e),up=w_V(0,1,0).transformDirection(e);
     v.position.set(p.x,-p.y,p.z);v.up.set(up.x,-up.y,up.z).negate();v.up.set(-up.x,up.y,-up.z);v.lookAt(p.x+f.x,-p.y-f.y,p.z+f.z);v.updateMatrixWorld();v.projectionMatrix.copy(c.projectionMatrix);
     w_WU.mR.value.copy(w_bias).multiply(v.projectionMatrix).multiply(v.matrixWorldInverse);
@@ -530,9 +531,9 @@ function w_tent(){const s=new THREE.Shape([[-1.7,0],[-1.55,1.1],[0,2.4],[1.55,1.
 
 /* instances découpées en tuiles, avec version légère au loin */
 let w_lods=[];
-function w_instT(geo,mat,list,shadow,lod,T=260){if(!list.length)return;const m=new Map(),v=new THREE.Vector3();for(const q of list){const e=q.m.elements,k=Math.floor((e[12]+900)/T)*64+Math.floor((e[14]+900)/T);let a=m.get(k);if(!a)m.set(k,a=[]);a.push(q)}
-  for(const[k,l]of m){const o=w_inst(geo,mat,l,shadow);o.computeBoundingSphere();o.frustumCulled=true;if(lod){const f=w_inst(lod.g,lod.m,l,false);f.boundingSphere=o.boundingSphere.clone();f.frustumCulled=true;f.visible=false;w_lods.push({a:o,b:f,h:T/2,x:((k/64|0)+.5)*T-900,z:(k%64+.5)*T-900,d:lod.d,mx:lod.mx||1e9})}
-    else if(mat.userData.far)mat.userData.far<200&&o.layers.set(1),w_lods.push({a:o,b:null,h:T/2,x:((k/64|0)+.5)*T-900,z:(k%64+.5)*T-900,d:1e9,mx:mat.userData.far||1e9})}}
+function w_instT(geo,mat,list,shadow,lod,T=260){if(!list.length)return;const m=new Map(),v=new THREE.Vector3();for(const q of list){const e=q.m.elements,k=/*GL:inst1*/Math.floor((e[12]+w_H)/T)*64+Math.floor((e[14]+w_H)/T);let a=m.get(k);if(!a)m.set(k,a=[]);a.push(q)}
+  for(const[k,l]of m){const o=w_inst(geo,mat,l,shadow);o.computeBoundingSphere();o.frustumCulled=true;if(lod){const f=w_inst(lod.g,lod.m,l,false);f.boundingSphere=o.boundingSphere.clone();f.frustumCulled=true;f.visible=false;/*GL:inst2*/w_lods.push({a:o,b:f,h:T/2,x:((k/64|0)+.5)*T-w_H,z:(k%64+.5)*T-w_H,d:lod.d,mx:lod.mx||1e9})}
+    else if(mat.userData.far)mat.userData.far<200&&o.layers.set(1),/*GL:inst3*/w_lods.push({a:o,b:null,h:T/2,x:((k/64|0)+.5)*T-w_H,z:(k%64+.5)*T-w_H,d:1e9,mx:mat.userData.far||1e9})}}
 let w_lodT=0;
 function w_lodTick(dt){w_lodT-=dt;if(w_lodT>0||!W.cam)return;w_lodT=.25;const c=W.cam.position,hi=Math.max(0,c.y-60);for(const l of w_lods){const d=Math.max(0,Math.max(Math.abs(l.x-c.x),Math.abs(l.z-c.z))-l.h)+hi,on=d<l.mx;l.a.visible=on&&d<l.d;if(l.b)l.b.visible=on&&d>=l.d}}
 let w_conT,w_palmT;
@@ -699,7 +700,7 @@ function w_extra(id,signs,TR,cT,lam,lam2){const gh=w_gh,BI=PLACES[id].biome,m2=l
   if(L.length){/* un maillage par étang serait mieux trié : on découpe par distance */const by=new Map();for(const q of L){const e=q.m.elements,k=Math.round(e[12]/120)+','+Math.round(e[14]/120);let a=by.get(k);if(!a)by.set(k,a=[]);a.push(q)}for(const a of by.values())w_mesh(w_merge(a),m2)}dead.dispose()}
 
 function buildPlace(id){
-  W.place=id;const P=PLACES[id],sc=W.scene,S=w_S[id],BI=P.biome;w_seed=({lac:71,riviere:1213,reservoir:3391,estuaire:907,marais:455,fjord:6007,toundra:2718,tropique:8191}[id]/*XL:graine*/||w_XL[id]&&w_XL[id].graine||4243);w_XLsync(id);w_lieuxTex();
+  /*GL:bati*/w_XLsync(id);W.place=id;w_dim(id);const P=PLACES[id],sc=W.scene,S=w_S[id],BI=P.biome;w_seed=({lac:71,riviere:1213,reservoir:3391,estuaire:907,marais:455,fjord:6007,toundra:2718,tropique:8191}[id]/*XL:graine*/||w_XL[id]&&w_XL[id].graine||4243);w_XLsync(id);w_lieuxTex();
   if(w_grp){sc.remove(w_grp);w_grp.traverse(o=>{if(o.userData.keep)return;if(o.isInstancedMesh)o.dispose();if(o.geometry&&!o.isSkinnedMesh)o.geometry.dispose();if(o.material)[].concat(o.material).forEach(m=>{if(m.map&&m.userData.own)m.map.dispose();m.dispose()})})}
   if(w_WU.tH.value)w_WU.tH.value.dispose();
   w_grp=new THREE.Group();sc.add(w_grp);w_mtn=[];w_loons=[];w_npcs=[];w_ppl=[];w_anim=[];w_HH=null;w_lods=[];w_flat=[];w_flatP='';W.limB=w_LIMB[id];W.ponds=w_pondsOf(id);W.places2=[];w_ramps=[];w_bridge=null;w_brs=[];w_tr=null;w_solid=new Map();w_build=[];W.spots=[];w_dredge=[];
@@ -725,11 +726,12 @@ function buildPlace(id){
   {const sd=w_seed;w_seed=w_seed*7+13;W.places2=w_sites(id,S);w_flatP=id;for(const p of W.places2){p.cx=p.x;p.cz=p.z;p.x+=Math.sin(p.ry)*(p.r+1);p.z+=Math.cos(p.ry)*(p.r+1)}w_seed=sd}
   for(const p of W.ponds){const a=p.a0+Math.PI;p.qx=Math.cos(a);p.qz=Math.sin(a);let d=0;while(height(p.x+p.qx*d,p.z+p.qz*d)<.3&&d<p.r*2.4)d+=.25;p.qd=d}
   /* hauteurs : grille de 3,75 m, tuiles lointaines à 7,5 m */
-  const N=w_N,st=w_st,TT=8,TN=N/TT,HH=new Float32Array((N+1)*(N+1)),HF=new Uint16Array((N+1)*(N+1)),fine=(i,j)=>i>1&&i<6&&j>1&&j<6||W.ponds.some(p=>Math.abs(p.x-(i-3.5)*225)<112.5+p.r*1.6&&Math.abs(p.z-(j-3.5)*225)<112.5+p.r*1.6),fT=[];
-  {const X=i=>-900+i*st;for(let j=0;j<TT;j++)for(let i=0;i<TT;i++)fT.push(fine(i,j));const isF=(i,j)=>{for(const a of[Math.min(TT-1,i/TN|0),Math.max(0,Math.ceil(i/TN)-1)])for(const b of[Math.min(TT-1,j/TN|0),Math.max(0,Math.ceil(j/TN)-1)])if(!fT[b*TT+a])return false;return true};
+  const N=w_N,st=w_st,TT=8,TN=N/TT,HH=new Float32Array((N+1)*(N+1)),HF=new Uint16Array((N+1)*(N+1)),/*GL:tuiles*/fine=(i,j)=>i>1&&i<6&&j>1&&j<6||W.ponds.some(p=>Math.abs(p.x-(i-3.5)*w_H/4)<w_H/8+p.r*1.6&&Math.abs(p.z-(j-3.5)*w_H/4)<w_H/8+p.r*1.6)||!!(w_XL[id]&&w_XL[id].fin&&w_XL[id].fin((i-3.5)*w_H/4,(j-3.5)*w_H/4,w_H/8)),fT=[];
+  {const X=i=>/*GL:gx*/-w_H+i*st;for(let j=0;j<TT;j++)for(let i=0;i<TT;i++)fT.push(fine(i,j));const isF=(i,j)=>{for(const a of[Math.min(TT-1,i/TN|0),Math.max(0,Math.ceil(i/TN)-1)])for(const b of[Math.min(TT-1,j/TN|0),Math.max(0,Math.ceil(j/TN)-1)])if(!fT[b*TT+a])return false;return true};
     for(let j=0;j<=N;j++)for(let i=0;i<=N;i++)if(!(i&1||j&1)||isF(i,j))HH[j*(N+1)+i]=height(X(i),X(j));
     for(let j=0;j<=N;j++)for(let i=0;i<=N;i++){const a=i&1,b=j&1;if(!(a||b)||isF(i,j))continue;const k=j*(N+1)+i;HH[k]=a&&b?(HH[k-N]+HH[k+N])/2:a?(HH[k-1]+HH[k+1])/2:(HH[k-N-1]+HH[k+N+1])/2}
     for(let k=0;k<HH.length;k++)HF[k]=THREE.DataUtils.toHalfFloat(HH[k]);w_HH=HH}
+  /*GL:glace*/if(P.ice)w_ice=glIceMake(id);
   /* sentiers */
   const sx=-9.5,sz=z0+10.5,mx=8,mz=z0+7.5,inl=d=>({x:d.x-d.dx*4.5,z:d.z-d.dz*4.5}),find=w_paths(S,[[sx,sz,5],[mx,mz,4],[...w_CAS[id],id==='fjord'?0:11],...w_brs.flatMap(b=>[5,13,21,29].flatMap(d=>[[b.x,b.z0+d,8],[b.x,b.z1-d,8]])),...W.places2.map(p=>[p.cx,p.cz,p.r*.85])]),TR=[];
   W.docks[0].land=true;for(let i=1;i<W.docks.length;i++){const d=W.docks[i];d.land=false;let bp=null;for(let j=0;j<i;j++)if(W.docks[j].land){const p=find(inl(W.docks[j]),inl(d));if(p&&(!bp||p.length<bp.length))bp=p}if(bp){TR.push(bp);find.mark(bp);d.land=true}}
@@ -749,7 +751,7 @@ function buildPlace(id){
   const[sa,gr,fo,ro]={foret:['#c9b283','#6f9440','#40562c','#85827a'],marais:['#6d6242','#7c8a42','#4d5a2c','#6b6455'],automne:['#a3957a','#8a8a3c','#7a5a2e','#85827a'],boreal:['#a3957a','#667a3c','#40562c','#85827a'],fjord:['#8f8b80','#64813f','#3d5530','#77757a'],cote:['#b3a78e','#6f9440','#40562c','#85827a'],toundra:['#9b9484','#8c8a4a','#9a6b3c','#8b8a86'],tropique:['#f3e6c4','#79a844','#4c7a30','#a89c86']}[BI]/*XL:couleurs*/||w_XL[id]&&w_XL[id].couleurs||['#b3a78e','#6f9440','#40562c','#85827a'];
   const cS=w_C(sa),cG=w_C(gr),cF=w_C(fo),cR=w_C(ro),cU=w_C(P.shal).lerp(w_C(BI==='tropique'?'#fff2d2':/*XL:fond*/w_XL[id]&&w_XL[id].fond||'#8a7d58'),.55),cD=w_C('#1c2a26'),cT=w_C(/*XL:sentier*/w_XL[id]&&w_XL[id].sentier?w_XL[id].sentier:BI==='tropique'?'#e2cd9c':BI==='marais'?'#75633f':'#9a7d55');
   const need=new Uint8Array(M1*M1);for(let b=0;b<TT;b++)for(let a=0;a<TT;a++){const q=fT[b*TT+a]?1:2;for(let j=b*TN;j<=(b+1)*TN;j+=q)for(let i=a*TN;i<=(a+1)*TN;i+=q)need[j*M1+i]=Math.max(need[j*M1+i],q)}
-  for(let i=0;i<HH.length;i++){if(!need[i])continue;const I=i%M1,JJ=i/M1|0,q=need[i],x=-900+I*st,z=-900+JJ*st,h=HH[i],n=fbm(x*.05,z*.05),s=S(x,z);
+  for(let i=0;i<HH.length;i++){if(!need[i])continue;const I=i%M1,JJ=i/M1|0,/*GL:cx*/q=need[i],x=-w_H+I*st,z=-w_H+JJ*st,h=HH[i],n=fbm(x*.05,z*.05),s=S(x,z);
     {const a=Math.max(0,I-q),b=Math.min(N,I+q),e=Math.max(0,JJ-q),f=Math.min(N,JJ+q),X=-(HH[JJ*M1+b]-HH[JJ*M1+a])/((b-a)*st),Z=-(HH[f*M1+I]-HH[e*M1+I])/((f-e)*st),l=1/Math.hypot(X,1,Z);NN[i*3]=X*l;nY[i]=NN[i*3+1]=l;NN[i*3+2]=Z*l}
     if(h<0){c.lerpColors(cS,cU,w_ss(0,-.9,h));if(BI==='tropique'&&h>-9&&noise(x*.09,z*.09)>.62)c.lerp(c2.set(['#c86a5a','#8a7a4a','#d99a5a'][(x*7+z*3&3)%3]),.55);c.lerp(cD,w_ss(-1,BI==='tropique'?-30:-7,h))}
     else{const w=BI==='tropique'?w_ss(1.1,2,h+(n-.5)*.6):w_ss(.22,.75,h+(n-.5)*.5);c.lerpColors(cS,cG,w);
@@ -757,13 +759,13 @@ function buildPlace(id){
       else{const m=x*x+z*z>1e5?w_ss(.34,.6,noise(x*.012+31,z*.012)):1;c.lerp(cF,w_ss(9,30,s+(n-.5)*16)*(clear(x,z)?0:.9)*(.35+.65*m))}c.multiplyScalar(.82+.36*n);c.lerp(cT,trail(x,z)*.55)}
     const ny=nY[i];if(BI==='fjord'){c.lerp(c2.copy(cR).multiplyScalar(.72+.5*noise(x*.05+z*.04,h*.16)),w_ss(.88,.68,ny));if(ny<.8&&noise(h*.3,x*.02)>.72)c.lerp(cF,.45)}else if(!(BI==='toundra'&&h>22))c.lerp(cR,w_ss(.9,.72,ny));/*XL:couleur*/if(w_XL[id]&&w_XL[id].couleur)w_XL[id].couleur(c,x,z,h,s,ny,c2);col.set([c.r,c.g,c.b],i*3)}
   {const gm=new THREE.MeshLambertMaterial({vertexColors:true,map:w_groundT}),ixs={};for(const q of[1,2]){const n=TN/q,w=n+1,I=new Uint16Array(n*n*6);let k=0;for(let j=0;j<n;j++)for(let i=0;i<n;i++){const a=j*w+i,b=a+w;I[k++]=a;I[k++]=b;I[k++]=a+1;I[k++]=b;I[k++]=b+1;I[k++]=a+1}ixs[q]=I}
-    for(let b=0;b<TT;b++)for(let a=0;a<TT;a++){const q=fT[b*TT+a]?1:2,w=TN/q+1,V=new Float32Array(w*w*3),Q=new Float32Array(w*w*3),K=new Float32Array(w*w*3),U=new Float32Array(w*w*2);let k=0;for(let j=b*TN;j<=(b+1)*TN;j+=q)for(let i=a*TN;i<=(a+1)*TN;i+=q,k++){const m=j*M1+i,x=-900+i*st,z=-900+j*st;V[k*3]=x;V[k*3+1]=HH[m];V[k*3+2]=z;for(let c=0;c<3;c++){Q[k*3+c]=NN[m*3+c];K[k*3+c]=col[m*3+c]}U[k*2]=(x+450)/900;U[k*2+1]=1-(z+450)/900}
+    for(let b=0;b<TT;b++)for(let a=0;a<TT;a++){const q=fT[b*TT+a]?1:2,w=TN/q+1,V=new Float32Array(w*w*3),Q=new Float32Array(w*w*3),K=new Float32Array(w*w*3),U=new Float32Array(w*w*2);let k=0;for(let j=b*TN;j<=(b+1)*TN;j+=q)for(let i=a*TN;i<=(a+1)*TN;i+=q,k++){/*GL:vx*/const m=j*M1+i,x=-w_H+i*st,z=-w_H+j*st;V[k*3]=x;V[k*3+1]=HH[m];V[k*3+2]=z;for(let c=0;c<3;c++){Q[k*3+c]=NN[m*3+c];K[k*3+c]=col[m*3+c]}U[k*2]=(x+450)/900;U[k*2+1]=1-(z+450)/900}
       const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(V,3));g.setAttribute('normal',new THREE.BufferAttribute(Q,3));g.setAttribute('color',new THREE.BufferAttribute(K,3));g.setAttribute('uv',new THREE.BufferAttribute(U,2));g.setIndex(new THREE.BufferAttribute(ixs[q],1));w_mesh(g,gm,0,0,0,0,false).userData.ter=1}}
   const ht=new THREE.DataTexture(HF,N+1,N+1,THREE.RedFormat,THREE.HalfFloatType);ht.minFilter=ht.magFilter=THREE.LinearFilter;ht.needsUpdate=true;
-  w_WU.tH.value=ht;w_WU.hN.value=N+1;w_WU.hS.value=st;w_WU.deep.value.set(P.deep);w_WU.shal.value.set(P.shal);w_WU.cur.value=P.cur||0;w_WU.sea.value=P.sea?1:0;
+  w_WU.tH.value=ht;w_WU.hN.value=N+1;w_WU.hS.value=st;/*GL:hS*/w_WU.hH.value=w_H;w_WU.deep.value.set(P.deep);w_WU.shal.value.set(P.shal);w_WU.cur.value=P.cur||0;w_WU.sea.value=P.sea?1:0;
   const gh=w_gh,lam=()=>new THREE.MeshLambertMaterial({vertexColors:true}),lam2=()=>new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});
   /* montagnes */
-  [[1090,150,3.1],[1500,265,2.1],[2150,440,1.4]].forEach(([R,H,fq],k)=>{const n=220,v=[],ix=[];for(let i=0;i<=n;i++){const a=i/n*Math.PI*2,q=Math.cos(a),s=Math.sin(a);let h=0,am=1,ff=fq;for(let o=0;o<5;o++){h+=am*(1-Math.abs(noise(q*ff+k*9+20,s*ff+30)*2-1));am*=.47;ff*=2.1}
+  /*GL:mont*/[[1090,150,3.1],[1500,265,2.1],[2150,440,1.4]].map(a=>[a[0]*w_H/900,a[1],a[2]]).forEach(([R,H,fq],k)=>{const n=220,v=[],ix=[];for(let i=0;i<=n;i++){const a=i/n*Math.PI*2,q=Math.cos(a),s=Math.sin(a);let h=0,am=1,ff=fq;for(let o=0;o<5;o++){h+=am*(1-Math.abs(noise(q*ff+k*9+20,s*ff+30)*2-1));am*=.47;ff*=2.1}
       h=H*P.mtn*(.1+.62*Math.pow(h/1.75,1.7));/*XL:montagnes*/if(w_XL[id]&&w_XL[id].montagnes)h=w_XL[id].montagnes(h,q,s,R,k);if(id==='estuaire'||id==='tropique')h=h*w_ss(-.02,.5,s)-6;if(id==='fjord')h*=w_ss(1.02,.9,q);v.push(q*R,-8,s*R,q*R,h,s*R);if(i<n){const b=i*2;ix.push(b,b+1,b+2,b+1,b+3,b+2)}}
     const G=new THREE.BufferGeometry();G.setAttribute('position',new THREE.Float32BufferAttribute(v,3));G.setIndex(ix);const m=new THREE.Mesh(G,new THREE.MeshBasicMaterial({side:THREE.DoubleSide}));w_grp.add(m);w_mtn.push(m)});
   if(id==='estuaire'){ // rive nord, à peine visible
@@ -804,8 +806,8 @@ function buildPlace(id){
   /* fosses nommées */
   {const L=[];for(const q of P.spots){/*XL:fosses*/let fs=q.sp.map(k=>F[k]),lo=Math.max(id==='marais'?1:2.2,...fs.map(f=>Math.max(f.wd+(f.wd>3?1.5:0),f.bot?f.d[0]+.5:f.d[0]*.6))),hi=Math.max(lo+1.5,Math.min(...fs.map(f=>f.bot?f.d[1]*.95:Math.max(7,f.d[1]*(f.wd?4:1.5)))));let b=null,bs=1e9;/*XL:fosses2*/if(q.dep){lo=q.dep[0];hi=q.dep[1]}
       for(let i=0;i<5200;i++){const a=w_r()*6.283,r=Math.sqrt(w_r())*312,x=Math.cos(a)*r,z=Math.sin(a)*r,h=-height(x,z);if(h<.9)continue;let v=Math.max(0,lo-h,h-hi)*6+(/*XL:lieuFosse*/w_XL[id]&&w_XL[id].lieuFosse?w_XL[id].lieuFosse(q.n,x,z):0);let dn=1e9;for(const d of W.docks)dn=Math.min(dn,Math.hypot(d.ex-x,d.ez-z));v+=Math.abs(dn-26)*.03;for(const o of W.spots){const t=Math.hypot(o.x-x,o.z-z);if(t<75)v+=(75-t)*.3}if(dn<14)v+=(14-dn);if(v<bs){bs=v;b={x,z,h}}}
-      const s={n:q.n,sp:q.sp,x:b.x,z:b.z,r:lo<6?15:24,prof:b.h};W.spots.push(s);
-      const m=w_mesh(w_merge([{g:w_cyl(.02,.2,.55,10),c:'#e8762c',m:w_M(0,.34,0)},{g:w_cyl(.24,.2,.22,12),c:'#e8762c',m:w_M(0,0,0)},{g:w_cyl(.115,.14,.1,10),c:'#ffffff',m:w_M(0,.3,0)}]),lam(),s.x+s.r*.55,0,s.z);w_anim.push(()=>{const t=w_time.value;m.position.y=W.calm?0:Math.sin(t*1.5+s.x)*.05;m.rotation.z=W.calm?0:Math.sin(t*1.1+s.z)*.12})}}
+      /*GL:fosse*/if(q.at)b={x:q.at[0],z:q.at[1],h:-height(q.at[0],q.at[1])};const s={n:q.n,sp:q.sp,x:b.x,z:b.z,r:q.at?q.at[2]:lo<6?15:24,prof:b.h};W.spots.push(s);
+      const m=w_mesh(w_merge([{g:w_cyl(.02,.2,.55,10),c:'#e8762c',m:w_M(0,.34,0)},{g:w_cyl(.24,.2,.22,12),c:'#e8762c',m:w_M(0,0,0)},{g:w_cyl(.115,.14,.1,10),c:'#ffffff',m:w_M(0,.3,0)}]),lam(),s.x+s.r*.55,0,s.z);/*GL:bouee*/m.visible=!P.ice;if(q.at)m.scale.setScalar(3);w_anim.push(()=>{const t=w_time.value;m.position.y=W.calm?0:Math.sin(t*1.5+s.x)*.05;m.rotation.z=W.calm?0:Math.sin(t*1.1+s.z)*.12})}}
   /* pont couvert */
   if(w_bridge){const B=w_bridge,L=[],A=B.r*.8,ln=B.z1-B.z0;for(let z=B.z0;z<B.z1;z+=.5)L.push({g:w_box(B.w,.09,.52),c:(z*2|0)%3?'#8d6f4c':'#7d6040',m:w_M(B.x,w_brY(B.x,z+.25)-.05,z+.25,-Math.atan2(w_brY(B.x,Math.min(B.z1,z+.5))-w_brY(B.x,z),.5),0,0)});
     for(let z=B.z0+3;z<B.z1-2;z+=6){const y=w_brY(B.x,z);for(const s of[-1,1]){const dp=Math.max(.3,-gh(B.x+s*2,z));L.push({g:w_cyl(.2,.24,y+dp+.5,9),c:'#6b5136',m:w_M(B.x+s*2,(y-dp-.5)/2-.1,z)})}}
@@ -838,7 +840,7 @@ function buildPlace(id){
   /* sous-bois : fougères, fleurs, troncs, souches */
   {const anyD=()=>{const d=W.docks[w_r()*W.docks.length|0],a=w_r()*6.3,r=4+Math.pow(w_r(),.7)*(d.main?52:26);return[d.x+Math.cos(a)*r,d.z+Math.sin(a)*r]},onT=()=>{const q=TR[w_r()*TR.length|0];if(!q)return anyD();const k=q[w_r()*q.length|0],a=w_r()*6.3,r=2.6+w_r()*6;return[k[0]+Math.cos(a)*r,k[1]+Math.sin(a)*r]};
     const fe=[],fl=[],lo=[],su=[],de=[];let t=0;/*XL:fleurs2*/const fc0={foret:['#ffffff','#e8a0c8','#f2d24a'],marais:['#9a7fd0','#f2e24a'],automne:['#8f6fc0','#ffffff'],boreal:['#d86fa8','#ffffff'],fjord:['#c85fa8','#ffffff','#f2d24a'],cote:['#b06fd0','#f2d24a'],toundra:['#d85f98','#f5f0e0','#f2d24a'],tropique:['#f0503a','#ff8ac0','#ffb02e']}[BI];/*XL:fleurs*/const fc=(fc0||w_XL[id]&&w_XL[id].fleurs||['#ffffff','#f2d24a']).map(w_C);
-    while(t++<15000){const[x,z]=w_r()<.42?anyD():onT(),h=gh(x,z);if(h<.55||trail(x,z)>.08||stp(x,z)>.6||nd(x,z)<2.2||w_build.some(b=>Math.hypot(b[0]-x,b[1]-z)<b[2]+.6))continue;const u=w_r();
+    while(t++</*GL:sousbois*/(P.ice?0:15000)){const[x,z]=w_r()<.42?anyD():onT(),h=gh(x,z);if(h<.55||trail(x,z)>.08||stp(x,z)>.6||nd(x,z)<2.2||w_build.some(b=>Math.hypot(b[0]-x,b[1]-z)<b[2]+.6))continue;const u=w_r();
       if(u<.42&&fe.length<1500&&BI!=='toundra'&&(!clear(x,z)||nd(x,z)>6))fe.push({m:w_M(x,h-.03,z,0,w_r()*6,0,w_rr(.7,1.5)),c:w_C(BI==='automne'?'#c08a3a':BI==='tropique'?'#5fa83a':'#6f9a3a').multiplyScalar(w_rr(.75,1.2))});
       else if(u<.8&&fl.length<1500&&noise(x*.12,z*.12)>.42)fl.push({m:w_M(x,h-.02,z,0,w_r()*6,0,w_rr(.8,1.4)),c:fc[(noise(x*.06,z*.06)*7|0)%fc.length]});
       else if(u>.98&&lo.length<110&&!clear(x,z)&&BI!=='toundra'&&BI!=='tropique'/*XL:troncs*/&&!(w_XL[id]&&w_XL[id].sansTroncs)){lo.push({m:w_M(x,h-.02,z,0,w_r()*6,0,w_rr(.7,1.3))});w_addSolid(x,z,.7)}}
@@ -853,7 +855,7 @@ function buildPlace(id){
     const rl=new THREE.IcosahedronGeometry(1,0);rl.scale(1.05,.75,1.05);w_instT(rg,new THREE.MeshLambertMaterial({map:w_groundT}),R,true,{g:rl,m:new THREE.MeshLambertMaterial({map:w_groundT}),d:70,mx:330})}
   /* herbe, quenouilles, nénuphars */
   {const bl=(n,h,w,sp,ca,cb)=>{const L=[];for(let i=0;i<n;i++){const G=new THREE.BufferGeometry(),b=w_rr(-.25,.25)*h;G.setAttribute('position',new THREE.Float32BufferAttribute([-w,0,0,w,0,0,w*.7+b*.3,h*.55,.02,-w,0,0,w*.7+b*.3,h*.55,.02,-w*.7+b*.3,h*.55,.02,-w*.7+b*.3,h*.55,.02,w*.7+b*.3,h*.55,.02,b,h,0],3));G.setAttribute('normal',new THREE.Float32BufferAttribute(Array(9).fill([0,1,.2]).flat(),3));const a=w_C(ca),d=w_C(cb);L.push({g:G,c:(v,c)=>c.lerpColors(a,d,v.y/h),m:w_M(w_rr(-sp,sp),0,w_rr(-sp,sp),0,w_r()*6.3,0,w_rr(.7,1.15))})}return L};
-    const gc={automne:'#d8c06a',toundra:'#c2b46a',tropique:'#a8cc5a',marais:'#a8b45a'}[BI]||/*XL:herbe*/w_XL[id]&&w_XL[id].herbe||'#b9d470',gm=w_leafMat(null,.12);let t=0;w_grassRing(w_merge(bl(7,.42,.016,.17,'#4d6a2a','#a8c25c')),gm,gc,BI==='tropique'?1.25:.42);
+    const gc={automne:'#d8c06a',toundra:'#c2b46a',tropique:'#a8cc5a',marais:'#a8b45a'}[BI]||/*XL:herbe*/w_XL[id]&&w_XL[id].herbe||'#b9d470',gm=w_leafMat(null,.12);let t=0;/*GL:herbe*/if(!P.ice)w_grassRing(w_merge(bl(7,.42,.016,.17,'#4d6a2a','#a8c25c')),gm,gc,BI==='tropique'?1.25:.42);
     const rd=bl(id==='marais'?6:9,1.75,.022,.36,'#4b6630','#9db35a');for(let i=0;i<(id==='marais'?2:4);i++){const x=w_rr(-.3,.3),z=w_rr(-.3,.3),h=w_rr(1.45,1.9);rd.push({g:w_cyl(.008,.012,h,3,true),c:'#7d8f4a',m:w_M(x,h/2,z)},{g:w_cyl(.03,.033,.22,5),c:'#5c3518',m:w_M(x,h,z)})}
     const Q=[],nq={lac:620,reservoir:300,riviere:130,estuaire:60,marais:1900}[id]||/*XL:roseaux*/w_XL[id]&&w_XL[id].roseaux||0,mr=BI==='marais';t=0;while(Q.length<nq&&t++<120000){const nr=w_r()<.35,x=nr?w_rr(-60,60):w_rr(-300,300),z=nr?z0+w_rr(mr?-90:-14,6):w_rr(-320,320),s=S(x,z);if(s>(mr?2:1)||s<-9)continue;const h=height(x,z);if(h>(mr?.3:.05)||h<-1.05||w_patch(x,z)<(mr?.3:nr?.42:.52)||nd(x,z)<6||W.docks.some(d=>{const u=(x-d.x)*d.dx+(z-d.z)*d.dz;return u>0&&u<d.len+26&&Math.abs((x-d.x)*d.dz-(z-d.z)*d.dx)<7}))continue;Q.push({m:w_M(x,h-.05,z,0,w_r()*6,0,w_rr(.8,1.25),(Math.max(0,-h)+w_rr(1.15,1.7))/1.75,w_rr(.8,1.25)),c:w_C('#ffffff').multiplyScalar(w_rr(.8,1.1))})}
     for(const p of W.ponds){const n={castors:120,tete:110,mangrove:40,barachois:70}[p.kind]||0;for(let i=0;i<n*3&&n;i++){const a=w_r()*6.283,d=p.r*w_rr(.7,1.35),x=p.x+Math.cos(a)*d,z=p.z+Math.sin(a)*d,h=gh(x,z);if(h>.12||h<-1||noise(x*.09+p.x,z*.09)<.45||Math.hypot(p.x+p.qx*p.qd-x,p.z+p.qz*p.qd-z)<6)continue;Q.push({m:w_M(x,h-.05,z,0,w_r()*6,0,w_rr(.8,1.25),(Math.max(0,-h)+w_rr(1.1,1.6))/1.75,w_rr(.8,1.25)),c:w_C('#ffffff').multiplyScalar(w_rr(.8,1.1))})}}

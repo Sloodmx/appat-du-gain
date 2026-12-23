@@ -2,7 +2,7 @@
 
 A 3D first-person fishing game that runs in the browser, with online multiplayer. The game itself is in Quebec French.
 
-Large open maps with hidden ponds, licences, boats, vehicles, missions, secrets, a weekly contest, and a casino that uses in-game money only. Keyboard and mouse, gamepad, or touch.
+21 maps and 335 species, ice fishing, hunting, licences, a black market, clothing, skins, boats and vehicles, NPC quests, secrets, a weekly contest, and a casino that uses in-game money only. Keyboard and mouse, gamepad, or touch.
 
 ## Text and voice chat
 

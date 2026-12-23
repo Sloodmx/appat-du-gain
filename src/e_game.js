@@ -187,14 +187,14 @@ function fightTick(dt){
   const pullBack=clamp(-axis()[0],0,1);FS.heave=lerp(FS.heave||0,pullBack,Math.min(1,dt*5));
   FS.drag=clamp(.8*maxLoad()/g.reel.kg,.1,1);
   const P=f.f*Math.pow(k.w,.92)+.15,sz=clamp(Math.pow(k.w,.35),.6,6);
-  let pull=k.mode==='run'?P*(.9+.15*Math.sin(clock*5))*(.28+.72*k.st):k.mode==='charge'?0:P*.26+k.w*.05;
+  let pull=k.mode==='run'?P*(.9+.15*Math.sin(clock*5))*(.28+.72*k.st):k.mode==='charge'?0:P*.26*(.35+.65*k.st)+k.w*.05;
   let rad=0,T;
   const vmax=1.8+sz*1.1;
   if(k.mode==='charge'){rad=-vmax*.7}
   if(pull>drag){T=drag;rad+=Math.min(vmax,.6+(pull-drag)/pull*vmax*1.5);FS.dragging=true}else{T=pull;FS.dragging=false}
   if(act){const v=g.reel.sp*reelK()*(turbo?1.5:1),eff=clamp(1-pull/(drag*1.25+.01),.04,1);rlV=v;
     if(k.mode==='charge'){rad=-Math.max(v,vmax*.7);if(v>=vmax*.7)T=drag*.2;FS.slack=Math.max(0,FS.slack-dt*2)}
-    else{rad-=v*eff*(FS.dragging?.15:1);T=T+pull*.38+(turbo?pull*.15:0)+.1}}
+    else{rad-=v*eff*(FS.dragging?.15:1);if(k.mode==='run')T=T+pull*.38+(turbo?pull*.15:0)+.1}}
   else{rlV=0;if(k.mode==='charge')FS.slack+=dt;else FS.slack=Math.max(0,FS.slack-dt)}
   if(FS.heave>.05&&k.mode!=='run'&&!FS.dragging){rad-=dif().heave*FS.heave*(1.5+g.reel.sp*.5)*clamp(1.15-pull/(drag*1.3),.15,1);T+=pull*.22*FS.heave;k.st=Math.max(0,k.st-dt*.012*FS.heave);FS.slack=Math.max(0,FS.slack-dt*1.5)}
   else if(FS.heave>.05&&k.mode==='run')T+=pull*.3*FS.heave;
@@ -202,9 +202,10 @@ function fightTick(dt){
   if(k.jy>0||k.vy>0){k.vy-=9.8*dt*.6;k.jy+=k.vy*dt;if(k.jy<=0){k.jy=0;k.vy=0;splash(FS.x,FS.z,1.2+k.w*.03);sfx('splash')}T*=1.15}
   FS.ten=lerp(FS.ten,T,Math.min(1,dt*7));
   // fatigue
-  const endu=(5.5+Math.pow(k.w,.62)*3.4)*dif().endu*(S.own.ceinture?.85:1);k.st=clamp(k.st-dt*(.12+1.05*Math.min(1.2,FS.ten/P))/endu+(k.mode==='rest'&&!act?dt*.012:0),0,1);
+  const endu=(5.5+Math.pow(k.w,.62)*3.4)*dif().endu*(S.own.ceinture?.85:1);k.st=clamp(k.st-dt*(.12+1.05*Math.min(1.2,FS.ten/P))/endu+(FS.dragging?dt*.028:0)+(k.mode==='rest'&&!act?dt*.012:0),0,1);
   // déplacement
   const lat=k.lat*(k.mode==='run'?.65:.25)*vmax*(.3+.7*k.st)*(d<6?.4:1),ox=FS.x,oz=FS.z;
+  if(d<.5+sz*.28&&rad<0)rad=0; // le poisson ne traverse pas le corps : il freine a portee
   let nx=FS.x+(dx*rad-dz*lat)*dt,nz=FS.z+(dz*rad+dx*lat)*dt;
   if(height(nx,nz)>-.3&&d>3){k.lat*=-1;nx=FS.x+dx*Math.min(0,rad)*dt;nz=FS.z+dz*Math.min(0,rad)*dt;if(height(nx,nz)>-.12&&rad>0){nx=FS.x;nz=FS.z}}
   FS.x=nx;FS.z=nz;k.hx=lerp(k.hx,(nx-ox)/dt,.1);k.hz=lerp(k.hz,(nz-oz)/dt,.1);

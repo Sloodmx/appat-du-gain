@@ -32,6 +32,7 @@ function dessine() {
   show($('intro'), false); show($('fiche'), true); $('nom').textContent = P.nom; show($('partie'), !P.vide); show($('vide-partie'), P.vide); $('solde').textContent = P.vide ? '' : argent(P.argent);
   const x = liste.find(q => q.id === P.id) || {}; $('etat').textContent = (P.vide ? '' : `Niveau ${P.lv}. `) + (x.enLigne ? 'En train de jouer : les changements arrivent tout de suite.' : `Pas en ligne, vu ${quand(x.vu)}.`);
   $('chance-actuelle').textContent = P.vide ? '' : P.chance ? `Bonus actuel : ${P.chance.toLocaleString('fr-CA')} %` : 'Aucun bonus de chance.';
+  show($('rafraichir'), !P.vide);
   if (!P.vide) dessineObjets();
 }
 function dessineObjets() {
@@ -65,6 +66,10 @@ $('chance').onsubmit = e => {
   e.preventDefault(); const s = +(e.submitter ? e.submitter.dataset.sens : 1), t = $('chance-val').value.trim(), v = Math.round(+t);
   if (!t || !(v >= (s ? 1 : 0)) || v > 500) { avis(s ? 'Entre un bonus entre 1 et 500 %.' : 'Entre un bonus entre 0 et 500 %.', 1); return $('chance-val').focus(); }
   const n = s ? s * v : v - (P.chance || 0); if (!n) return avis('Ce joueur a déjà ce bonus de chance.'); ajuster([{ k: 'chance', n }]);
+};
+$('rafraichir').onclick = async () => {
+  if (!P || P.vide) return;
+  try { const r = await api('rafraichir', { id: P.id }); avis(r.enLigne ? `Rechargement demandé à ${P.nom}.` : `${P.nom} n'est pas en ligne : sa page se rechargera à sa prochaine connexion.`); } catch (e) { avis(e.message, 1); }
 };
 $('annuler').onclick = async () => { const d = defaire; if (!d) return; show($('avis'), false); if (!P || P.id !== d.id) await ouvrir(d.id); if (P && P.id === d.id) ajuster(d.ops, 1); };
 $('cherche').oninput = dessineListe; $('quoi').oninput = $('genre').onchange = () => dessineObjets();

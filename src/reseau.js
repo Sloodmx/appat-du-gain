@@ -20,6 +20,7 @@ self.PECHE_WS = async () => {
       else if (m.t === 'joined') { me = m.id; conn(true); tell(m); if (last) ws.send(JSON.stringify({ t: 'state', s: last })); }
       else if (m.t === 'photos') { try { me && self.PECHE_PHOTOS && self.PECHE_PHOTOS(m); } catch (x) { console.warn('photos', x); } }
       else if (m.t === 'ajust') { self.PECHE_AJUST && self.PECHE_AJUST(); }
+      else if (m.t === 'reload') { self.PECHE_RELOAD && self.PECHE_RELOAD(); }
       else if (m.t === 'full') { conn(false); setTimeout(() => ws.readyState === 1 && join(), 4000); }
       else if (m.t === 'peers' && me) {
         const peers = m.p.map(a => { if (a.length > 1) seen.set(a[0], a[1] || {}); return { peer: a[0], presence: seen.get(a[0]) || {}, kind: 'user', sameTab: a[0] === me }; });

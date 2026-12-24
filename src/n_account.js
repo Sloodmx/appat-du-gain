@@ -2,7 +2,7 @@
    Actif seulement sur la version hébergée (self.PECHE_SRV vient de /session.js). Sur claude.ai, tout reste local. */
 const acP=self.PECHE_SRV||null,acE=t=>String(t??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const acROLE={joueur:'Joueur',moderateur:'Modérateur',admin:'Admin'},acDate=t=>t?new Date(t).toLocaleDateString('fr-CA',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'}):'jamais';
-let acRev=acP?acP.rev:0,acDirty=false,acBusy=false,acT=0,acStop=false,acInfo=null,acJ=null,acLog=null,acMsg='',acAsk='',acB=null,acBt='semaine',acBAt=0,acBErr=null,acPrix=acP?acP.prix:[];
+let acRev=acP?acP.rev:0,acDirty=false,acBusy=false,acT=0,acStop=false,acInfo=null,acJ=null,acLog=null,acMsg='',acAsk='',acB=null,acBt='semaine',acBAt=0,acBErr=null,acPrix=acP?acP.prix:[],acReload=false;
 const acKey=acP?'appat-srv-'+acP.moi.id:'';
 const acJson=()=>JSON.stringify(S);
 function acLocal(){try{localStorage.setItem(acKey,JSON.stringify({rev:acRev,dirty:acDirty,data:S}))}catch(e){}}
@@ -82,7 +82,7 @@ const CPT={on:!!acP,me:acP?acP.moi:null,
     if(!acJ){acJ={joueurs:[]};CPT.reload()}
     return `<h3 class="sec">Joueurs</h3>${ad?'<p style="margin-bottom:12px"><a href="/admin" target="_blank" rel="noopener" style="display:inline-block;padding:12px 0;font-weight:700;color:inherit">Donner ou retirer de l\'argent et des objets</a></p>':''}<div class="act2">${acJ.joueurs.map(q=>{const me=q.id===acJ.moi,can=!me&&(ad||q.role==='joueur');
       return `<div class="acu"><div><b>${acE(q.nom)}</b><span>${acROLE[q.role]||''}${q.sus?', suspendu':q.enLigne?', en ligne':', vu '+acE(acDate(q.vu))}${ad&&q.lv!==null?`<br>Niveau ${+q.lv}, ${fmt(+q.argent)}`:''}</span></div>
-      <div class="row">${ad?`<select class="aci" data-role="${acE(q.id)}" aria-label="Rôle de ${acE(q.nom)}">${Object.entries(acROLE).map(([k,n])=>`<option value="${k}"${k===q.role?' selected':''}>${n}</option>`).join('')}</select>`:''}${can?`${acBtn('kick',q.id,'Expulser',0,!q.enLigne)}${q.sus?acBtn('unsus',q.id,'Réactiver'):acSure('sus',q.id,'Suspendre','Confirmer : suspendre')}${ad?acSure('reset',q.id,'Nouveau mot de passe','Confirmer : réinitialiser')+acSure('del',q.id,'Supprimer','Confirmer : tout effacer'):''}`:''}</div></div>`}).join('')||'<p>Chargement…</p>'}</div>
+      <div class="row">${ad?`<select class="aci" data-role="${acE(q.id)}" aria-label="Rôle de ${acE(q.nom)}">${Object.entries(acROLE).map(([k,n])=>`<option value="${k}"${k===q.role?' selected':''}>${n}</option>`).join('')}</select>`:''}${q.enLigne?acBtn('reload',q.id,'Rafraîchir la page'):''}${can?`${acBtn('kick',q.id,'Expulser',0,!q.enLigne)}${q.sus?acBtn('unsus',q.id,'Réactiver'):acSure('sus',q.id,'Suspendre','Confirmer : suspendre')}${ad?acSure('reset',q.id,'Nouveau mot de passe','Confirmer : réinitialiser')+acSure('del',q.id,'Supprimer','Confirmer : tout effacer'):''}`:''}</div></div>`}).join('')||'<p>Chargement…</p>'}</div>
     ${ad&&acJ.ins?`<h3 class="sec">Inscriptions</h3><div class="acf"><label for="acins">Qui peut créer un compte<select id="acins" class="aci">${[['ouvertes','Tout le monde'],['code','Avec un code'],['fermees','Personne']].map(([k,n])=>`<option value="${k}"${k===acJ.ins?' selected':''}>${n}</option>`).join('')}</select></label>${acIn('accode',"Code d'inscription",`value="${acE(acJ.code)}" maxlength="64" autocomplete="off"`)}</div>${acBtn('ins','','Enregistrer')}
     <h3 class="sec">Prix du concours de la semaine</h3><div class="acf">${[0,1,2].map(i=>acIn('acx'+i,acPods[i][1]+', en $',`type="number" min="0" max="10000000" value="${+acJ.prix[i]}"`)).join('')}</div>${acBtn('prix','','Enregistrer les prix')}
     <h3 class="sec">Journal</h3>${acLog?`<ul class="acl">${acLog.map(l=>`<li><span>${acE(l.qui)} : ${acE(l.quoi)} ${acE(l.cible)} ${acE(l.plus)}</span><span>${acE(acDate(l.t))}</span></li>`).join('')}</ul>`:acBtn('log','','Voir les 100 dernières actions')}`:''}`},
@@ -113,6 +113,7 @@ const CPT={on:!!acP,me:acP?acP.moi:null,
       else if(sub==='out'||sub==='outall'){if(sub==='outall'&&!acAsk2(sub+id)){acDraw();return}try{await acFlush()}catch(e){}acStop=true;await acApi(sub==='out'?'deconnexion':'deconnexion-partout',{});location.replace('/connexion')}
       else if(sub==='pw'){await acApi('mot-de-passe',{actuel:v('acp1'),nouveau:v('acp2')});acInfo=null;say('Mot de passe changé. Les autres appareils sont déconnectés.')}
       else if(sub==='kick'){await acApi('admin/expulser',{id});acMsg='Joueur expulsé.';CPT.reload()}
+      else if(sub==='reload'){const r=await acApi('admin/rafraichir',{id});acMsg=r.enLigne?'Rechargement demandé.':'Ce joueur n\'est pas en ligne.';CPT.reload()}
       else if(sub==='unsus'){await acApi('admin/suspendre',{id,oui:false});acMsg='Compte réactivé.';CPT.reload()}
       else if(sub==='ins'){const r=await acApi('admin/reglages',{ins:v('acins'),code:v('accode')});Object.assign(acJ,r);say('Inscriptions enregistrées.')}
       else if(sub==='prix'){const r=await acApi('admin/reglages',{prix:[0,1,2].map(i=>Math.round(+v('acx'+i)))});Object.assign(acJ,r);acBAt=0;say('Prix enregistrés.')}
@@ -123,6 +124,7 @@ const CPT={on:!!acP,me:acP?acP.moi:null,
 };
 if(acP){
   ntCfg.n=acP.moi.nom;self.PECHE_FIN=acEnd;self.PECHE_AJUST=()=>{if(!acStop){acDirty=true;acPush()}}; // l'envoi revient avec les ajustements à appliquer
+  self.PECHE_RELOAD=()=>{if(acStop||acReload)return;acReload=true;toast('Mise à jour demandée : la page se recharge…',1600);const go=()=>location.reload();setTimeout(()=>{Promise.resolve().then(()=>acDirty?acFlush():null).then(go,go)},700)}; // un admin demande de recharger la page
   TITLES.compte='Mon compte';TNAME.compte='Compte';
   addEventListener('pagehide',()=>{if(acStop||!acDirty)return;acLocal();const b=`{"rev":${acRev},"data":${acJson()}}`;if(b.length<60000)try{fetch('/api/sauvegarde',{method:'PUT',headers:{'content-type':'application/json'},body:b,keepalive:true})}catch(e){}});
   document.addEventListener('visibilitychange',()=>{if(document.hidden)acPush()});

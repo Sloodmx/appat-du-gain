@@ -43,7 +43,7 @@ function weGo(id,dk){const h=S.hour;recall();stClear();S.boat=null;S.riding=null
   if(S.place!==id){S.dock=0;W.guest=!weOpen(id);S.place=id;bt.g&&W.scene.remove(bt.g);bt.g=null;bt.id=null;worldBuild(id)}toDock(dk);S.hour=h;closePanel();FS.leader=1.5;save()}
 let weAsk=0;
 function weBusy(){if(FS.st==='fight'||FS.st==='catch')return"Finis d'abord ton combat.";if(IN.on)return'Finis ta partie et sors du casino pour rejoindre.';if(typeof qtT!=='undefined'&&qtT&&!qtT.end&&weAsk<clock){weAsk=clock+5;return'Tu es en plein tournoi. Appuie encore pour le quitter.'}return''}
-function weJoin(){const e=WE.ev;if(!e||WE.ph==='fin'||WE.j||!playing)return;const b=weBusy();if(b){toast(b,2600);return}
+function weJoin(){const e=WE.ev;if(!e||S.opt.evt===0||WE.ph==='fin'||WE.j||!playing)return;const b=weBusy();if(b){toast(b,2600);return}
   const s=weS(),same=S.place===e.pl;if(!same)s.r=[S.place,S.dock];WE.moi=1;weGo(e.pl,e.dk);if(!WE.g)weBuild();weEnter();if(WE.site&&WE.site.a){const a=WE.site.a;pl.x=a[0];pl.z=a[1];pl.y=(walkHeight(a[0],a[1])??ground(a[0],a[1]))+1.68;pl.yaw=a[2]}
   toast(WET[e.ty].n,2600);sfx('horn');weTool();weUI(1)}
 function weEnter(){const e=WE.ev;if(!e||WE.j)return;WE.j=1;const c=weS().c;if(c&&c[0]===e.s&&c[3]===e.ty){WE.u=c[2];WE.k=Math.max(0,Math.min(c[1],WET[e.ty].cap(weNow()-e.s)));WE.rest=c[4]}else{WE.u=Math.random().toString(36).slice(2,8).padEnd(6,'0');WE.k=0;WE.rest=0;weKeep(1)}if(WE.t&&WE.t.back)WE.t.back(WE.rest)}
@@ -92,7 +92,7 @@ function weLance(ty){if(!adOk()||!WET[ty])return;const l=WET[ty].pl.filter(p=>PL
 /* ---------- horloge : tourne aussi quand un panneau est ouvert ---------- */
 function weReset(e){if(WE.j&&playing&&WE.ph&&WE.ph!=='pre'&&WE.done!==WE.ev.s)weSettle();weWipe();if(WE.j&&playing)weHome();Object.assign(WE,{ev:e,ph:'',j:0,k:0,u:'',x:[],seen:new Map(),N:1,tot:0,but:1,won:0,winT:0,bil:null,sp:null,w1:1,ref:0,base:0,seenN:0,rest:0})}
 function weClock(){try{
-  if(typeof W==='undefined'||!W.scene||!W.docks.length)return;weHear();const t=weNow(),e=weCur(t);if((WE.ev&&WE.ev.s)!==(e&&e.s)||e&&WE.ev.ty!==e.ty)weReset(e);
+  if(typeof W==='undefined'||!W.scene||!W.docks.length)return;if(S.opt.evt===0){if(WE.ev)weReset(null);weUI();return}weHear();const t=weNow(),e=weCur(t);if((WE.ev&&WE.ev.s)!==(e&&e.s)||e&&WE.ev.ty!==e.ty)weReset(e);
   if(!e){weUI();return}
   const p=wePh(e,t);if(!WE.g&&playing&&S.place===e.pl&&p!=='fin')weBuild();
   if(p!==WE.ph){const o=WE.ph;WE.ph=p;const k=e.s+p;if(playing&&WE.said!==k){WE.said=k;
@@ -120,7 +120,7 @@ body.lock #we .kk{display:inline}#we .kk{opacity:.8;font-size:13px}.touch #we .k
 weBox.addEventListener('click',e=>{const b=e.target.closest('[data-we]');if(!b)return;b.blur();weAct(b.dataset.we)});
 const weMS=s=>{s=Math.max(0,Math.ceil(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
 const weB=(a,t,c='')=>`<button data-we="${a}" class="${c}">${t}</button>`;
-function weUI(){const e=WE.ev,t=weNow(),show=e&&playing&&!panelOpen&&!(FS.st==='catch')&&(WE.j||WE.hid!==e.s)&&(WE.j||WE.ph!=='fin')&&!(IN.on&&WE.ph==='fin');weBox.classList.toggle('hide',!show);document.body.classList.toggle('we',!!show);if(!show){WE.ui='';return}
+function weUI(){const e=WE.ev,t=weNow(),show=e&&S.opt.evt!==0&&playing&&!panelOpen&&!(FS.st==='catch')&&(WE.j||WE.hid!==e.s)&&(WE.j||WE.ph!=='fin')&&!(IN.on&&WE.ph==='fin');weBox.classList.toggle('hide',!show);document.body.classList.toggle('we',!!show);if(!show){WE.ui='';return}
   const T=WET[e.ty],where=PLACES[e.pl].n+', '+(PLACES[e.pl].docks[e.dk]||'').replace(/^Q/,'q').replace(/^P/,'p'),kk=touch?'':' <span class="kk">(0)</span>';let h=`<div class="a"><b>${T.n}</b><time>${weMS(WE.ph==='pre'?e.s-t:WE.ph==='on'?e.s+e.d-t:weEnd(e)+WE_FIN-t)}</time></div>`;
   if(!WE.j)h+=`<p>${WE.ph==='pre'?'Commence bientôt':'En cours'} : ${where}</p><div class="c">${weB('join','Rejoindre'+kk,'go')}${weB('hide','Plus tard','x')}</div>`;
   else if(WE.ph==='pre')h+=`<p class="d">${T.d}</p><div class="c">${weB('quit',weS().r?'Repartir':'Quitter','x')}</div>`;
@@ -130,7 +130,7 @@ function weUI(){const e=WE.ev,t=weNow(),show=e&&playing&&!panelOpen&&!(FS.st==='
 function weJauge(h){if(WE.jh!==h){WE.jh=h;weJau.classList.toggle('hide',!h);if(h)weJau.innerHTML=h}}
 function weAct(a,id){if(a==='join'){WE.hid=0;weJoin()}else if(a==='hide'){WE.hid=WE.ev?WE.ev.s:0;weUI()}else if(a==='quit')weQuit();else if(a==='stay'){weS().r=null;WE.j=0;WE.hid=WE.ev?WE.ev.s:0;save();weUI()}else if(a==='lance')weLance(id);else if(a==='stop')weStop()}
 const weMb=(s,t,go,id='')=>`<button data-act="mod" data-mod="evenement" data-sub="${s}" data-id="${id}"${go?' class="go"':''}>${t}</button>`;
-function weCard(){const e=WE.ev,t=weNow();if(e&&WE.ph!=='fin')return`<div class="wecd"><div><b>${WET[e.ty].n}</b><p>${WE.ph==='pre'?'Dans '+weMS(e.s-t):'En cours, encore '+weMS(e.s+e.d-t)}. ${PLACES[e.pl].n}, ${PLACES[e.pl].docks[e.dk]}.</p><p>${WET[e.ty].d}</p></div>${WE.j?weMb('quit',weS().r?'Repartir':'Quitter'):weMb('join','Rejoindre, navette gratuite',1)}</div>`;const n=weNext(1)[0];return`<div class="wecd"><div><b>Prochain événement : ${WET[n.ty].n}</b><p>Dans ${Math.ceil((n.s-t)/60)} min. ${PLACES[n.pl].n}, ${PLACES[n.pl].docks[n.dk]}.</p></div></div>`}
+function weCard(){if(S.opt.evt===0)return '';const e=WE.ev,t=weNow();if(e&&WE.ph!=='fin')return`<div class="wecd"><div><b>${WET[e.ty].n}</b><p>${WE.ph==='pre'?'Dans '+weMS(e.s-t):'En cours, encore '+weMS(e.s+e.d-t)}. ${PLACES[e.pl].n}, ${PLACES[e.pl].docks[e.dk]}.</p><p>${WET[e.ty].d}</p></div>${WE.j?weMb('quit',weS().r?'Repartir':'Quitter'):weMb('join','Rejoindre, navette gratuite',1)}</div>`;const n=weNext(1)[0];return`<div class="wecd"><div><b>Prochain événement : ${WET[n.ty].n}</b><p>Dans ${Math.ceil((n.s-t)/60)} min. ${PLACES[n.pl].n}, ${PLACES[n.pl].docks[n.dk]}.</p></div></div>`}
 function weAdm(){return adOk()?`<h3 class="sec">Lancer un événement</h3><p style="margin-bottom:8px">Il commence dans 15 secondes, pour toi et les joueurs du salon. S'il peut avoir lieu sur ta carte, il s'y tient.</p><div class="row">${WEK.map(k=>weMb('lance',WET[k].n,0,k)).join('')}${WE.mine?weMb('stop','Arrêter',1):''}</div>`:''}
 function weView(){const s=weS(),h=x=>new Date((x-WE.skew/1000)*1000).toLocaleTimeString('fr-CA',{hour:'2-digit',minute:'2-digit'});
   return weCard()+`<p style="max-width:46em">Toutes les 20 minutes environ, tout le monde se rejoint à la même place. La navette est gratuite, peu importe ton niveau, et te ramène ensuite où tu étais. Plus tu participes, plus tu gagnes, et chaque ami ajoute 10 % (jusqu'à 50 %).</p><h3 class="sec">À venir</h3><ul class="fl">${weNext(5).map(e=>`<li style="grid-template-columns:74px minmax(0,1fr)"><span class="v">${h(e.s)}</span><div><b>${WET[e.ty].n}</b>${PLACES[e.pl].n}. ${WET[e.ty].d}</div></li>`).join('')}</ul><p style="margin-top:14px;font-weight:600">${s.n?`${nf(s.n)} participation${s.n>1?'s':''}, dont ${nf(s.w)} objectif${s.w>1?'s':''} atteint${s.w>1?'s':''}.`:'Tu n\'as pas encore participé à un événement.'}</p>`+weAdm()}
@@ -368,10 +368,10 @@ WEB.invasion=(e,g)=>{const d=W.docks[0],NB=18,WV=40,bx=d.x-d.dx*3,bz=d.z-d.dz*3;
       if(WE.hand){const u=clamp((clock-Z.sw)/.4,0,1),k=Math.sin(u*Math.PI);WE.hand.rotation.set(.25-k*1.0,.12+k*.35,0);WE.hand.position.set(.32-k*.2,-.3+k*.05,-.35-k*.25);WE.hand.visible=!tp}}}};
 
 /* ---------- module ---------- */
-MOD({id:'evenement',save:'we',clean:weClean,tab:{t:'Événements',name:'Événements'},view:weView,act(s,id){weAct(s,id)},admin:weAdm,
+MOD({id:'evenement',save:'we',clean:weClean,tab:{t:'Événements',name:'Événements',show:()=>S.opt.evt!==0},view:weView,act(s,id){weAct(s,id)},admin:weAdm,
   leave(){weWipe()},enter(p){const e=WE.ev;if(e&&WE.j&&p!==e.pl){WE.j=0;weS().r=null;weToolOff()}},
   tick(dt){weTick(dt)},
-  key(c){if(c!=='Digit0'||!WE.ev||!playing)return false;if(!WE.j&&WE.hid!==WE.ev.s&&WE.ph!=='fin'){weJoin();return true}if(WE.j&&WE.ph==='fin'){weQuit();return true}return false},
+  key(c){if(c!=='Digit0'||!WE.ev||!playing||S.opt.evt===0)return false;if(!WE.j&&WE.hid!==WE.ev.s&&WE.ph!=='fin'){weJoin();return true}if(WE.j&&WE.ph==='fin'){weQuit();return true}return false},
   use(){return weOn()&&WE.t&&WE.t.use?WE.t.use():false},hint(){return weOn()&&WE.t&&WE.t.hint?WE.t.hint():null},
   tools(){return weOn()&&WE.t&&WE.t.tool?[{id:WE.t.tool,n:WE.t.nom}]:[]},toolChange(id){if(id&&/^we_/.test(id)&&WE.t&&WE.t.mk)weHand(WE.t.mk());else{weHand(null);weJauge('');if(WE.t&&WE.t.hold&&WE.t.tool==='we_corde')WE.t.hold(0)}},
   press(){WE.t&&WE.t.hold&&WE.t.hold(1)},release(){WE.t&&WE.t.hold&&WE.t.hold(0)},

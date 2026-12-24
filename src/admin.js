@@ -31,6 +31,7 @@ async function ouvrir(id) {
 function dessine() {
   show($('intro'), false); show($('fiche'), true); $('nom').textContent = P.nom; show($('partie'), !P.vide); show($('vide-partie'), P.vide); $('solde').textContent = P.vide ? '' : argent(P.argent);
   const x = liste.find(q => q.id === P.id) || {}; $('etat').textContent = (P.vide ? '' : `Niveau ${P.lv}. `) + (x.enLigne ? 'En train de jouer : les changements arrivent tout de suite.' : `Pas en ligne, vu ${quand(x.vu)}.`);
+  $('chance-actuelle').textContent = P.vide ? '' : P.chance ? `Bonus actuel : ${P.chance.toLocaleString('fr-CA')} %` : 'Aucun bonus de chance.';
   if (!P.vide) dessineObjets();
 }
 function dessineObjets() {
@@ -51,7 +52,7 @@ async function ajuster(ops, retour) {
   try {
     const r = await api('ajuster', { id, ops }), f = r.fait; if (choisi === id) { P = r; dessine(); } chargeListe().catch(() => { });
     if (!f.length) avis('Rien à changer : la limite est déjà atteinte.');
-    else { const q = f[0], n = Math.abs(q.n), quoi = q.k === 'argent' ? argent(n) : (n > 1 ? n.toLocaleString('fr-CA') + ' × ' : '') + q.nom; avis(`${quoi} ${q.n > 0 ? 'donné à' : 'retiré à'} ${r.nom}.`, 0, retour ? null : { id, ops: f.map(o => ({ k: o.k, t: o.t, id: o.id, n: -o.n })) }); }
+    else { const q = f[0], n = Math.abs(q.n), quoi = q.k === 'argent' ? argent(n) : q.k === 'chance' ? n.toLocaleString('fr-CA') + ' % de chance' : (n > 1 ? n.toLocaleString('fr-CA') + ' × ' : '') + q.nom; avis(`${quoi} ${q.n > 0 ? 'donné à' : 'retiré à'} ${r.nom}.`, 0, retour ? null : { id, ops: f.map(o => ({ k: o.k, t: o.t, id: o.id, n: -o.n })) }); }
   } catch (e) { avis(e.message, 1); } finally { occupe = false; }
 }
 
@@ -59,6 +60,11 @@ $('argent').onsubmit = e => {
   e.preventDefault(); const s = +(e.submitter ? e.submitter.dataset.sens : 1), t = $('montant').value.trim(), v = Math.round(+t);
   if (!t || !(v >= (s ? 1 : 0)) || v > 1e9) { avis(s ? 'Entre un montant entre 1 et 1 000 000 000 $.' : 'Entre un montant entre 0 et 1 000 000 000 $.', 1); return $('montant').focus(); }
   const n = s ? s * v : v - P.argent; if (!n) return avis('Ce joueur a déjà ce montant.'); ajuster([{ k: 'argent', n }]);
+};
+$('chance').onsubmit = e => {
+  e.preventDefault(); const s = +(e.submitter ? e.submitter.dataset.sens : 1), t = $('chance-val').value.trim(), v = Math.round(+t);
+  if (!t || !(v >= (s ? 1 : 0)) || v > 500) { avis(s ? 'Entre un bonus entre 1 et 500 %.' : 'Entre un bonus entre 0 et 500 %.', 1); return $('chance-val').focus(); }
+  const n = s ? s * v : v - (P.chance || 0); if (!n) return avis('Ce joueur a déjà ce bonus de chance.'); ajuster([{ k: 'chance', n }]);
 };
 $('annuler').onclick = async () => { const d = defaire; if (!d) return; show($('avis'), false); if (!P || P.id !== d.id) await ouvrir(d.id); if (P && P.id === d.id) ajuster(d.ops, 1); };
 $('cherche').oninput = dessineListe; $('quoi').oninput = $('genre').onchange = () => dessineObjets();

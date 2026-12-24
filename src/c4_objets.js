@@ -312,7 +312,7 @@ for(const r of OBN.REELS){OBJ['v_'+r.id]=g=>g.add(reelMesh(r.id));OBJDIR['v_'+r.
 /* --- effets des équipements, publication des supports aux amis, parure de la canne en main --- */
 let obRod='';
 MOD({id:'objets',
-  stat(n){const o=S.own;return n==='touche'?(o.o_ancre&&S.boat?.2:0):n==='force'?(o.o_harnais?.18:0):n==='vente'?(o.o_vitrine?.15:0):n==='chance'?(o.o_medaillon?.25:0):n==='xp'?(o.o_medaillon?.15:0):0},
+  stat(n){const o=S.own;return n==='touche'?(o.o_ancre&&S.boat?.2:0):n==='force'?(o.o_harnais?.18:0):n==='vente'?(o.o_vitrine?.15:0):n==='chance'?(o.o_medaillon?.25:0)+(S.bonus&&+S.bonus.chance||0)/100:n==='xp'?(o.o_medaillon?.15:0):0},
   odds(f){let k=1;if(S.own.o_boussole&&deepNeed(f))k*=1.5;if(S.own.o_maree&&f.t!=='tous'){const h=S.hour,p=h>20.5||h<5?'nuit':h<8.5||h>17.5?'aube':'jour';if(f.t===p)k*=1.4}return k},
   tick(dt){for(const o of ST.list){const u=o.g.userData;if(u.drum&&o.fish)u.drum.rotation.x-=dt*9}
     if(obRod!==S.rod){obRod=S.rod;const f=OBDEC[S.rod];if(f){const r=new THREE.Group();obTop=.5;f(r);const q=enBake(r);q.scale.setScalar(.66);q.position.y=-.015;grip.add(q);layer1(grip)}}},

@@ -29,6 +29,7 @@ function acAjust(l){
       if(o.t==='c')for(const q of ST.list.filter(q=>q.rod===o.id).slice(Math.max(0,n)))stRemove(q)}
     const d=AJUSTE.faire(S,o);if(!d)continue;
     if(o.k==='argent'){nom.push((d>0?'+':'−')+fmt(Math.abs(d)));continue}
+    if(o.k==='chance'){nom.push((d>0?'+':'−')+Math.abs(d)+' % de chance');continue}
     if(d<0&&o.t==='u'&&!S.own[o.id])G.sold(o.id);if(o.t==='a')skMine();
     nom.push((d>0?'+':'−')+(Math.abs(d)>1?Math.abs(d)+' ':'')+(o.nom||o.id))}
   refreshGear();hud();hotbar();if(panelOpen)renderPanel(1);

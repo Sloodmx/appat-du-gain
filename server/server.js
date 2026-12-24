@@ -134,9 +134,19 @@ function saveOk(s) {
   return Object.values(s.qty).every(n => inR(n, -1, 1e6));
 }
 // Garde-fou contre les bonds évidents. Le jeu tourne chez le joueur : ça ne remplace pas un vrai serveur de jeu.
-function jump(old, s, sec) {
+function jump(old, s, sec) { // bond de niveau invraisemblable ; l'argent gagné trop vite est retiré par gainExcess
   if (!old) return s.money > 5e6 || s.lv > 30;
-  return s.money - old.money > 5e6 + 5e4 * Math.min(sec, 3600) || s.lv - old.lv > 6 + sec / 15;
+  return s.lv - old.lv > 6 + sec / 15;
+}
+// gain d'argent jugé honnête : une réserve (pour une grosse vente de glacière) qui se recharge avec le temps
+const GAIN_BASE = 600000, gainRate = lv => 30 + 15 * lv;
+function gainExcess(r, money, lv) {
+  const t = now(), a = isObj(r.aud) && Number.isFinite(r.aud.t) && Number.isFinite(r.aud.m) && Number.isFinite(r.aud.b) ? r.aud : { t, m: r.data ? r.data.money : 0, b: GAIN_BASE };
+  const dt = Math.min(3600, Math.max(0, (t - a.t) / 1000));
+  let b = Math.min(GAIN_BASE, a.b + gainRate(lv) * dt), ret = 0; const g = money - a.m;
+  if (g > b) { ret = Math.ceil(g - b); b = 0; } else if (g > 0) b -= g;
+  r.aud = { t, m: Math.round(money - ret), b: Math.round(b) };
+  return ret;
 }
 function summary(u, s) { const q = scores.d.u[u.id] || (scores.d.u[u.id] = { pr: {} }); q.argent = Math.round(s.money); q.lv = s.lv; q.esp = Object.keys(s.log).filter(k => F.has(k)).length; scores.soon(); }
 
@@ -300,7 +310,17 @@ async function api(p, M, req, send) {
       const sec = r.at ? (now() - r.at) / 1000 : 0, big = jump(r.data, s, sec), neuf = s.lv === 1 && s.money <= 60 && !Object.keys(s.log).length;
       if (big && u.role !== 'admin') { audit(u.nom, 'sauvegarde refusée', '', `${r.data ? r.data.money : 0} -> ${s.money}, niveau ${r.data ? r.data.lv : 1} -> ${s.lv}`); throw err(422, 'Progression impossible : sauvegarde refusée.', { refuse: 1 }); }
       s.opt.adm = 0;
-      const rec = { rev: r.rev + 1, at: now(), prix: r.prix || [], data: s }; putSave(u.id, rec); summary(u, s); return send(200, { rev: rec.rev });
+      // un guichet a peut-être été trouvé : l'argent gagné trop vite est retiré tout de suite
+      if (r.data && u.role !== 'admin') {
+        const ex = gainExcess(r, s.money, Math.max(r.data.lv, s.lv));
+        if (ex > 0) {
+          const ops = [{ k: 'argent', n: -ex, nom: 'Retrait' }];
+          r.rev++; r.adj = [...(r.adj || []), { r: r.rev, ops }].slice(-200); putSave(u.id, r);
+          audit(u.nom, 'argent retiré', 'gain invraisemblable', `+${Math.round(s.money - r.data.money)} $ en ${Math.round(sec)} s : ${ex} $ retirés`);
+          return send(409, { erreur: 'Un gain d\'argent invraisemblable a été retiré.', rev: r.rev, adj: ops });
+        }
+      }
+      const rec = { rev: r.rev + 1, at: now(), prix: r.prix || [], data: s, aud: r.aud }; putSave(u.id, rec); summary(u, s); return send(200, { rev: rec.rev });
     }
     case 'POST prise': {
       const u = need(a), b = await body(req, 1024), f = F.get(b.sp); weekTick();
@@ -322,7 +342,7 @@ async function api(p, M, req, send) {
     case 'POST prix': { // l'identifiant du prix est noté dans la sauvegarde avant d'être retiré de la boîte : jamais crédité deux fois
       const u = need(a), b = await body(req, 1024), box = concours.d.boite[u.id] || [], x = box.find(q => q.id === b.id); if (!x) throw err(404, 'Ce prix a déjà été réclamé.');
       const r = getSave(u.id); if (!r.data) throw err(409, "Commence d'abord une partie."); if (b.rev !== r.rev) return send(409, { erreur: 'Ta partie a changé, réessaie.', rev: r.rev });
-      let argent = 0; r.prix = r.prix || []; if (!r.prix.includes(x.id)) { r.data.money = Math.min(1e12, Math.round(r.data.money + x.argent)); r.prix.push(x.id); r.rev++; delete r.adj; r.at = now(); putSave(u.id, r); summary(u, r.data); argent = x.argent; }
+      let argent = 0; r.prix = r.prix || []; if (!r.prix.includes(x.id)) { r.data.money = Math.min(1e12, Math.round(r.data.money + x.argent)); if (r.aud) r.aud.m = Math.round(r.data.money); r.prix.push(x.id); r.rev++; delete r.adj; r.at = now(); putSave(u.id, r); summary(u, r.data); argent = x.argent; }
       concours.d.boite[u.id] = box.filter(q => q.id !== x.id); if (!concours.d.boite[u.id].length) delete concours.d.boite[u.id]; concours.save(); audit(u.nom, 'prix réclamé', x.id, String(argent)); return send(200, { ok: true, argent, rev: r.rev, money: r.data.money });
     }
     /* ---- gestion ---- */
@@ -352,6 +372,7 @@ async function api(p, M, req, send) {
       }
       if (!fait.length) return send(200, { ...partie(x), fait });
       if (!saveOk(r.data)) throw err(422, "Cette sauvegarde n'est pas valide.");
+      if (r.aud) r.aud.m = Math.round(r.data.money);
       r.rev++; r.adj = [...(r.adj || []), { r: r.rev, ops: fait }].slice(-200); putSave(x.id, r); summary(x, r.data);
       for (const q of fait) audit(u.nom, (q.k === 'argent' ? 'argent ' : q.k === 'chance' ? 'chance ' : 'objet ') + (q.n > 0 ? 'donné' : 'retiré'), x.nom, q.k === 'argent' ? `${Math.abs(q.n)} $ (${av} -> ${r.data.money})` : q.k === 'chance' ? `${Math.abs(q.n)} % (total ${Math.round(+((r.data.bonus || {}).chance) || 0)} %)` : `${q.nom} x${Math.abs(q.n)}`);
       for (const w of wss.clients) if (w.uid === x.id) say(w, { t: 'ajust' });

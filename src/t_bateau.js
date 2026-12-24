@@ -43,7 +43,7 @@ function bkShore(R,c){const m=c?0:bkMast();if(!c&&!m)return null;const X=c?c[0]:
   for(let r=1;r<=R;r+=.7)for(let i=0;i<28;i++){const a=i/28*6.283,x=X+Math.cos(a)*r,z=Z+Math.sin(a)*r,h=walkHeight(x,z);if(h===null||h<.05||solid(x,z,.4))continue;const e=Math.hypot(x-pl.x,z-pl.z);if(e<q){q=e;b=[x,z,h]}}return b}
 const bkReach=id=>byId(BOATS,id).big?Math.max(12,Math.min(30,bkDeck(id).l+9)):7;
 function bkAshore(){const m=bkMast();if(!m)return false;const p=bkShore(bkReach(m.id));if(!p)return false;
-  recall();if(m.me){bt.v=0;bt.px=bt.pz=0;bkOff();S.boat=null}else{BK.on=0;G.ride=null}pl.x=p[0];pl.z=p[1];pl.y=p[2]+1.68;const d=nearDock(p[0],p[1],60);if(d)S.dock=d.i;sfx('step');toast(m.me?'Ton bateau reste ici. '+kl('KeyB')+' pour remonter à bord.':'Tu débarques.',2200);save();return true}
+  recall();if(m.me){bt.v=0;bt.px=bt.pz=0;BK.on=0;BK.cru=0;S.boat=null}else{BK.on=0;G.ride=null}pl.x=p[0];pl.z=p[1];pl.y=p[2]+1.68;const d=nearDock(p[0],p[1],60);if(d)S.dock=d.i;sfx('step');toast(m.me?'Ton bateau reste ici. '+kl('KeyB')+' pour remonter à bord.':'Tu débarques.',2200);save();return true}
 const bkNear=()=>!!(bt.g&&bt.id&&!S.boat&&!S.riding&&!G.ride&&!IN.on&&(S.own[bt.id]||G.guestBoat)&&(Math.hypot(bt.x-pl.x,bt.z-pl.z)<bkReach(bt.id)+1||/*QA:quai*/qaProche()));
 function bkBoard(){if(!bkNear())return false;if(lineBusy())return true;recall();S.last=S.boat=bt.id;bt.v=0;BK.on=0;pl.yaw=bt.h;pl.pitch=-.1;sfx('splash');toast(byId(BOATS,bt.id).n,1500);save();return true}
 /* ---- allure de traîne ---- */
@@ -52,7 +52,7 @@ const bkMax=id=>/kayak|canot|pedalo|jet/.test(id)?2:byId(BOATS,id).big?6:4;
 function bkHold(id,i){const d=bkDeck(id),n=bkMax(id),s=i%2?-1:1,r=Math.floor(i/2),z=d.l*(n===2?.45:.8-r*.34),g=d.gun(d.w*.92*s,z);return[...g,Math.PI-s*(.5+r*.42)]}
 function bkPlace(rid=S.rod){ // pose la canne en main dans un porte-canne du bateau, ligne à la traîne
   if(G.ride&&!S.boat){toast("C'est au capitaine de garnir les porte-cannes.",1800);return}
-  if(!['idle','water'].includes(FS.st))return;const used=ST.list.filter(o=>o.b!==undefined),mx=bkMax(S.boat);if(used.length>=mx){toast(`Tes ${mx} porte-cannes sont pleins.`,1800);return}
+  if(!['idle','water'].includes(FS.st))return;const used=ST.list.filter(o=>o.b!==undefined),mx=bkMax(S.boat);if(used.length>=mx){toast(`Tes ${mx} porte-cannes sont pleins. ${kl('KeyE')} pour reprendre une canne.`,2200);return}
   const l=gear().lure;if(l.q&&!(S.qty[l.id]>0)){toast('Il te faut un leurre ou un appât.',1600);return}
   const left=RODS.filter(r=>rodFree(r.id)-(r.id===rid?1:0)>0);if(!left.length){toast("Il te faut une canne de plus pour laisser celle-ci à la traîne. Josée en vend.",3000);return}
   let i=0;while(used.some(o=>o.b===i))i++;const h=bkHold(S.boat,i),id=rid,g=wmMien(stModel(id),id),L=20+i*6,sx=Math.sin(bt.h),cz=Math.cos(bt.h);
@@ -61,7 +61,7 @@ function bkPlace(rid=S.rod){ // pose la canne en main dans un porte-canne du bat
   o.fl=l.m==='flotteur'?floatMesh():lureMesh(S.lure);o.fl.scale.setScalar(2);W.scene.add(o.fl);o.ln=new THREE.Line(new THREE.BufferGeometry().setAttribute('position',new THREE.BufferAttribute(new Float32Array(48),3)),fline.material);o.ln.frustumCulled=false;W.scene.add(o.ln);
   ST.list.push(o);recall();if(rodFree(S.rod)<1){S.rod=left[left.length-1].id;refreshGear()}sfx('click');toast(`Canne ${i+1} à la traîne.${BK.cru?'':' '+kl('KeyT')+' pour régler l\'allure.'}`,2300)}
 function bkTroll(dt){ // la ligne suit le bateau
-  for(const o of ST.list){if(o.b===undefined)continue;if(!S.boat||!bt.g){stRemove(o);continue}
+  for(const o of ST.list){if(o.b===undefined)continue;if(!bt.g||o.g.parent!==bt.g){stRemove(o);continue}
     o.g.userData.end.getWorldPosition(tmp);o.x=bt.x;o.z=bt.z;let dx=o.lx-tmp.x,dz=o.lz-tmp.z,d=Math.hypot(dx,dz)||1,ox=o.lx,oz=o.lz;const L=o.L-(o.fish?Math.min(8,(o.fa=(o.fa||0)+dt)*.4):0);
     if(d>L){o.lx=tmp.x+dx/d*L;o.lz=tmp.z+dz/d*L}if(!o.fish)o.fa=0;const v=Math.hypot(o.lx-ox,o.lz-oz)/Math.max(dt,.001);o.sp=lerp(o.sp,Math.min(20,v),Math.min(1,dt*3));
     const l=bkL(o),wd=Math.max(.15,-height(o.lx,o.lz)),mv=o.sp>.4,ty=l.m==='surface'?0:l.m==='flotteur'?-Math.min(2.5,wd-.1):l.m==='fond'&&!mv?-(wd-.1):mv?-Math.min(l.run||(l.sink?3+l.sink*2:3),wd*.85):-Math.min(wd-.1,8);o.ly+=clamp(ty-o.ly,-1.5*dt,1.5*dt);
@@ -71,8 +71,8 @@ const bkPas=(o,l)=>{const v=o.sp,art=l.m!=='flotteur'&&l.m!=='fond';return v>6?0
 /* ---- s'accroupir ---- */
 function bkCrouch(){if(!nrFoot()){toast("Debout sur la terre ferme seulement.",1200);return}if(FS.st==='fight')return;NR.cr=NR.cr?0:1;sfx('step')}
 function bkHint(){const E=(touch?'Agir':PAD.on?PAD.hint('use'):kl('KeyE'));
-  if(S.boat){const f=ST.list.some(o=>o.b!==undefined&&o.fish);if(f)return E+' pour prendre la canne, ça mord !';if(bkHelm())return E+' pour reprendre la barre';if(BK.on)return(touch?'Allure':PAD.on?PAD.hint('veh'):kl('KeyT'))+' : allure du bateau. '+(touch?'Quai':PAD.on?PAD.hint('boat'):kl('KeyB'))+' : débarquer si la rive est proche.';if(PAD.on&&FS.st==='idle')return PAD.hint('veh')+' : allure de traîne, '+PAD.hint('helm')+' : canne au porte-canne, '+PAD.hint('boat')+' : débarquer';
-    if(FS.st==='idle'&&!PAD.on&&!touch)return`Tiens le clic pour lancer. ${kl('KeyT')} : allure de traîne${BK.cru?' ('+nf(BK.cru*3.6,0)+' km/h)':''}, ${kl('KeyO')} : canne au porte-canne${bkCan(S.boat)?', '+kl('KeyE')+' : marcher à bord':''}, ${kl('KeyB')} : débarquer`}
+  if(S.boat){const f=ST.list.some(o=>o.b!==undefined&&o.fish);if(f)return E+' pour prendre la canne, ça mord !';if(bkHelm())return E+' pour reprendre la barre';if(BK.on)return(touch?'Allure':PAD.on?PAD.hint('veh'):kl('KeyT'))+' : allure du bateau. '+(touch?'Quai':PAD.on?PAD.hint('boat'):kl('KeyB'))+' : débarquer si la rive est proche.'+(ST.list.some(o=>o.b!==undefined)?' '+E+' : reprendre la canne.':'');if(PAD.on&&FS.st==='idle')return PAD.hint('veh')+' : allure de traîne, '+PAD.hint('helm')+' : canne au porte-canne, '+(ST.list.some(o=>o.b!==undefined)&&!bkCan(S.boat)?E+' : reprendre la canne, ':'')+PAD.hint('boat')+' : débarquer';
+    if(FS.st==='idle'&&!PAD.on&&!touch)return`Tiens le clic pour lancer. ${kl('KeyT')} : allure de traîne${BK.cru?' ('+nf(BK.cru*3.6,0)+' km/h)':''}, ${kl('KeyO')} : canne au porte-canne${bkCan(S.boat)?', '+kl('KeyE')+' : marcher à bord':ST.list.some(o=>o.b!==undefined)?', '+kl('KeyE')+' : reprendre la canne':''}, ${kl('KeyB')} : débarquer`}
   else if(G.ride&&!S.riding){const m=bkMast();if(m&&bkCan(m.id)&&!BK.on)return E+' pour marcher à bord. '+kl('KeyB')+' pour débarquer.'}
   else if(bkNear()&&!near()&&!SPOT.at()&&!stNear())return(touch?'Agir':PAD.on?PAD.hint('use'):kl('KeyB'))+' pour monter à bord';return null}
 function bkUse(){const m=bkMast();if(!m)return false;if(m.me&&ST.list.some(o=>o.b!==undefined&&o.fish)&&FS.st==='idle')return stTake();if(m.me&&FS.st==='idle'&&modOne('use'))return true;if(bkHelm()){bkSet(0);pl.yaw=bt.h;toast('À la barre',900);return true}

@@ -36,7 +36,7 @@ function stPlace(rid){
 }
 function stRemove(o){o.g.parent&&o.g.parent.remove(o.g);W.scene.remove(o.fl,o.ln);o.ln.geometry.dispose();ST.list=ST.list.filter(q=>q!==o)}
 function stClear(){for(const o of[...ST.list])stRemove(o)}
-const stNear=()=>S.boat&&FS.st==='idle'&&!panelOpen?ST.list.filter(o=>o.b!==undefined).sort((a,b)=>(b.fish?1:0)-(a.fish?1:0)||b.b-a.b)[0]||null:S.boat||S.riding||G.ride||FS.st!=='idle'?null:ST.list.filter(o=>Math.hypot(o.x-pl.x,o.z-pl.z)<3.2).sort((a,b)=>(b.fish?1:0)-(a.fish?1:0)||Math.hypot(a.x-pl.x,a.z-pl.z)-Math.hypot(b.x-pl.x,b.z-pl.z))[0]||null;
+const stNear=()=>S.boat&&FS.st==='idle'&&!panelOpen?ST.list.filter(o=>o.b!==undefined).sort((a,b)=>(b.fish?1:0)-(a.fish?1:0)||b.b-a.b)[0]||null:S.boat||S.riding||G.ride||FS.st!=='idle'?null:ST.list.filter(o=>Math.hypot(o.x-pl.x,o.z-pl.z)<(o.b!==undefined?bkReach(bt.id):3.2)).sort((a,b)=>(b.fish?1:0)-(a.fish?1:0)||Math.hypot(a.x-pl.x,a.z-pl.z)-Math.hypot(b.x-pl.x,b.z-pl.z))[0]||null;
 function stTake(){
   const o=stNear();if(!o)return false;const f=o.fish;
   if(S.qty[o.lure])S.lure=o.lure;S.rod=o.rod;stRemove(o);refreshGear();hotbar();

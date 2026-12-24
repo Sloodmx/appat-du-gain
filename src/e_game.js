@@ -325,7 +325,7 @@ const G={
 };
 function rollWeather(){S.weather=wmRoll();S.nextW=rnd(4,9)}
 function boatKey(){if((FS.st==='fight'||FS.st==='catch')&&lineBusy())return;
-  if(BK.on||S.boat||G.ride){const m=bkMast();if(m){if(bkAshore())return;if(m.me&&S.boat&&!BK.on&&bkCan(S.boat)&&!nearDock(bt.x,bt.z)){bkUse();return}if(!nearDock(m.g.position.x,m.g.position.z)){toast('Approche de la rive ou d\'un quai pour débarquer. La carte ramène au quai.',2600);return}bkOff()}}
+  if(BK.on||S.boat||G.ride){const m=bkMast();if(m){if(bkAshore())return;const R=bkReach(m.id)+6;if(m.me&&S.boat&&!BK.on&&bkCan(S.boat)&&!nearDock(bt.x,bt.z,R)){bkUse();return}if(!nearDock(m.g.position.x,m.g.position.z,R)){toast('Approche de la rive ou d\'un quai pour débarquer. La carte ramène au quai.',2600);return}bkOff()}}
   else if(bkBoard())return;if(IN.on||lineBusy())return;
   if(G.ride){G.unboard();return}
   if(S.riding)vehKey();if(S.riding)return;

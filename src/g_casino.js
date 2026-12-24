@@ -43,9 +43,10 @@ const csRank=c=>c%13,csPts=c=>Math.min(10,c%13+1);
 function csTot(k){let t=0,a=0;for(const c of k){t+=csPts(c);if(c%13===0)a++}const soft=a>0&&t+10<=21;return{t:soft?t+10:t,soft}}
 function csDraw1(){const s=csS(),n=[...s.shoe].map(Number);let r=csRnd(n.reduce((a,b)=>a+b,0)),i=0;while(r>=n[i])r-=n[i++];n[i]--;s.shoe=n.join('');return i}
 const csLeft=()=>[...csS().shoe].reduce((a,b)=>a+ +b,0);
-// chance : en solo, le tirage est arrangé avec cette probabilité (les tables partagées entre amis restent au hasard)
-const csLuck=()=>clamp(modStat('chance'),0,.9);
-function csDrawLuc(good){const p=csLuck();if(p>0&&Math.random()<p&&good){const s=csS(),n=[...s.shoe].map(Number),idx=[];for(let i=0;i<n.length;i++)if(n[i]>0&&good(i))idx.push(i);if(idx.length){const i=idx[csRnd(idx.length)];n[i]--;s.shoe=n.join('');return i}}return csDraw1()}
+// chance : en solo le tirage est un peu aidé, plafonné pour que le casino ne devienne jamais rentable (retour sous 100 %)
+const csLuckB=()=>clamp(modStat('chance'),0,.03); // blackjack : cartes plus favorables
+const csLuckP=()=>clamp(modStat('chance'),0,1);  // roulette et machine : rembourse parfois une mise perdue
+function csDrawLuc(good){const p=csLuckB();if(p>0&&Math.random()<p&&good){const s=csS(),n=[...s.shoe].map(Number),idx=[];for(let i=0;i<n.length;i++)if(n[i]>0&&good(i))idx.push(i);if(idx.length){const i=idx[csRnd(idx.length)];n[i]--;s.shoe=n.join('');return i}}return csDraw1()}
 const csNat=(k,b)=>k.length===2&&csTot(k).t===21&&(!b||b.h.length===1);
 function csDeal(b0){
   const s=csS();if(csLeft()<78)s.shoe='6'.repeat(52);
@@ -98,11 +99,12 @@ const csRoCash=()=>[...csU.ro.values()].reduce((a,b)=>a+b.c,0),csRoFish=()=>[...
 function csSpin(){ // règle tout de suite, renvoie le résultat à animer
   const bets=[...csU.ro],all={c:csRoCash(),f:csRoFish()},cost=csStakeVal(all);
   if(!cost||all.c>S.money||all.c>csMax()||!all.f.every(f=>S.cooler.includes(f)))return null;
-  csS();csTake(all);let n=csRnd(37);{const p=csLuck();if(p>0&&Math.random()<p){const W=[];for(let v=0;v<37;v++)if(bets.some(([k])=>csHit(k,v)))W.push(v);if(W.length)n=W[csRnd(W.length)]}}
-  let got=0,win=[];
+  csS();csTake(all);const n=csRnd(37);
+  let got=0,win=[],ref=false;
   for(const[k,b]of bets){if(csHit(k,n)){got+=csPay(b,csRet(k));win.push(k)}}
+  if(!win.length&&all.c>0){const p=csLuckP()*.018;if(p>0&&Math.random()<p){got=all.c;ref=true}}
   S.cs.net+=got-cost;csU.roLast=all.c?bets.filter(([,b])=>b.c).map(([k,b])=>[k,b.c]):csU.roLast;csU.ro.clear();csU.sel.clear();saveNow();
-  return{n,got,cost,win};
+  return{n,got,cost,win,ref};
 }
 /* ---- machine Trois poissons : poids sur 22 crans, gains = retour total ---- */
 const csSym=[['perchaude',7,8],['crapet',5,15],['dore',4,30],['brochet',3,55],['saumon',2,120],['maski',1,400]];
@@ -110,7 +112,7 @@ const csStrip=csSym.flatMap(([,w],i)=>Array(w).fill(i));
 const csSlotRet=r=>r[0]===r[1]&&r[1]===r[2]?csSym[r[0]][2]:r[0]===0&&r[1]===0?1:0;
 const csRTP=(()=>{let t=0;for(const a of csStrip)for(const b of csStrip)for(const c of csStrip)t+=csSlotRet([a,b,c]);return t/csStrip.length**3})();
 function csPull(b){
-  const cost=csStakeVal(b);csS();csTake(b);let r=[0,1,2].map(()=>csStrip[csRnd(csStrip.length)]),t=csSlotRet(r);{const p=csLuck();if(p>0&&!t&&Math.random()<p)for(let i=0;i<40&&!t;i++){r=[0,1,2].map(()=>csStrip[csRnd(csStrip.length)]);t=csSlotRet(r)}}const got=csPay(b,t);
+  const cost=csStakeVal(b);csS();csTake(b);let r=[0,1,2].map(()=>csStrip[csRnd(csStrip.length)]),t=csSlotRet(r);{const p=csLuckP()*.045;if(p>0&&!t&&Math.random()<p)t=1}const got=csPay(b,t);
   S.cs.net+=got-cost;saveNow();return{r,t,got,cost};
 }
 /* ---- cartes ---- */
@@ -240,7 +242,7 @@ function csWheelRun(r){
     if(u<1)csU.raf=requestAnimationFrame(f);else{csU.busy=false;csShow(r);sfx(r.got>r.cost?'cash':r.got?'plop':'snap');csRedraw()}};
   csU.raf=requestAnimationFrame(f);
 }
-function csShow(r){csSay(r.got-r.cost,'à la roulette');csU.num=r.n;csU.hist=[r.n,...csU.hist].slice(0,10);const n=r.n,c=n?csRed.has(n)?'rouge':'noir':'';csU.msg=`<span>${n} ${c}${r.got?`, ${csSg(r.got-r.cost)}`:', rien pour cette fois'}<small>${r.win.length?'Gagné : '+r.win.map(csCell).join(', '):`Mise de ${fmt(r.cost)} perdue`}</small></span>`}
+function csShow(r){csSay(r.got-r.cost,'à la roulette');csU.num=r.n;csU.hist=[r.n,...csU.hist].slice(0,10);const n=r.n,c=n?csRed.has(n)?'rouge':'noir':'';csU.msg=`<span>${n} ${c}${r.got?`, ${csSg(r.got-r.cost)}`:', rien pour cette fois'}<small>${r.win.length?'Gagné : '+r.win.map(csCell).join(', '):r.ref?'Mise rendue par la chance':`Mise de ${fmt(r.cost)} perdue`}</small></span>`}
 /* ---- rouleaux ---- */
 function csReelRun(r){
   const box=$('csr'),done=()=>{csU.busy=false;csU.reels=r.r;csSay(r.got-r.cost,'à la machine Trois poissons');csU.msg=`<span>${r.t>1?`Gagné ! x${r.t}`:r.t===1?'Mise rendue':'Rien au bout de la ligne'}<small>${csSg(r.got-r.cost)}</small></span>`;sfx(r.t>=100?'level':r.t>1?'cash':r.t?'plop':'snap');if(tab==='casino'&&panelOpen&&csU.game==='sl')csRedraw()};

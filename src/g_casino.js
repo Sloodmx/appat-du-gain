@@ -43,6 +43,9 @@ const csRank=c=>c%13,csPts=c=>Math.min(10,c%13+1);
 function csTot(k){let t=0,a=0;for(const c of k){t+=csPts(c);if(c%13===0)a++}const soft=a>0&&t+10<=21;return{t:soft?t+10:t,soft}}
 function csDraw1(){const s=csS(),n=[...s.shoe].map(Number);let r=csRnd(n.reduce((a,b)=>a+b,0)),i=0;while(r>=n[i])r-=n[i++];n[i]--;s.shoe=n.join('');return i}
 const csLeft=()=>[...csS().shoe].reduce((a,b)=>a+ +b,0);
+// chance : en solo, le tirage est arrangé avec cette probabilité (les tables partagées entre amis restent au hasard)
+const csLuck=()=>clamp(modStat('chance'),0,.9);
+function csDrawLuc(good){const p=csLuck();if(p>0&&Math.random()<p&&good){const s=csS(),n=[...s.shoe].map(Number),idx=[];for(let i=0;i<n.length;i++)if(n[i]>0&&good(i))idx.push(i);if(idx.length){const i=idx[csRnd(idx.length)];n[i]--;s.shoe=n.join('');return i}}return csDraw1()}
 const csNat=(k,b)=>k.length===2&&csTot(k).t===21&&(!b||b.h.length===1);
 function csDeal(b0){
   const s=csS();if(csLeft()<78)s.shoe='6'.repeat(52);
@@ -56,7 +59,7 @@ function csPeek(){const b=S.cs.bj;b.ph='play';if(csNat(b.d)||csNat(b.h[0].k,b))c
 function csNext(){const b=S.cs.bj;while(b.i<b.h.length&&(b.h[b.i].dn||csTot(b.h[b.i].k).t>=21))b.i++;if(b.i>=b.h.length){b.i=b.h.length-1;csEnd()}}
 function csEnd(){
   const b=S.cs.bj,dn=csNat(b.d);
-  if(!dn&&b.h.some(h=>csTot(h.k).t<=21&&!csNat(h.k,b)))while(csTot(b.d).t<17)b.d.push(csDraw1());
+  if(!dn&&b.h.some(h=>csTot(h.k).t<=21&&!csNat(h.k,b)))while(csTot(b.d).t<17)b.d.push(csDrawLuc(c=>csTot([...b.d,c]).t>21));
   const D=csTot(b.d).t;let got=0;
   if(b.ins&&dn){S.money+=b.ins*3;got+=b.ins*3}
   for(const h of b.h){const T=csTot(h.k).t,n=csNat(h.k,b);h.t=T>21?0:n?(dn?1:2.5):dn?0:D>21||T>D?2:T===D?1:0;got+=csPay(h,h.t)}
@@ -72,10 +75,10 @@ function csPlay(a){
     if(a==='insy'){const c=Math.floor(b.v/2);if(S.money<c||c<1)return;S.money-=c;b.ins=c;b.cost+=c}else if(a!=='insn')return;
     csPeek();
   }else if(b.ph==='play'){const can=csCan();
-    if(a==='hit'){h.k.push(csDraw1());csNext()}
+    if(a==='hit'){h.k.push(csDrawLuc(c=>csTot([...h.k,c]).t<=21));csNext()}
     else if(a==='stand'){h.dn=1;csNext()}
-    else if(a==='dbl'&&can.dbl){S.money-=b.v;b.cost+=b.v;h.c+=b.v;h.k.push(csDraw1());h.dn=1;csNext()}
-    else if(a==='split'&&can.split){S.money-=b.v;b.cost+=b.v;const as=csRank(h.k[0])===0,n={k:[h.k.pop()],c:b.v,f:[],dn:0,t:null};b.h.splice(b.i+1,0,n);h.k.push(csDraw1());n.k.push(csDraw1());if(as)h.dn=n.dn=1;csNext()}
+    else if(a==='dbl'&&can.dbl){S.money-=b.v;b.cost+=b.v;h.c+=b.v;h.k.push(csDrawLuc(c=>csTot([...h.k,c]).t<=21));h.dn=1;csNext()}
+    else if(a==='split'&&can.split){S.money-=b.v;b.cost+=b.v;const as=csRank(h.k[0])===0,n={k:[h.k.pop()],c:b.v,f:[],dn:0,t:null};b.h.splice(b.i+1,0,n);h.k.push(csDrawLuc(c=>csTot([...h.k,c]).t<=21));n.k.push(csDrawLuc(c=>csTot([...n.k,c]).t<=21));if(as)h.dn=n.dn=1;csNext()}
     else return;
   }else return;
   saveNow();
@@ -95,7 +98,8 @@ const csRoCash=()=>[...csU.ro.values()].reduce((a,b)=>a+b.c,0),csRoFish=()=>[...
 function csSpin(){ // règle tout de suite, renvoie le résultat à animer
   const bets=[...csU.ro],all={c:csRoCash(),f:csRoFish()},cost=csStakeVal(all);
   if(!cost||all.c>S.money||all.c>csMax()||!all.f.every(f=>S.cooler.includes(f)))return null;
-  csS();csTake(all);const n=csRnd(37);let got=0,win=[];
+  csS();csTake(all);let n=csRnd(37);{const p=csLuck();if(p>0&&Math.random()<p){const W=[];for(let v=0;v<37;v++)if(bets.some(([k])=>csHit(k,v)))W.push(v);if(W.length)n=W[csRnd(W.length)]}}
+  let got=0,win=[];
   for(const[k,b]of bets){if(csHit(k,n)){got+=csPay(b,csRet(k));win.push(k)}}
   S.cs.net+=got-cost;csU.roLast=all.c?bets.filter(([,b])=>b.c).map(([k,b])=>[k,b.c]):csU.roLast;csU.ro.clear();csU.sel.clear();saveNow();
   return{n,got,cost,win};
@@ -106,7 +110,7 @@ const csStrip=csSym.flatMap(([,w],i)=>Array(w).fill(i));
 const csSlotRet=r=>r[0]===r[1]&&r[1]===r[2]?csSym[r[0]][2]:r[0]===0&&r[1]===0?1:0;
 const csRTP=(()=>{let t=0;for(const a of csStrip)for(const b of csStrip)for(const c of csStrip)t+=csSlotRet([a,b,c]);return t/csStrip.length**3})();
 function csPull(b){
-  const cost=csStakeVal(b);csS();csTake(b);const r=[0,1,2].map(()=>csStrip[csRnd(csStrip.length)]),t=csSlotRet(r),got=csPay(b,t);
+  const cost=csStakeVal(b);csS();csTake(b);let r=[0,1,2].map(()=>csStrip[csRnd(csStrip.length)]),t=csSlotRet(r);{const p=csLuck();if(p>0&&!t&&Math.random()<p)for(let i=0;i<40&&!t;i++){r=[0,1,2].map(()=>csStrip[csRnd(csStrip.length)]);t=csSlotRet(r)}}const got=csPay(b,t);
   S.cs.net+=got-cost;saveNow();return{r,t,got,cost};
 }
 /* ---- cartes ---- */

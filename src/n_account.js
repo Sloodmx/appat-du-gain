@@ -2,7 +2,7 @@
    Actif seulement sur la version hébergée (self.PECHE_SRV vient de /session.js). Sur claude.ai, tout reste local. */
 const acP=self.PECHE_SRV||null,acE=t=>String(t??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const acROLE={joueur:'Joueur',moderateur:'Modérateur',admin:'Admin'},acDate=t=>t?new Date(t).toLocaleDateString('fr-CA',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'}):'jamais';
-let acRev=acP?acP.rev:0,acDirty=false,acBusy=false,acT=0,acStop=false,acInfo=null,acJ=null,acLog=null,acMsg='',acAsk='',acB=null,acBt='semaine',acBAt=0,acBErr=null,acPrix=acP?acP.prix:[],acCheat=false;
+let acRev=acP?acP.rev:0,acDirty=false,acBusy=false,acT=0,acStop=false,acInfo=null,acJ=null,acLog=null,acMsg='',acAsk='',acB=null,acBt='semaine',acBAt=0,acBErr=null,acPrix=acP?acP.prix:[];
 const acKey=acP?'appat-srv-'+acP.moi.id:'';
 const acJson=()=>JSON.stringify(S);
 function acLocal(){try{localStorage.setItem(acKey,JSON.stringify({rev:acRev,dirty:acDirty,data:S}))}catch(e){}}
@@ -41,7 +41,7 @@ function acDlg(t,p,bs,html=''){const d=document.createElement('div');d.className
   for(const[n,f,g]of bs){const b=document.createElement('button');b.textContent=n;if(g)b.className='go';b.onclick=()=>f(d);d.querySelector('.row').append(b)}
   for(const k of['keydown','keyup'])d.addEventListener(k,e=>e.stopPropagation());if(document.pointerLockElement)document.exitPointerLock();document.body.append(d);d.querySelector('button').focus();return d}
 /* prises à envoyer : gardées dans le navigateur jusqu'à la réponse du serveur, une à la fois, 60 au plus */
-const acQK=acKey+'-prises',acQMax=60;let acQT=0,acQB=false,acQW=0,acTri=false;
+const acQK=acKey+'-prises',acQMax=60;let acQT=0,acQB=false,acQW=0;
 const acQGet=()=>{try{const l=JSON.parse(localStorage.getItem(acQK));if(Array.isArray(l))return acQL=l.filter(q=>q&&typeof q==='object'&&F[q.sp]&&q.w>0&&q.t>0)}catch(e){}return acQL};let acQL=[];
 const acQSet=l=>{acQL=l;try{l.length?localStorage.setItem(acQK,JSON.stringify(l)):localStorage.removeItem(acQK)}catch(e){}};
 function acQAdd(q){const l=acQGet();l.push(q);
@@ -50,7 +50,7 @@ function acQAdd(q){const l=acQGet();l.push(q);
 async function acQSend(){
   clearTimeout(acQT);acQT=0;if(acQB||acStop)return;const q=acQGet()[0];if(!q)return;acQB=true;let ok=true;
   try{const r=await acApi('prise',{sp:q.sp,w:q.w,cm:q.cm,place:q.place,age:Math.min(6048e5,Math.max(0,Date.now()-q.t)),...(q.adm?{adm:1}:{})});acQW=0;
-    if(r.compte)acBAt=0;else if(!q.adm&&!acTri){acTri=true;setTimeout(()=>toast('Mode admin utilisé cette semaine : tes prises ne comptent pas au classement.',4000),2600)}
+    if(r.compte)acBAt=0;
     if(r.compte&&r.semaine)setTimeout(()=>toast(`Concours de la semaine : ${r.rang===1?'tu es premier !':r.rang?'tu es '+r.rang+'e sur '+r.total:'prise inscrite'}`,3000),2600)}
   catch(e){ok=[400,404,413,415,422].includes(e.http);acQW=e.http===429?5000:Math.min(60000,(acQW||2500)*2)} // refus définitif : on retire ; panne ou trop vite : on réessaie
   finally{acQB=false;if(ok){acQSet(acQGet().filter(a=>a.t!==q.t||a.sp!==q.sp||a.w!==q.w));acQW=0}if(acQL.length&&!acStop)acQT=setTimeout(acQSend,acQW||400)}}
@@ -67,7 +67,6 @@ const CPT={on:!!acP,me:acP?acP.moi:null,
     if(!acP)return null;try{const l=JSON.parse(localStorage.getItem(acKey));const A=l&&l.dirty&&l.data&&AJUSTE.suite(acP.adj,l.rev,acP.rev);if(A){for(const o of A)AJUSTE.faire(l.data,o);l.rev=acP.rev}if(l&&l.dirty&&l.rev===acP.rev&&l.data){acDirty=true;acT=setTimeout(acPush,3000);return l.data}}catch(e){}return acP.data},
   // appelé par le jeu à chaque prise réelle ; adm=1 si le mode admin a fourni le poisson
   prise(f,adm){if(!acP||acStop||!f||f.ill)return;acQAdd({sp:f.sp,w:f.w,cm:f.cm,place:f.o||S.place,t:Date.now(),...(adm?{adm:1}:{})})},
-  triche(){if(!acP||acP.moi.role!=='admin'||acCheat)return;acCheat=true;acApi('triche',{}).catch(()=>{acCheat=false})},
   view(){
     if(!acP)return '<p>Les comptes existent seulement sur la version hébergée du jeu.</p>';
     if(!acInfo){acInfo={};acApi('moi').then(r=>{acInfo=r;acDraw()},()=>{acInfo=null})}
@@ -81,7 +80,7 @@ const CPT={on:!!acP,me:acP?acP.moi:null,
     const m=acP&&acP.moi;if(!m||m.role==='joueur')return '';const ad=m.role==='admin';
     if(!acJ){acJ={joueurs:[]};CPT.reload()}
     return `<h3 class="sec">Joueurs</h3>${ad?'<p style="margin-bottom:12px"><a href="/admin" target="_blank" rel="noopener" style="display:inline-block;padding:12px 0;font-weight:700;color:inherit">Donner ou retirer de l\'argent et des objets</a></p>':''}<div class="act2">${acJ.joueurs.map(q=>{const me=q.id===acJ.moi,can=!me&&(ad||q.role==='joueur');
-      return `<div class="acu"><div><b>${acE(q.nom)}</b><span>${acROLE[q.role]||''}${q.sus?', suspendu':q.enLigne?', en ligne':', vu '+acE(acDate(q.vu))}${ad&&q.lv!==null?`<br>Niveau ${+q.lv}, ${fmt(+q.argent)}${q.triche?', mode admin utilisé':''}`:''}</span></div>
+      return `<div class="acu"><div><b>${acE(q.nom)}</b><span>${acROLE[q.role]||''}${q.sus?', suspendu':q.enLigne?', en ligne':', vu '+acE(acDate(q.vu))}${ad&&q.lv!==null?`<br>Niveau ${+q.lv}, ${fmt(+q.argent)}`:''}</span></div>
       <div class="row">${ad?`<select class="aci" data-role="${acE(q.id)}" aria-label="Rôle de ${acE(q.nom)}">${Object.entries(acROLE).map(([k,n])=>`<option value="${k}"${k===q.role?' selected':''}>${n}</option>`).join('')}</select>`:''}${can?`${acBtn('kick',q.id,'Expulser',0,!q.enLigne)}${q.sus?acBtn('unsus',q.id,'Réactiver'):acSure('sus',q.id,'Suspendre','Confirmer : suspendre')}${ad?acSure('reset',q.id,'Nouveau mot de passe','Confirmer : réinitialiser')+acSure('del',q.id,'Supprimer','Confirmer : tout effacer'):''}`:''}</div></div>`}).join('')||'<p>Chargement…</p>'}</div>
     ${ad&&acJ.ins?`<h3 class="sec">Inscriptions</h3><div class="acf"><label for="acins">Qui peut créer un compte<select id="acins" class="aci">${[['ouvertes','Tout le monde'],['code','Avec un code'],['fermees','Personne']].map(([k,n])=>`<option value="${k}"${k===acJ.ins?' selected':''}>${n}</option>`).join('')}</select></label>${acIn('accode',"Code d'inscription",`value="${acE(acJ.code)}" maxlength="64" autocomplete="off"`)}</div>${acBtn('ins','','Enregistrer')}
     <h3 class="sec">Prix du concours de la semaine</h3><div class="acf">${[0,1,2].map(i=>acIn('acx'+i,acPods[i][1]+', en $',`type="number" min="0" max="10000000" value="${+acJ.prix[i]}"`)).join('')}</div>${acBtn('prix','','Enregistrer les prix')}
@@ -98,9 +97,8 @@ const CPT={on:!!acP,me:acP?acP.moi:null,
     const left=Math.max(0,b.semaine.reste-(Date.now()-b.at)),h=Math.floor(left/36e5),rest=h>=24?`${Math.floor(h/24)} j ${h%24} h`:h?`${h} h ${Math.floor(left/6e4)%60} min`:`${Math.ceil(left/6e4)} min`;
     let o=tabs+(acMsg?`<p role="status" class="acm">${acE(acMsg)}</p>`:'');
     if(acPrix.length)o+=`<div class="tot">${acPrix.map(p=>`<span>${p.rang===1?'1re':p.rang+'e'} place, semaine du ${acE(p.sem)} : ${fmt(p.argent)}</span>${acBtn('claim',p.id,'Réclamer',1)}`).join('')}</div>`;
-    if(acBt==='semaine')o+=`<div class="tot"><span>Il reste ${rest}</span><span>${b.semaine.exclu?'Mode admin utilisé cette semaine : tu ne participes pas.':d.moi?`Tu es ${d.moi.rang===1?'premier':d.moi.rang+'e'} sur ${d.total}`:'Attrape un poisson pour participer'}</span></div><p style="max-width:46em;margin-bottom:16px">Le poisson le plus lourd gagne, peu importe l'espèce. Seule ta plus grosse prise de la semaine compte. À poids égal, le premier arrivé garde sa place.${acIll}</p>`;
+    if(acBt==='semaine')o+=`<div class="tot"><span>Il reste ${rest}</span><span>${d.moi?`Tu es ${d.moi.rang===1?'premier':d.moi.rang+'e'} sur ${d.total}`:'Attrape un poisson pour participer'}</span></div><p style="max-width:46em;margin-bottom:16px">Le poisson le plus lourd gagne, peu importe l'espèce. Seule ta plus grosse prise de la semaine compte. À poids égal, le premier arrivé garde sa place.${acIll}</p>`;
     else if(acBt==='gros')o+=`<p style="max-width:46em;margin-bottom:16px">Ta prise la plus lourde depuis le début. À poids égal, le premier arrivé garde sa place.${acIll}</p>`;
-    else if(b.triche)o+=`<p style="max-width:46em;margin-bottom:16px">Cette partie a utilisé le mode admin : elle n'est pas classée ici.</p>`;
     o+=`<div class="pod">${pod}</div>`;const L=d.top.slice(3);if(d.moi&&d.moi.rang>20)L.push(d.moi);
     o+=L.length?`<ol class="acr">${L.map(q=>`<li class="${q.moi?'me':''}"><strong>${q.rang}</strong><div><b>${acE(q.nom)}</b>${sub(q)}</div><span class="v">${val(q)}</span></li>`).join('')}</ol>`:'';
     if(acBt==='semaine'){if(d.moi)o+=`<h3 class="sec">Mon poisson de la semaine</h3><div class="acmy">${fi(d.moi.sp)}<div><b>${nm(d.moi.sp)}</b>${kg(d.moi.w)}, ${d.moi.cm} cm</div></div>`;
@@ -129,7 +127,6 @@ if(acP){
   document.addEventListener('visibilitychange',()=>{if(document.hidden)acPush()});
   acQT=setTimeout(acQSend,4000);addEventListener('online',()=>{acQW=0;acQSend()});
   setInterval(()=>{if(panelOpen&&tab==='rang'&&!document.hidden&&Date.now()-acBAt>20000)acDraw()},5000); // le classement reste à jour quand il est ouvert
-  {const a=adAct;adAct=(sub,id)=>{if(adOk())CPT.triche();return a(sub,id)}}
   document.addEventListener('change',async e=>{const id=e.target.dataset&&e.target.dataset.role;if(!id)return;const r=e.target.value;try{await acApi('admin/role',{id,role:r});acMsg='Rôle changé. La personne doit se reconnecter.';if(id===acJ.moi)location.reload()}catch(x){acMsg=x.message}CPT.reload()});
   // première connexion : une partie jouée sans compte dans ce navigateur peut être importée une fois
   setTimeout(()=>{let old=null;try{old=JSON.parse(localStorage.getItem(SAVE))}catch(e){}

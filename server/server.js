@@ -137,8 +137,7 @@ function jump(old, s, sec) {
   if (!old) return s.money > 5e6 || s.lv > 30;
   return s.money - old.money > 5e6 + 5e4 * Math.min(sec, 3600) || s.lv - old.lv > 6 + sec / 15;
 }
-const cheatOn = u => u.triche && u.triche >= (concours.d.sem ? concours.d.sem.deb : 0);
-function summary(u, s, triche) { const q = scores.d.u[u.id] || (scores.d.u[u.id] = { pr: {} }); q.argent = Math.round(s.money); q.lv = s.lv; q.esp = Object.keys(s.log).filter(k => F.has(k)).length; q.triche = !!triche; scores.soon(); }
+function summary(u, s) { const q = scores.d.u[u.id] || (scores.d.u[u.id] = { pr: {} }); q.argent = Math.round(s.money); q.lv = s.lv; q.esp = Object.keys(s.log).filter(k => F.has(k)).length; scores.soon(); }
 
 /* ---- concours de la semaine, du lundi 0 h au dimanche 23 h 59, heure de TZ ---- */
 const dtf = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
@@ -147,7 +146,7 @@ const offs = t => { const p = parts(t); return Date.UTC(p.year, p.month - 1, p.d
 const midnight = (y, m, d) => { const g = Date.UTC(y, m, d); let t = g - offs(g); t = g - offs(t); return t; };
 function weekOf(t) { const p = parts(t), wd = (new Date(Date.UTC(p.year, p.month - 1, p.day)).getUTCDay() + 6) % 7, a = midnight(p.year, p.month - 1, p.day - wd), b = midnight(p.year, p.month - 1, p.day - wd + 7), q = parts(a); return { id: `${q.year}-${String(q.month).padStart(2, '0')}-${String(q.day).padStart(2, '0')}`, deb: a, fin: b, e: {} }; }
 const better = (a, b) => b.w - a.w || a.at - b.at;           // le plus lourd gagne ; à poids égal, le premier arrivé
-const eligible = (id, sem) => { const u = users[id]; return u && !u.sus && !(u.triche && u.triche >= sem.deb); };
+const eligible = (id, sem) => { const u = users[id]; return u && !u.sus; };
 const rankWeek = sem => Object.entries(sem.e).filter(([id]) => eligible(id, sem)).map(([id, f]) => ({ id, ...f })).sort(better);
 // La clôture, l'historique, les prix et les trophées tiennent dans un seul fichier : une écriture, donc tout ou rien.
 function weekTick() {
@@ -217,7 +216,7 @@ function body(req, max) {
     req.on('error', no);
   });
 }
-const pub = u => ({ id: u.id, nom: u.nom, role: u.role, must: !!u.must, triche: !!u.triche });
+const pub = u => ({ id: u.id, nom: u.nom, role: u.role, must: !!u.must });
 const GENERIC = "Nom d'utilisateur ou mot de passe incorrect.";
 const err = (http, m, plus) => Object.assign(new Error(m), { http, m, plus });
 
@@ -299,37 +298,35 @@ async function api(p, M, req, send) {
       if (Buffer.byteLength(JSON.stringify(s)) > MAX_SAVE) throw err(413, 'Sauvegarde trop grosse');
       const sec = r.at ? (now() - r.at) / 1000 : 0, big = jump(r.data, s, sec), neuf = s.lv === 1 && s.money <= 60 && !Object.keys(s.log).length;
       if (big && u.role !== 'admin') { audit(u.nom, 'sauvegarde refusée', '', `${r.data ? r.data.money : 0} -> ${s.money}, niveau ${r.data ? r.data.lv : 1} -> ${s.lv}`); throw err(422, 'Progression impossible : sauvegarde refusée.', { refuse: 1 }); }
-      s.opt.adm = 0; const triche = !neuf && !!(r.triche || big || (u.role === 'admin' && cheatOn(u)));
-      const rec = { rev: r.rev + 1, at: now(), triche, prix: r.prix || [], data: s }; putSave(u.id, rec); summary(u, s, triche); return send(200, { rev: rec.rev });
+      s.opt.adm = 0;
+      const rec = { rev: r.rev + 1, at: now(), prix: r.prix || [], data: s }; putSave(u.id, rec); summary(u, s); return send(200, { rev: rec.rev });
     }
-    case 'POST triche': { const u = need(a, 'admin'); u.triche = now(); comptes.save(); const r = getSave(u.id); if (r.data && !r.triche) { r.triche = true; putSave(u.id, r); summary(u, r.data, true); } audit(u.nom, 'mode triche utilisé'); return send(200, { ok: true }); }
     case 'POST prise': {
       const u = need(a), b = await body(req, 1024), f = F.get(b.sp); weekTick();
-      if (b.adm || (u.role === 'admin' && cheatOn(u))) return send(200, { ok: true, compte: false });
       if (!f || !(inR(b.w, f.w[0] * .99, f.w[1] * 1.001) || legende(b.sp, b.w, b.place)) || !inR(b.cm, f.k * Math.cbrt(b.w) * .94 - 1, f.k * Math.cbrt(b.w) * 1.06 + 1) || !Object.hasOwn(PLACES, String(b.place)) || !f.pl.includes(b.place)) { audit(u.nom, 'prise refusée', String(b.sp).slice(0, 20), String(b.w).slice(0, 12) + ' ' + String(b.place).slice(0, 20)); throw err(422, 'Prise impossible'); }
       const t = now(), k = rate.get(u.id) || { n: 5, t }; k.n = Math.min(5, k.n + (t - k.t) / 5000); k.t = t; rate.set(u.id, k); if (k.n < 1) throw err(429, 'Trop de prises'); k.n--;
       const g = garder(u.id, f.id, Math.round(b.w * 1000) / 1000, Math.round(b.cm), t - (inR(b.age, 0, 7 * DAY) ? Math.floor(b.age) : 0)); if (g.sem) concours.save(); // age : prise renvoyée après une panne
       const l = rankWeek(concours.d.sem); return send(200, { ok: true, compte: true, record: g.rec, semaine: g.sem, rang: l.findIndex(x => x.id === u.id) + 1, total: l.length });
     }
     case 'GET classement': {
-      const u = need(a); weekTick(); const L = Object.entries(scores.d.u).filter(([id]) => users[id] && !users[id].sus).map(([id, q]) => ({ id, nom: users[id].nom, ...q })), H = L.filter(q => !q.triche && q.argent !== undefined), c = concours.d;
+      const u = need(a); weekTick(); const L = Object.entries(scores.d.u).filter(([id]) => users[id] && !users[id].sus).map(([id, q]) => ({ id, nom: users[id].nom, ...q })), H = L.filter(q => q.argent !== undefined), c = concours.d;
       const big = L.map(q => { const e = Object.entries(q.pr || {}).sort((x, y) => y[1][0] - x[1][0] || x[1][2] - y[1][2])[0]; return e && { id: q.id, nom: q.nom, sp: e[0], w: e[1][0], cm: e[1][1], at: e[1][2] }; }).filter(Boolean).sort(better);
       const esp = FISH.map(f => { let b = null; for (const q of L) { const v = q.pr && q.pr[f.id]; if (v && (!b || better({ w: v[0], at: v[2] }, b) < 0)) b = { sp: f.id, nom: q.nom, w: v[0], cm: v[1], at: v[2], ...(q.id === u.id ? { moi: 1 } : {}) }; } return b; }).filter(Boolean), sem = rankWeek(c.sem);
       return send(200, {
         argent: topN(H.slice().sort((x, y) => y.argent - x.argent), u.id, q => ({ nom: q.nom, v: q.argent })), niveau: topN(H.slice().sort((x, y) => y.lv - x.lv || y.argent - x.argent), u.id, q => ({ nom: q.nom, v: q.lv })), especes: topN(H.slice().sort((x, y) => y.esp - x.esp), u.id, q => ({ nom: q.nom, v: q.esp })),
-        gros: topN(big, u.id, q => ({ nom: q.nom, sp: q.sp, w: q.w, cm: q.cm })), parEspece: esp, semaine: { ...topN(sem, u.id, q => ({ nom: users[q.id].nom, sp: q.sp, w: q.w, cm: q.cm })), id: c.sem.id, reste: Math.max(0, c.sem.fin - now()), prix: reglages.d.prix, exclu: !!cheatOn(u) },
-        historique: c.hist.map(h => ({ id: h.id, g: h.g.map(({ u: _, ...g }) => g) })), trophees: c.tro[u.id] || [], boite: c.boite[u.id] || [], triche: !!(scores.d.u[u.id] || {}).triche
+        gros: topN(big, u.id, q => ({ nom: q.nom, sp: q.sp, w: q.w, cm: q.cm })), parEspece: esp, semaine: { ...topN(sem, u.id, q => ({ nom: users[q.id].nom, sp: q.sp, w: q.w, cm: q.cm })), id: c.sem.id, reste: Math.max(0, c.sem.fin - now()), prix: reglages.d.prix },
+        historique: c.hist.map(h => ({ id: h.id, g: h.g.map(({ u: _, ...g }) => g) })), trophees: c.tro[u.id] || [], boite: c.boite[u.id] || []
       });
     }
     case 'POST prix': { // l'identifiant du prix est noté dans la sauvegarde avant d'être retiré de la boîte : jamais crédité deux fois
       const u = need(a), b = await body(req, 1024), box = concours.d.boite[u.id] || [], x = box.find(q => q.id === b.id); if (!x) throw err(404, 'Ce prix a déjà été réclamé.');
       const r = getSave(u.id); if (!r.data) throw err(409, "Commence d'abord une partie."); if (b.rev !== r.rev) return send(409, { erreur: 'Ta partie a changé, réessaie.', rev: r.rev });
-      let argent = 0; r.prix = r.prix || []; if (!r.prix.includes(x.id)) { r.data.money = Math.min(1e12, Math.round(r.data.money + x.argent)); r.prix.push(x.id); r.rev++; delete r.adj; r.at = now(); putSave(u.id, r); summary(u, r.data, r.triche); argent = x.argent; }
+      let argent = 0; r.prix = r.prix || []; if (!r.prix.includes(x.id)) { r.data.money = Math.min(1e12, Math.round(r.data.money + x.argent)); r.prix.push(x.id); r.rev++; delete r.adj; r.at = now(); putSave(u.id, r); summary(u, r.data); argent = x.argent; }
       concours.d.boite[u.id] = box.filter(q => q.id !== x.id); if (!concours.d.boite[u.id].length) delete concours.d.boite[u.id]; concours.save(); audit(u.nom, 'prix réclamé', x.id, String(argent)); return send(200, { ok: true, argent, rev: r.rev, money: r.data.money });
     }
     /* ---- gestion ---- */
     case 'GET admin/joueurs': { const u = need(a, 'moderateur'), ad = u.role === 'admin', on = new Set([...wss.clients].map(w => w.uid));
-      return send(200, { moi: u.id, joueurs: Object.values(users).map(x => { const q = scores.d.u[x.id] || {}; return { id: x.id, nom: x.nom, role: x.role, sus: x.sus, cree: x.cree, vu: x.vu, enLigne: on.has(x.id), ...(ad ? { argent: q.argent ?? null, lv: q.lv ?? null, triche: !!q.triche } : {}) }; }).sort((x, y) => y.enLigne - x.enLigne || y.vu - x.vu), ...(ad ? { ins: reglages.d.ins, code: reglages.d.code, prix: reglages.d.prix } : {}) }); }
+      return send(200, { moi: u.id, joueurs: Object.values(users).map(x => { const q = scores.d.u[x.id] || {}; return { id: x.id, nom: x.nom, role: x.role, sus: x.sus, cree: x.cree, vu: x.vu, enLigne: on.has(x.id), ...(ad ? { argent: q.argent ?? null, lv: q.lv ?? null } : {}) }; }).sort((x, y) => y.enLigne - x.enLigne || y.vu - x.vu), ...(ad ? { ins: reglages.d.ins, code: reglages.d.code, prix: reglages.d.prix } : {}) }); }
     case 'GET admin/journal': { need(a, 'admin'); let l = []; try { l = fs.readFileSync(file('journal.log'), 'utf8').trim().split('\n').slice(-100).reverse().map(x => { try { return JSON.parse(x); } catch { return null; } }).filter(Boolean); } catch { } return send(200, { journal: l }); }
     case 'POST admin/expulser': case 'POST admin/suspendre': case 'POST admin/role': case 'POST admin/mot-de-passe': case 'POST admin/supprimer': {
       const what = p.slice(6), u = need(a, ['expulser', 'suspendre'].includes(what) ? 'moderateur' : 'admin'), b = await body(req, 4096), x = typeof b.id === 'string' && Object.hasOwn(users, b.id) ? users[b.id] : null;
@@ -354,8 +351,7 @@ async function api(p, M, req, send) {
       }
       if (!fait.length) return send(200, { ...partie(x), fait });
       if (!saveOk(r.data)) throw err(422, "Cette sauvegarde n'est pas valide.");
-      if (x === u && fait.some(q => q.n > 0)) { u.triche = now(); comptes.save(); r.triche = true; } // même règle que le mode admin du jeu : pas de classement
-      r.rev++; r.adj = [...(r.adj || []), { r: r.rev, ops: fait }].slice(-200); putSave(x.id, r); summary(x, r.data, r.triche);
+      r.rev++; r.adj = [...(r.adj || []), { r: r.rev, ops: fait }].slice(-200); putSave(x.id, r); summary(x, r.data);
       for (const q of fait) audit(u.nom, (q.k === 'argent' ? 'argent ' : 'objet ') + (q.n > 0 ? 'donné' : 'retiré'), x.nom, q.k === 'argent' ? `${Math.abs(q.n)} $ (${av} -> ${r.data.money})` : `${q.nom} x${Math.abs(q.n)}`);
       for (const w of wss.clients) if (w.uid === x.id) say(w, { t: 'ajust' });
       return send(200, { ...partie(x), fait });

@@ -130,6 +130,7 @@ function saveOk(s) {
   if (!inR(s.money, 0, 1e12) || !inR(s.lv, 1, 100) || !Number.isInteger(s.lv) || !inR(s.xp, 0, 1e9) || !inR(s.day, 1, 1e7) || !isObj(s.own) || !isObj(s.qty) || !isObj(s.log) || !isObj(s.opt) || !Array.isArray(s.cooler)) return false;
   for (const f of s.cooler) if (!isObj(f) || !F.has(f.sp) || !inR(f.w, 0, F.get(f.sp).w[1] * 1.25)) return false;
   for (const [k, g] of Object.entries(s.log)) if (F.has(k) && (!isObj(g) || !inR(g.max, 0, F.get(k).w[1] * 1.25) || !inR(g.n, 0, 1e7))) return false;
+  if (s.bonus !== undefined && (!isObj(s.bonus) || (s.bonus.chance !== undefined && !inR(s.bonus.chance, 0, 500)))) return false;
   return Object.values(s.qty).every(n => inR(n, -1, 1e6));
 }
 // Garde-fou contre les bonds évidents. Le jeu tourne chez le joueur : ça ne remplace pas un vrai serveur de jeu.
@@ -346,13 +347,13 @@ async function api(p, M, req, send) {
       const fait = [], av = r.data.money;
       for (const o of b.ops) {
         if (!isObj(o) || !Number.isInteger(o.n) || Math.abs(o.n) > AJUSTE.MAX) throw err(422, 'Quantité invalide');
-        const c = o.k === 'objet' ? OBJETS.get(o.t + ':' + o.id) : null; if (!c && o.k !== 'argent') throw err(422, 'Objet inconnu');
-        const q = c ? { k: 'objet', id: c.id, t: c.t, n: o.n, nom: c.n } : { k: 'argent', n: o.n }; q.n = AJUSTE.faire(r.data, q); if (q.n) fait.push(q);
+        const c = o.k === 'objet' ? OBJETS.get(o.t + ':' + o.id) : null; if (!c && o.k !== 'argent' && o.k !== 'chance') throw err(422, 'Objet inconnu');
+        const q = c ? { k: 'objet', id: c.id, t: c.t, n: o.n, nom: c.n } : o.k === 'chance' ? { k: 'chance', n: o.n, nom: 'Chance' } : { k: 'argent', n: o.n }; q.n = AJUSTE.faire(r.data, q); if (q.n) fait.push(q);
       }
       if (!fait.length) return send(200, { ...partie(x), fait });
       if (!saveOk(r.data)) throw err(422, "Cette sauvegarde n'est pas valide.");
       r.rev++; r.adj = [...(r.adj || []), { r: r.rev, ops: fait }].slice(-200); putSave(x.id, r); summary(x, r.data);
-      for (const q of fait) audit(u.nom, (q.k === 'argent' ? 'argent ' : 'objet ') + (q.n > 0 ? 'donné' : 'retiré'), x.nom, q.k === 'argent' ? `${Math.abs(q.n)} $ (${av} -> ${r.data.money})` : `${q.nom} x${Math.abs(q.n)}`);
+      for (const q of fait) audit(u.nom, (q.k === 'argent' ? 'argent ' : q.k === 'chance' ? 'chance ' : 'objet ') + (q.n > 0 ? 'donné' : 'retiré'), x.nom, q.k === 'argent' ? `${Math.abs(q.n)} $ (${av} -> ${r.data.money})` : q.k === 'chance' ? `${Math.abs(q.n)} % (total ${Math.round(+((r.data.bonus || {}).chance) || 0)} %)` : `${q.nom} x${Math.abs(q.n)}`);
       for (const w of wss.clients) if (w.uid === x.id) say(w, { t: 'ajust' });
       return send(200, { ...partie(x), fait });
     }
@@ -367,7 +368,7 @@ const rate = new Map();
 const joueur = id => { if (typeof id !== 'string' || !Object.hasOwn(users, id)) throw err(404, 'Compte introuvable'); return users[id]; };
 function partie(x) { // ce qu'un admin voit de la partie d'un joueur
   const r = getSave(x.id), d = r.data; if (!d) return { id: x.id, nom: x.nom, vide: true };
-  return { id: x.id, nom: x.nom, rev: r.rev, at: r.at, argent: d.money, lv: d.lv, objets: CATALOGUE.map(o => [o.t, o.id, AJUSTE.combien(d, o)]).filter(q => q[2]) };
+  return { id: x.id, nom: x.nom, rev: r.rev, at: r.at, argent: d.money, lv: d.lv, chance: Math.round(+((d.bonus || {}).chance) || 0), objets: CATALOGUE.map(o => [o.t, o.id, AJUSTE.combien(d, o)]).filter(q => q[2]) };
 }
 
 /* ---- tableaux de photos : un par carte et un au casino, communs à tous. Images dans photos/<id>.jpg, index dans photos.json ---- */

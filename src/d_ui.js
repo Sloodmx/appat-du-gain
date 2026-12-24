@@ -7,7 +7,7 @@ function adLogin(){const i=$('adpin'),v=i?i.value.trim():'';if(Date.now()<adWait
 const hasP=k=>!!(S.own.pall||S.own[P_OF[k]&&P_OF[k].id]||/*WE:permis*/weLic(k));
 const SAVE='appat-du-gain-1',MAXLV=50;
 const OPT0={fov:65,day:1,inv:0,lb:0,mini:1,mmp:0,mms:150,mmz:95,mmr:1,mk:1,goal:1,sway:1};
-const fresh=()=>({v:1,pv:1,money:60,xp:0,lv:1,rod:'r0',reel:'m0',line:'l0',lure:'ver',own:{r0:1,m0:1,l0:1,p0:1},qty:{ver:-1},sup:{},boat:null,riding:null,last:null,lastVeh:null,dock:0,place:'lac',day:1,hour:6.5,weather:'Ensoleillé',nextW:12,cooler:[],log:{},orders:[],oday:0,trophies:0,fav:[],opt:{sens:1,vol:.6,mus:.35,q:1,dif:1,adm:0,...OPT0}});
+const fresh=()=>({v:1,pv:1,bonus:{},money:60,xp:0,lv:1,rod:'r0',reel:'m0',line:'l0',lure:'ver',own:{r0:1,m0:1,l0:1,p0:1},qty:{ver:-1},sup:{},boat:null,riding:null,last:null,lastVeh:null,dock:0,place:'lac',day:1,hour:6.5,weather:'Ensoleillé',nextW:12,cooler:[],log:{},orders:[],oday:0,trophies:0,fav:[],opt:{sens:1,vol:.6,mus:.35,q:1,dif:1,adm:0,...OPT0}});
 let S=fresh();
 const byId=(arr,id)=>arr.find(o=>o.id===id);
 const num=(v,d,a=-1e9,b=1e9)=>{v=+v;return Number.isFinite(v)?Math.min(b,Math.max(a,v)):d};
@@ -37,6 +37,7 @@ function clean(o){
   s.pv=1;
   if(Array.isArray(o.orders))s.orders=o.orders.slice(0,3).filter(q=>q&&Object.hasOwn(F,q.sp)).map(q=>({sp:q.sp,min:num(q.min,1,0),n:Math.round(num(q.n,1,1,9)),pay:Math.round(num(q.pay,10,0)),xp:Math.round(num(q.xp,10,0)),done:q.done?1:0}));
   s.vus={lac:1};for(const k in obj(o.vus))if(Object.hasOwn(PLACES,k))s.vus[k]=1;if(!o.vus){for(const k in PLACES)if(!PLACES[k].lock&&FISH.some(f=>s.log[f.id]&&f.pl.length===1&&f.pl[0]===k))s.vus[k]=1}s.vus[s.place]=1;
+  {const b=obj(o.bonus),c=Math.round(num(b.chance,0,0,500));if(c)s.bonus.chance=c}
   for(const m of MODS)if(m.save){try{s[m.save]=m.clean(o[m.save])}catch(e){s[m.save]=m.clean(undefined)}}
   s.qt=qtClean(o.qt);s.ex=exClean(o.ex);if(o.cs&&typeof o.cs==='object')s.cs=typeof csClean==='function'?csClean(o.cs):undefined;
   s.oday=Math.round(num(o.oday,0));s.trophies=Math.round(num(o.trophies,0,0));

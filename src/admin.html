@@ -58,6 +58,12 @@ section{margin-top:28px}h3{font-size:28px;margin-bottom:12px}
         <form id="argent" class="ligne" novalidate><label>Montant, en $<input id="montant" type="number" inputmode="numeric" min="1" max="1000000000" step="1"></label>
         <button type="submit" class="go" data-sens="1">Donner</button><button type="submit" class="ote" data-sens="-1">Retirer</button><button type="submit" data-sens="0">Mettre à ce montant</button></form>
       </section>
+      <section><h3>Chance</h3>
+        <p id="chance-actuelle" style="color:var(--mute);margin-bottom:10px"></p>
+        <form id="chance" class="ligne" novalidate><label>Bonus, en %<input id="chance-val" type="number" inputmode="numeric" min="1" max="500" step="1"></label>
+        <button type="submit" class="go" data-sens="1">Donner</button><button type="submit" class="ote" data-sens="-1">Retirer</button><button type="submit" data-sens="0">Mettre à ce bonus</button></form>
+        <p style="color:var(--mute);margin-top:8px">Plus de chance : plus de poissons rares et de plus gros poissons, comme le Médaillon du Vieux Maître (+25 %), en plus fort et cumulable. Maximum 500 %.</p>
+      </section>
       <section><h3>Objets</h3>
         <div class="filtres"><div class="seg"><button id="a-lui" aria-pressed="true">Ce qu'il a</button><button id="tout" aria-pressed="false">Tous les objets</button></div>
         <input id="quoi" type="search" placeholder="Chercher un objet" aria-label="Chercher un objet" autocomplete="off"><select id="genre" aria-label="Catégorie"></select></div>

@@ -92,7 +92,7 @@ function quickBack(){if(phIn('alt'))return;
   else if(FS.st==='fight'){if(clock<(FS.cutT||0)){FS.cutT=0;sfx('snap');recall('Tu as lâché le poisson.')}else{FS.cutT=clock+2.5;toast((PAD.on?PAD.hint('back'):'Clic droit')+' encore une fois pour lâcher le poisson',2300)}}}
 function release(){act=false;{const t=TOOL.get();if(t){if(t.m.release)modTry(t.m,'release',[t.id]);return}}if(FS.st==='charge')cast()}
 function cast(){
-  const g=gear(),pw=FS.pw,d=Math.max(3,pw*g.rod.cast*(g.lure.m==='flotteur'?.8:g.lure.id==='mouche'?.7:1)),p=W.cam.position,dx=-Math.sin(pl.yaw),dz=-Math.cos(pl.yaw);
+  const g=gear(),pw=FS.pw,min=(S.boat||G.ride)?20:3,d=Math.max(min,pw*g.rod.cast*(g.lure.m==='flotteur'?.8:g.lure.id==='mouche'?.7:1)),p=W.cam.position,dx=-Math.sin(pl.yaw),dz=-Math.cos(pl.yaw);
   FS.st='fly';FS.t=0;FS.from=tip.clone();FS.tx=p.x+dx*d+rnd(-.02,.02)*d;FS.tz=p.z+dz*d+rnd(-.02,.02)*d;FS.dur=.5+d/36;FS.arc=1+d*.2;sfx('cast')
 }
 function recall(m){/*GL:recall*/FS.hole=null;FS.gy=0;FS.rapid=false;FS.cutT=0;FS.need=null;if(IN.on)inLeave();FS.st='idle';FS.ph=null;FS.fish=null;FS.bite=null;FS.ten=0;FS.strain=0;rlV=0;setReelSound(0);if(fishM){disposeFish(fishM);fishM=null}if(m)toast(m,2600);

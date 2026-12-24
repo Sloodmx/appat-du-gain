@@ -6,7 +6,7 @@ let adTry=0,adWait=0,adErr='';
 function adLogin(){const i=$('adpin'),v=i?i.value.trim():'';if(Date.now()<adWait)adErr=`Trop d'essais. Attends ${Math.ceil((adWait-Date.now())/1000)} secondes.`;else if(!/^\d{5}$/.test(v))adErr='Le code a 5 chiffres.';else if(adHash(v)===ADH){S.opt.adm=ADH;adTry=0;adErr='';tab='admin';setTimeout(()=>{$('pbody').scrollTop=0},0)}else{adErr='Mauvais code.';if(++adTry>=5){adTry=0;adWait=Date.now()+30000;adErr="Trop d'essais. Attends 30 secondes."}}}
 const hasP=k=>!!(S.own.pall||S.own[P_OF[k]&&P_OF[k].id]||/*WE:permis*/weLic(k));
 const SAVE='appat-du-gain-1',MAXLV=50;
-const OPT0={fov:65,day:1,inv:0,lb:0,mini:1,mmp:0,mms:150,mmz:95,mmr:1,mk:1,goal:1,sway:1};
+const OPT0={fov:65,day:1,inv:0,lb:0,mini:1,mmp:0,mms:150,mmz:95,mmr:1,mk:1,goal:1,sway:1,evt:1};
 const fresh=()=>({v:1,pv:1,money:60,xp:0,lv:1,rod:'r0',reel:'m0',line:'l0',lure:'ver',own:{r0:1,m0:1,l0:1,p0:1},qty:{ver:-1},sup:{},boat:null,riding:null,last:null,lastVeh:null,dock:0,place:'lac',day:1,hour:6.5,weather:'Ensoleillé',nextW:12,cooler:[],log:{},orders:[],oday:0,trophies:0,fav:[],opt:{sens:1,vol:.6,mus:.35,q:1,dif:1,adm:0,...OPT0}});
 let S=fresh();
 const byId=(arr,id)=>arr.find(o=>o.id===id);
@@ -40,7 +40,7 @@ function clean(o){
   for(const m of MODS)if(m.save){try{s[m.save]=m.clean(o[m.save])}catch(e){s[m.save]=m.clean(undefined)}}
   s.qt=qtClean(o.qt);s.ex=exClean(o.ex);if(o.cs&&typeof o.cs==='object')s.cs=typeof csClean==='function'?csClean(o.cs):undefined;
   s.oday=Math.round(num(o.oday,0));s.trophies=Math.round(num(o.trophies,0,0));
-  const p=obj(o.opt);s.opt={sens:num(p.sens,1,.1,3),vol:num(p.vol,.6,0,1),q:Math.round(num(p.q,1,0,2)),mus:num(p.mus,.35,0,1),dif:[0,1,2].includes(p.dif)?p.dif:1,adm:p.adm===ADH?ADH:0,keys:bindClean(p.keys),fov:Math.round(num(p.fov,65,50,95)),day:[0,1,2].includes(p.day)?p.day:1,inv:p.inv===1?1:0,lb:p.lb===1?1:0,mini:p.mini===0?0:1,mmp:[0,1,2,3].includes(p.mmp)?p.mmp:0,mms:Math.round(num(p.mms,150,100,320)),mmz:Math.round(num(p.mmz,95,50,300)),mmr:p.mmr===0?0:1,mk:p.mk===0?0:1,goal:p.goal===0?0:1,sway:p.sway===0?0:1};
+  const p=obj(o.opt);s.opt={sens:num(p.sens,1,.1,3),vol:num(p.vol,.6,0,1),q:Math.round(num(p.q,1,0,2)),mus:num(p.mus,.35,0,1),dif:[0,1,2].includes(p.dif)?p.dif:1,adm:p.adm===ADH?ADH:0,keys:bindClean(p.keys),fov:Math.round(num(p.fov,65,50,95)),day:[0,1,2].includes(p.day)?p.day:1,inv:p.inv===1?1:0,lb:p.lb===1?1:0,mini:p.mini===0?0:1,mmp:[0,1,2,3].includes(p.mmp)?p.mmp:0,mms:Math.round(num(p.mms,150,100,320)),mmz:Math.round(num(p.mmz,95,50,300)),mmr:p.mmr===0?0:1,mk:p.mk===0?0:1,goal:p.goal===0?0:1,sway:p.sway===0?0:1,evt:p.evt===0?0:1};
   return s;
 }
 function modFresh(){for(const m of MODS)if(m.save&&S[m.save]===undefined)S[m.save]=m.clean(undefined)}
@@ -345,7 +345,7 @@ function vSet(){
   ${sg('day','Vitesse du temps',[['0','Lente'],['1','Normale'],['2','Rapide']])}<p style="margin:-6px 0 14px">Avec des amis, c'est l'heure de l'hôte qui compte.</p>
   ${sg('lb','Unités de poids',[['0','Kilos'],['1','Livres']])}
   <h3 class="sec">Affichage</h3>${rng('ofov','Champ de vision',50,95,1,S.opt.fov).replace(/>[^<]*<\/output>/,'>'+S.opt.fov+'°</output>')}
-  <div class="grid" style="margin-bottom:6px">${sg('mk','Repère de ferrage',ON)}${sg('goal','Objectif en cours',ON)}${sg('sway','Balancement de la caméra',ON)}${sg('inv','Inverser le haut et le bas',ON)}</div>
+  <div class="grid" style="margin-bottom:6px">${sg('mk','Repère de ferrage',ON)}${sg('goal','Objectif en cours',ON)}${sg('sway','Balancement de la caméra',ON)}${sg('inv','Inverser le haut et le bas',ON)}${sg('evt','Événements spéciaux',ON)}</div>
   <h3 class="sec">Mini-carte</h3>${sg('mini','Afficher la mini-carte',ON)}${sg('mmp','Position',[['0','En bas à gauche'],['1','En haut à gauche'],['2','En haut à droite'],['3','En bas à droite']])}${sg('mmr','La carte tourne avec toi',ON)}
   ${rng('omms','Taille',100,320,10,S.opt.mms).replace(/>[^<]*<\/output>/,'>'+S.opt.mms+' px</output>')}${rng('ommz','Distance montrée',50,300,10,S.opt.mmz).replace(/>[^<]*<\/output>/,'>'+S.opt.mmz+' m</output>')}
   <p style="font-weight:600;margin-bottom:4px${self.PECHE_SRV?';display:none':''}">Mode admin</p><div class="row" style="margin-bottom:14px${self.PECHE_SRV?';display:none':''}">${adOk()?btn('admon','','Verrouiller le mode admin'):`<input id="adpin" type="password" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="Code à 5 chiffres" aria-label="Code admin à 5 chiffres" style="font:600 16px Barlow,sans-serif;width:170px;min-height:44px;border:1px solid var(--line);border-radius:6px;padding:6px 10px;color:var(--ink);background:#fff">${btn('admon','','Déverrouiller')}`}</div>${adErr?`<p role="status" class="dn" style="margin-bottom:14px">${adErr}</p>`:''}

@@ -212,8 +212,8 @@ function fightTick(dt){/*GL:combat*/if(FS.hole){glFight(dt);return}
   FS.x=nx;FS.z=nz;k.hx=lerp(k.hx,(nx-ox)/dt,.1);k.hz=lerp(k.hz,(nz-oz)/dt,.1);
   const wd=-height(FS.x,FS.z),ty=d<9||k.st<.25?-.12:-Math.min(wd-.3,.5+d*.05+k.st*1.5);FS.y=k.jy>0?k.jy:lerp(Math.min(FS.y,-.05),ty,Math.min(1,dt*1.5));
   if(Math.random()<dt*(FS.y>-.5?5:1.5)){ring(FS.x,FS.z,.5+sz*.2);if(FS.y>-.4&&Math.random()<.4)splash(FS.x,FS.z,.3+sz*.12)}
-  // l'embarcation est tirée : un poisson qui tire remorque le bateau, moins vite un gros bateau qu'une petite embarcation
-  if(S.boat){const b=boat(),q=FS.ten*2.2/Math.sqrt(b.mass)*dt;bt.px=(bt.px||0)+dx*q;bt.pz=(bt.pz||0)+dz*q}
+  // l'embarcation est tirée : seulement quand le poisson est loin (la ligne s'allonge), de 20 m à 40 m
+  if(S.boat){const b=boat(),far=clamp((d-20)/20,0,1);if(far>0){const q=FS.ten*2.2/Math.sqrt(b.mass)*dt*far;bt.px=(bt.px||0)+dx*q;bt.pz=(bt.pz||0)+dz*q}}
   showFight();
   // forcer pendant une course déchire la prise ; un court délai laisse le temps de réagir
   if(k.mode==='run'){FS.runT+=dt;if(FS.runT>.45&&(act||FS.heave>.35))FS.tear+=dt*dif().tear*(act&&FS.heave>.35?1.6:1)}else{FS.runT=0;FS.tear=Math.max(0,FS.tear-dt*.035)}

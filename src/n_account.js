@@ -14,10 +14,25 @@ async function acPush(){
   clearTimeout(acT);acT=0;if(acStop||acBusy||!acDirty)return;acBusy=true;acDirty=false;
   try{const r=await acApi('sauvegarde',`{"rev":${acRev},"data":${acJson()}}`,{m:'PUT'});acRev=r.rev;acLocal()}
   catch(e){acDirty=true;
-    if(e.http===409)acOver('Ta partie a été sauvegardée ailleurs','Une autre fenêtre ou un autre appareil a une version plus récente. Recharge pour la reprendre.');
+    if(e.http===409&&e.j.adj){acAjust(e.j.adj);acRev=e.j.rev;acLocal();acT=setTimeout(acPush,60)}
+    else if(e.http===409)acOver('Ta partie a été sauvegardée ailleurs','Une autre fenêtre ou un autre appareil a une version plus récente. Recharge pour la reprendre.');
     else if(e.http===422||e.http===413){acDirty=false;try{localStorage.removeItem(acKey)}catch(x){}acOver('Sauvegarde refusée',e.message+' Recharge pour reprendre la dernière partie acceptée.')}
     else if(!acStop)acT=setTimeout(acPush,15000)}
   finally{acBusy=false;if(acDirty&&!acT&&!acStop)acT=setTimeout(acPush,8000)}}
+/* un admin a donné ou retiré quelque chose : on l'applique à la partie en cours, sans perdre ce qui n'est pas encore sauvegardé */
+function acAjust(l){
+  const nom=[];
+  for(const o of l){
+    if(o.k==='objet'&&o.n<0){const n=AJUSTE.combien(S,o)+o.n;
+      if(n<=0&&(S.boat===o.id&&!G.guestBoat||S.riding===o.id)){recall();S.boat=S.riding=null;toDock()}
+      if(n<=0&&[S.rod,S.reel,S.line,S.lure].includes(o.id)&&FS.st!=='idle')recall();
+      if(o.t==='c')for(const q of ST.list.filter(q=>q.rod===o.id).slice(Math.max(0,n)))stRemove(q)}
+    const d=AJUSTE.faire(S,o);if(!d)continue;
+    if(o.k==='argent'){nom.push((d>0?'+':'−')+fmt(Math.abs(d)));continue}
+    if(d<0&&o.t==='u'&&!S.own[o.id])G.sold(o.id);if(o.t==='a')skMine();
+    nom.push((d>0?'+':'−')+(Math.abs(d)>1?Math.abs(d)+' ':'')+(o.nom||o.id))}
+  refreshGear();hud();hotbar();if(panelOpen)renderPanel(1);
+  if(nom.length)toast('Un admin a changé ta partie : '+nom.slice(0,4).join(', ')+(nom.length>4?'…':''),5000)}
 async function acFlush(){for(let i=0;i<40&&acBusy;i++)await new Promise(r=>setTimeout(r,100));if(acDirty)await acPush();if(acDirty||acStop)throw new Error("Ta partie n'a pas pu être sauvegardée. Réessaie dans un instant.")}
 function acSave(){if(acStop)return;acDirty=true;acLocal();if(!acT&&!acBusy)acT=setTimeout(acPush,6000)}
 function acOver(t,p,b='Recharger',go=()=>location.reload()){if(acStop)return;acStop=true;clearTimeout(acT);const d=acDlg(t,p,[[b,go,1]]);return d}
@@ -49,7 +64,7 @@ const acTro=l=>l.length?`<div class="act">${l.map(q=>`<span><i style="background
 const CPT={on:!!acP,me:acP?acP.moi:null,
   save:acSave,flush:acFlush,
   initial(){ // partie à charger au démarrage
-    if(!acP)return null;try{const l=JSON.parse(localStorage.getItem(acKey));if(l&&l.dirty&&l.rev===acP.rev&&l.data){acDirty=true;acT=setTimeout(acPush,3000);return l.data}}catch(e){}return acP.data},
+    if(!acP)return null;try{const l=JSON.parse(localStorage.getItem(acKey));const A=l&&l.dirty&&l.data&&AJUSTE.suite(acP.adj,l.rev,acP.rev);if(A){for(const o of A)AJUSTE.faire(l.data,o);l.rev=acP.rev}if(l&&l.dirty&&l.rev===acP.rev&&l.data){acDirty=true;acT=setTimeout(acPush,3000);return l.data}}catch(e){}return acP.data},
   // appelé par le jeu à chaque prise réelle ; adm=1 si le mode admin a fourni le poisson
   prise(f,adm){if(!acP||acStop||!f||f.ill)return;acQAdd({sp:f.sp,w:f.w,cm:f.cm,place:f.o||S.place,t:Date.now(),...(adm?{adm:1}:{})})},
   triche(){if(!acP||acP.moi.role!=='admin'||acCheat)return;acCheat=true;acApi('triche',{}).catch(()=>{acCheat=false})},
@@ -65,7 +80,7 @@ const CPT={on:!!acP,me:acP?acP.moi:null,
   adminView(){
     const m=acP&&acP.moi;if(!m||m.role==='joueur')return '';const ad=m.role==='admin';
     if(!acJ){acJ={joueurs:[]};CPT.reload()}
-    return `<h3 class="sec">Joueurs</h3><div class="act2">${acJ.joueurs.map(q=>{const me=q.id===acJ.moi,can=!me&&(ad||q.role==='joueur');
+    return `<h3 class="sec">Joueurs</h3>${ad?'<p style="margin-bottom:12px"><a href="/admin" target="_blank" rel="noopener" style="display:inline-block;padding:12px 0;font-weight:700;color:inherit">Donner ou retirer de l\'argent et des objets</a></p>':''}<div class="act2">${acJ.joueurs.map(q=>{const me=q.id===acJ.moi,can=!me&&(ad||q.role==='joueur');
       return `<div class="acu"><div><b>${acE(q.nom)}</b><span>${acROLE[q.role]||''}${q.sus?', suspendu':q.enLigne?', en ligne':', vu '+acE(acDate(q.vu))}${ad&&q.lv!==null?`<br>Niveau ${+q.lv}, ${fmt(+q.argent)}${q.triche?', mode admin utilisé':''}`:''}</span></div>
       <div class="row">${ad?`<select class="aci" data-role="${acE(q.id)}" aria-label="Rôle de ${acE(q.nom)}">${Object.entries(acROLE).map(([k,n])=>`<option value="${k}"${k===q.role?' selected':''}>${n}</option>`).join('')}</select>`:''}${can?`${acBtn('kick',q.id,'Expulser',0,!q.enLigne)}${q.sus?acBtn('unsus',q.id,'Réactiver'):acSure('sus',q.id,'Suspendre','Confirmer : suspendre')}${ad?acSure('reset',q.id,'Nouveau mot de passe','Confirmer : réinitialiser')+acSure('del',q.id,'Supprimer','Confirmer : tout effacer'):''}`:''}</div></div>`}).join('')||'<p>Chargement…</p>'}</div>
     ${ad&&acJ.ins?`<h3 class="sec">Inscriptions</h3><div class="acf"><label for="acins">Qui peut créer un compte<select id="acins" class="aci">${[['ouvertes','Tout le monde'],['code','Avec un code'],['fermees','Personne']].map(([k,n])=>`<option value="${k}"${k===acJ.ins?' selected':''}>${n}</option>`).join('')}</select></label>${acIn('accode',"Code d'inscription",`value="${acE(acJ.code)}" maxlength="64" autocomplete="off"`)}</div>${acBtn('ins','','Enregistrer')}
@@ -108,7 +123,7 @@ const CPT={on:!!acP,me:acP?acP.moi:null,
     }catch(e){say(e.message)}},
 };
 if(acP){
-  ntCfg.n=acP.moi.nom;self.PECHE_FIN=acEnd;
+  ntCfg.n=acP.moi.nom;self.PECHE_FIN=acEnd;self.PECHE_AJUST=()=>{if(!acStop){acDirty=true;acPush()}}; // l'envoi revient avec les ajustements à appliquer
   TITLES.compte='Mon compte';TNAME.compte='Compte';
   addEventListener('pagehide',()=>{if(acStop||!acDirty)return;acLocal();const b=`{"rev":${acRev},"data":${acJson()}}`;if(b.length<60000)try{fetch('/api/sauvegarde',{method:'PUT',headers:{'content-type':'application/json'},body:b,keepalive:true})}catch(e){}});
   document.addEventListener('visibilitychange',()=>{if(document.hidden)acPush()});

@@ -2,7 +2,7 @@ FROM --platform=$BUILDPLATFORM node:22-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
-COPY build.js ./
+COPY build.js catalogue.js ./
 COPY src ./src
 RUN node build.js && npm prune --omit=dev --no-audit --no-fund
 

@@ -107,6 +107,9 @@ const F = new Map(FISH.map(f => [f.id, f]));
 const EXG = lit('EXG', '}') || {};                            // poisson légendaire de chaque lieu : plus lourd que le maximum de son espèce
 const legende = (sp, w, place) => { const g = Object.hasOwn(EXG, String(place)) ? EXG[place] : null; return !!g && g.sp === sp && g.w === w; };
 
+/* ---- objets et ajustements : produits par build.js à partir du jeu ---- */
+const AJUSTE = require(path.join(PUB, 'ajuste.js')), CATALOGUE = JSON.parse(fs.readFileSync(path.join(PUB, 'catalogue.json'), 'utf8')), OBJETS = new Map(CATALOGUE.map(o => [o.t + ':' + o.id, o]));
+
 /* ---- sauvegardes ---- */
 const savF = id => path.join(DATA, 'saves', id + '.json'), savB = id => path.join(DATA, 'saves', id + '.bak.json');
 const getSave = id => { const r = readJson(savF(id), savB(id)); return r && Number.isInteger(r.rev) && r.data ? r : { rev: 0, at: 0, data: null, prix: [] }; };
@@ -189,7 +192,7 @@ if (index === HTML) { console.error('public/index.html ne charge pas reseau.js')
 const files = new Map();
 for (const f of fs.readdirSync(PUB)) { const t = TYPES[path.extname(f)]; if (!t) continue; const body = f === 'index.html' ? Buffer.from(index) : fs.readFileSync(path.join(PUB, f)); files.set('/' + f, { body, gz: zlib.gzipSync(body), type: t }); }
 const inline = [...index.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => `'sha256-${crypto.createHash('sha256').update(m[1]).digest('base64')}'`).join(' ');
-const OPEN = new Set(['/connexion.html', '/connexion.js']);
+const OPEN = new Set(['/connexion.html', '/connexion.js']), ADMIN = new Set(['/admin.html', '/admin.js']);
 function heads(req) {
   const h = /^[\w.:[\]-]{1,255}$/.test(req.headers.host || '') ? req.headers.host : '';
   return {
@@ -231,14 +234,16 @@ const server = http.createServer(async (req, res) => {
     const static_ = f => { const gz = /\bgzip\b/.test(req.headers['accept-encoding'] || ''), b = gz ? f.gz : f.body; res.writeHead(200, { ...heads(req), 'content-type': f.type, 'content-length': b.length, 'cache-control': 'private, no-cache', vary: 'accept-encoding', ...(gz ? { 'content-encoding': 'gzip' } : {}), ...(a && a.s.renew ? { 'set-cookie': cookie(req, a.t, SESSION / 1000) } : {}) }); if (a) delete a.s.renew; res.end(M === 'HEAD' ? undefined : b); };
     if (p === '/connexion') return a && !a.u.must ? go('/') : static_(files.get('/connexion.html'));
     if (p === '/' || p === '/index.html') return a && !a.u.must ? static_(files.get('/index.html')) : go('/connexion');
+    if (p === '/admin') return !a || a.u.must ? go('/connexion') : a.u.role === 'admin' ? static_(files.get('/admin.html')) : go('/');
     if (p === '/session.js') {
       if (!a || a.u.must) return send(401, { erreur: 'Connexion requise' });
-      const r = getSave(a.u.id), o = { moi: pub(a.u), rev: r.rev, data: r.data, prix: concours.d.boite[a.u.id] || [] };
+      const r = getSave(a.u.id), o = { moi: pub(a.u), rev: r.rev, adj: r.adj || [], data: r.data, prix: concours.d.boite[a.u.id] || [] };
       const b = Buffer.from('self.PECHE_SRV=' + JSON.stringify(o).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029') + ';');
       res.writeHead(200, { ...heads(req), 'content-type': TYPES['.js'], 'content-length': b.length, 'cache-control': 'no-store' }); return res.end(b);
     }
     const f = files.get(p); if (!f) return send(404, { erreur: 'Introuvable' });
     if (!OPEN.has(p) && (!a || a.u.must)) return send(401, { erreur: 'Connexion requise' });
+    if (ADMIN.has(p) && a.u.role !== 'admin') return send(403, { erreur: "Tu n'as pas la permission" });
     static_(f);
   } catch (e) {
     if (!e.http) console.error('erreur', req.method, req.url.split('?')[0], e.message);
@@ -253,6 +258,7 @@ const topN = (l, id, f) => { const t = l.map((x, i) => ({ rang: i + 1, ...f(x), 
 async function api(p, M, req, send) {
   const wr = M !== 'GET' && M !== 'HEAD'; if (wr && !sameOrigin(req)) throw err(403, 'Origine refusée');
   const ip = ipOf(req), a = auth(req), R = M + ' ' + p;
+  if (M === 'GET' && p.startsWith('admin/partie/')) { need(a, 'admin'); return send(200, partie(joueur(p.slice(13)))); }
   switch (R) {
     case 'GET etat': return send(200, { inscriptions: reglages.d.ins, must: !!(a && a.u.must) });
     case 'GET moi': if (!a) throw err(401, 'Connexion requise'); return send(200, { ...pub(a.u), sessions: Object.entries(sessions.d.s).filter(([, s]) => s.u === a.u.id).map(([h, s]) => ({ ici: h === a.h, cree: s.c, vu: s.v, appareil: s.a })), trophees: concours.d.tro[a.u.id] || [] });
@@ -288,7 +294,7 @@ async function api(p, M, req, send) {
     case 'GET sauvegarde': { const u = need(a), r = getSave(u.id); return send(200, { rev: r.rev, data: r.data }); }
     case 'PUT sauvegarde': case 'POST sauvegarde': {
       const u = need(a), b = await body(req, MAX_SAVE + 512), r = getSave(u.id);
-      if (!Number.isInteger(b.rev) || b.rev !== r.rev) return send(409, { erreur: 'Ta partie a été sauvegardée ailleurs.', rev: r.rev });
+      if (!Number.isInteger(b.rev) || b.rev !== r.rev) { const adj = Number.isInteger(b.rev) && AJUSTE.suite(r.adj, b.rev, r.rev); return send(409, { erreur: 'Ta partie a été sauvegardée ailleurs.', rev: r.rev, ...(adj ? { adj } : {}) }); }
       const s = b.data; if (!saveOk(s)) throw err(422, "Cette sauvegarde n'est pas valide.");
       if (Buffer.byteLength(JSON.stringify(s)) > MAX_SAVE) throw err(413, 'Sauvegarde trop grosse');
       const sec = r.at ? (now() - r.at) / 1000 : 0, big = jump(r.data, s, sec), neuf = s.lv === 1 && s.money <= 60 && !Object.keys(s.log).length;
@@ -318,7 +324,7 @@ async function api(p, M, req, send) {
     case 'POST prix': { // l'identifiant du prix est noté dans la sauvegarde avant d'être retiré de la boîte : jamais crédité deux fois
       const u = need(a), b = await body(req, 1024), box = concours.d.boite[u.id] || [], x = box.find(q => q.id === b.id); if (!x) throw err(404, 'Ce prix a déjà été réclamé.');
       const r = getSave(u.id); if (!r.data) throw err(409, "Commence d'abord une partie."); if (b.rev !== r.rev) return send(409, { erreur: 'Ta partie a changé, réessaie.', rev: r.rev });
-      let argent = 0; r.prix = r.prix || []; if (!r.prix.includes(x.id)) { r.data.money = Math.min(1e12, Math.round(r.data.money + x.argent)); r.prix.push(x.id); r.rev++; r.at = now(); putSave(u.id, r); summary(u, r.data, r.triche); argent = x.argent; }
+      let argent = 0; r.prix = r.prix || []; if (!r.prix.includes(x.id)) { r.data.money = Math.min(1e12, Math.round(r.data.money + x.argent)); r.prix.push(x.id); r.rev++; delete r.adj; r.at = now(); putSave(u.id, r); summary(u, r.data, r.triche); argent = x.argent; }
       concours.d.boite[u.id] = box.filter(q => q.id !== x.id); if (!concours.d.boite[u.id].length) delete concours.d.boite[u.id]; concours.save(); audit(u.nom, 'prix réclamé', x.id, String(argent)); return send(200, { ok: true, argent, rev: r.rev, money: r.data.money });
     }
     /* ---- gestion ---- */
@@ -336,6 +342,24 @@ async function api(p, M, req, send) {
       else { if (last) throw err(422, 'Impossible : c\'est le dernier admin.'); revoke(x.id); drop(x.id, 4003); delete users[x.id]; byKey.delete(x.key); comptes.save(); delete scores.d.u[x.id]; scores.save(); for (const k of ['boite', 'tro']) delete concours.d[k][x.id]; delete concours.d.sem.e[x.id]; concours.save(); for (const f of [savF(x.id), savB(x.id)]) fs.rmSync(f, { force: true }); }
       audit(u.nom, what, x.nom); return send(200, { ok: true });
     }
+    case 'GET admin/catalogue': need(a, 'admin'); return send(200, { objets: CATALOGUE, fixes: AJUSTE.FIXES });
+    case 'POST admin/ajuster': {
+      const u = need(a, 'admin'), b = await body(req, 8192), x = joueur(b.id), r = getSave(x.id); if (!r.data) throw err(409, `${x.nom} n'a pas encore commencé de partie.`);
+      if (!Array.isArray(b.ops) || !b.ops.length || b.ops.length > 50) throw err(422, 'Rien à changer');
+      const fait = [], av = r.data.money;
+      for (const o of b.ops) {
+        if (!isObj(o) || !Number.isInteger(o.n) || Math.abs(o.n) > AJUSTE.MAX) throw err(422, 'Quantité invalide');
+        const c = o.k === 'objet' ? OBJETS.get(o.t + ':' + o.id) : null; if (!c && o.k !== 'argent') throw err(422, 'Objet inconnu');
+        const q = c ? { k: 'objet', id: c.id, t: c.t, n: o.n, nom: c.n } : { k: 'argent', n: o.n }; q.n = AJUSTE.faire(r.data, q); if (q.n) fait.push(q);
+      }
+      if (!fait.length) return send(200, { ...partie(x), fait });
+      if (!saveOk(r.data)) throw err(422, "Cette sauvegarde n'est pas valide.");
+      if (x === u && fait.some(q => q.n > 0)) { u.triche = now(); comptes.save(); r.triche = true; } // même règle que le mode admin du jeu : pas de classement
+      r.rev++; r.adj = [...(r.adj || []), { r: r.rev, ops: fait }].slice(-200); putSave(x.id, r); summary(x, r.data, r.triche);
+      for (const q of fait) audit(u.nom, (q.k === 'argent' ? 'argent ' : 'objet ') + (q.n > 0 ? 'donné' : 'retiré'), x.nom, q.k === 'argent' ? `${Math.abs(q.n)} $ (${av} -> ${r.data.money})` : `${q.nom} x${Math.abs(q.n)}`);
+      for (const w of wss.clients) if (w.uid === x.id) say(w, { t: 'ajust' });
+      return send(200, { ...partie(x), fait });
+    }
     case 'POST admin/reglages': { const u = need(a, 'admin'), b = await body(req, 4096), d = reglages.d;
       if (b.ins !== undefined) { if (!INS.includes(b.ins)) throw err(422, 'Réglage inconnu'); const code = b.code === undefined ? d.code : String(b.code).trim(); if (b.ins === 'code' && (code.length < 4 || code.length > 64)) throw err(422, "Le code d'inscription doit avoir de 4 à 64 caractères."); d.ins = b.ins; d.code = code; }
       if (b.prix !== undefined) { if (!Array.isArray(b.prix) || b.prix.length !== 3 || !b.prix.every(n => Number.isInteger(n) && n >= 0 && n <= 1e7)) throw err(422, 'Les prix doivent être entre 0 et 10 000 000 $.'); d.prix = b.prix; }
@@ -344,6 +368,11 @@ async function api(p, M, req, send) {
   throw err(404, 'Introuvable');
 }
 const rate = new Map();
+const joueur = id => { if (typeof id !== 'string' || !Object.hasOwn(users, id)) throw err(404, 'Compte introuvable'); return users[id]; };
+function partie(x) { // ce qu'un admin voit de la partie d'un joueur
+  const r = getSave(x.id), d = r.data; if (!d) return { id: x.id, nom: x.nom, vide: true };
+  return { id: x.id, nom: x.nom, rev: r.rev, at: r.at, argent: d.money, lv: d.lv, objets: CATALOGUE.map(o => [o.t, o.id, AJUSTE.combien(d, o)]).filter(q => q[2]) };
+}
 
 /* ---- tableaux de photos : un par carte et un au casino, communs à tous. Images dans photos/<id>.jpg, index dans photos.json ---- */
 const PH = { max: 90 * 1024, places: 12, parTableau: 3, total: 20, duree: 60 * DAY }, phDir = path.join(DATA, 'photos');

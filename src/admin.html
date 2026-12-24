@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="fr-CA">
+<head>
+<meta charset="utf-8">
+<title>Administration, L'appât du gain</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Barlow:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light;--ink:#0b2f36;--mute:#48666a;--eau:#0e4a54;--red:#c51c29;--line:#c9d9d7;--mist:#eaf2f1;--head:'Barlow Condensed','Arial Narrow',sans-serif}
+*{box-sizing:border-box;min-width:0}html,body{margin:0;height:100%}
+body{font:16px/1.45 Barlow,system-ui,sans-serif;color:var(--ink);background:#fff;display:grid;grid-template-columns:320px minmax(0,1fr)}
+h1,h2,h3,p{margin:0}h1,h2,h3{font-family:var(--head);line-height:1.05;font-weight:800}
+button,input,select{font:600 16px/1.2 Barlow,system-ui,sans-serif;color:inherit;min-height:44px;border-radius:8px}
+button{cursor:pointer;border:2px solid var(--eau);background:#fff;color:var(--eau);padding:8px 16px;white-space:nowrap}button:hover{background:var(--mist)}
+button.go{background:var(--eau);color:#fff}button.go:hover{background:#0a3840}button.ote{border-color:var(--red);color:var(--red)}button.ote:hover{background:#fdeeee}button:disabled{opacity:.45;cursor:default}
+input,select{border:2px solid #9dbbb8;background:#fff;padding:6px 12px;width:100%}
+:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
+.hide{display:none!important}
+aside{background:var(--eau);color:#fff;padding:22px 16px;display:flex;flex-direction:column;gap:14px;height:100vh;position:sticky;top:0}
+aside h1{font-size:36px}aside a{color:#fff;padding:10px 0}aside input{color:var(--ink)}
+#joueurs{list-style:none;margin:0 -8px;padding:0 8px;overflow:auto;flex:1}
+#joueurs button{width:100%;border:0;background:none;color:#fff;text-align:left;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 12px;white-space:normal}
+#joueurs button:hover{background:#ffffff1c}#joueurs button[aria-current]{background:#fff;color:var(--ink)}
+#joueurs b{display:block;overflow-wrap:anywhere}#joueurs small{font-size:14px;font-weight:500;opacity:.85}#joueurs span+span{font-variant-numeric:tabular-nums;white-space:nowrap}
+.on::before{content:'';display:inline-block;width:9px;height:9px;border-radius:50%;background:#5fdc8c;margin-right:7px}
+main{padding:30px clamp(16px,4vw,48px) 110px;max-width:1040px;width:100%}
+#entete{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:8px 24px;padding-bottom:18px;border-bottom:2px solid var(--line)}
+#entete h2{font-size:46px;overflow-wrap:anywhere}#entete p{color:var(--mute)}#solde{font:800 46px/1 var(--head);font-variant-numeric:tabular-nums}
+section{margin-top:28px}h3{font-size:28px;margin-bottom:12px}
+.ligne{display:flex;flex-wrap:wrap;gap:10px;align-items:end}.ligne label{font-weight:600;flex:1 1 200px;max-width:280px}.ligne label input{margin-top:4px}
+.filtres{display:grid;grid-template-columns:auto minmax(0,1fr) 220px;gap:10px;margin-bottom:8px}
+.seg{display:flex}.seg button{border-radius:0}.seg button:first-child{border-radius:8px 0 0 8px;border-right:0}.seg button:last-child{border-radius:0 8px 8px 0}.seg [aria-pressed=true]{background:var(--eau);color:#fff}
+#objets{list-style:none;margin:0;padding:0}
+#objets li{display:grid;grid-template-columns:minmax(0,1fr) 92px auto;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
+#objets b{display:block;font-weight:600}#objets small{color:var(--mute);font-size:14px}#objets li>div:last-child{display:flex;gap:8px;justify-content:end;min-width:112px}
+#vide{color:var(--mute);padding:18px 0}
+#avis{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:10px;padding:10px 12px 10px 18px;display:flex;align-items:center;gap:16px;max-width:calc(100vw - 32px);box-shadow:0 6px 24px #0005;font-weight:600}
+#avis.mal{background:#9d1520}#avis button{background:none;border-color:#fff;color:#fff}#avis button:hover{background:#ffffff22}
+@media(max-width:820px){body{display:block}aside{position:static;height:auto;padding:16px}#joueurs{max-height:236px}main{padding-top:22px}.filtres{grid-template-columns:1fr}.seg button{flex:1}#entete h2,#solde{font-size:38px}}
+@media(max-width:480px){#objets li{grid-template-columns:minmax(0,1fr) auto}#objets li>div:first-child{grid-column:1/-1}#objets li>div:last-child{grid-column:2}}
+</style>
+</head>
+<body>
+<aside>
+  <h1>Administration</h1>
+  <input id="cherche" type="search" placeholder="Chercher un joueur" aria-label="Chercher un joueur" autocomplete="off">
+  <ul id="joueurs"></ul>
+  <a href="/">Retour au jeu</a>
+</aside>
+<main>
+  <p id="intro">Choisis un joueur pour voir son argent et ses objets.</p>
+  <div id="fiche" class="hide">
+    <div id="entete"><div><h2 id="nom"></h2><p id="etat"></p></div><div id="solde"></div></div>
+    <p id="vide-partie" class="hide" style="margin-top:20px">Ce joueur n'a pas encore commencé de partie. Il n'y a rien à changer.</p>
+    <div id="partie">
+      <section><h3>Argent</h3>
+        <form id="argent" class="ligne" novalidate><label>Montant, en $<input id="montant" type="number" inputmode="numeric" min="1" max="1000000000" step="1"></label>
+        <button type="submit" class="go" data-sens="1">Donner</button><button type="submit" class="ote" data-sens="-1">Retirer</button><button type="submit" data-sens="0">Mettre à ce montant</button></form>
+      </section>
+      <section><h3>Objets</h3>
+        <div class="filtres"><div class="seg"><button id="a-lui" aria-pressed="true">Ce qu'il a</button><button id="tout" aria-pressed="false">Tous les objets</button></div>
+        <input id="quoi" type="search" placeholder="Chercher un objet" aria-label="Chercher un objet" autocomplete="off"><select id="genre" aria-label="Catégorie"></select></div>
+        <ul id="objets"></ul><p id="vide" class="hide"></p>
+      </section>
+    </div>
+  </div>
+</main>
+<div id="avis" role="status" class="hide"><span></span><button id="annuler">Annuler</button></div>
+<script src="admin.js"></script>
+</body>
+</html>

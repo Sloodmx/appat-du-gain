@@ -45,7 +45,13 @@ Everything except the sign-in page requires an account.
 | `moderateur` | Also kick and suspend players |
 | `admin` | Also change roles, reset passwords, delete accounts, control sign-ups, set contest prizes, read the log, use the in-game admin tools |
 
-Admins manage players in the game, under **Compte**. The last active admin cannot be removed.
+Admins manage players in the game, under **Compte**.
+
+### Admin page
+
+`/admin` (admins only) shows any player's money and items, and lets an admin give or take money, gear, lures, permits, boats, vehicles, clothing and skins. It works whether the player is offline or playing: a running game gets the change at once and keeps its unsaved progress. Every change is written to the log. Starter items cannot be taken. Giving something to your own account excludes it from the rankings, like the in-game admin tools.
+
+The last active admin cannot be removed.
 
 ## Configuration
 
@@ -89,7 +95,7 @@ npm run build
 npm start
 ```
 
-Sources are in `src/`. `build.js` concatenates them into `public/index.html`.
+Sources are in `src/`. `build.js` concatenates them into `public/index.html`, and `catalogue.js` lists the items for the admin page. New items show up there on the next build.
 
 ## Credits
 

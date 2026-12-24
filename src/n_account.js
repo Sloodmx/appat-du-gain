@@ -41,7 +41,7 @@ function acDlg(t,p,bs,html=''){const d=document.createElement('div');d.className
   for(const[n,f,g]of bs){const b=document.createElement('button');b.textContent=n;if(g)b.className='go';b.onclick=()=>f(d);d.querySelector('.row').append(b)}
   for(const k of['keydown','keyup'])d.addEventListener(k,e=>e.stopPropagation());if(document.pointerLockElement)document.exitPointerLock();document.body.append(d);d.querySelector('button').focus();return d}
 /* prises à envoyer : gardées dans le navigateur jusqu'à la réponse du serveur, une à la fois, 60 au plus */
-const acQK=acKey+'-prises',acQMax=60;let acQT=0,acQB=false,acQW=0,acTri=false;
+const acQK=acKey+'-prises',acQMax=60;let acQT=0,acQB=false,acQW=0;
 const acQGet=()=>{try{const l=JSON.parse(localStorage.getItem(acQK));if(Array.isArray(l))return acQL=l.filter(q=>q&&typeof q==='object'&&F[q.sp]&&q.w>0&&q.t>0)}catch(e){}return acQL};let acQL=[];
 const acQSet=l=>{acQL=l;try{l.length?localStorage.setItem(acQK,JSON.stringify(l)):localStorage.removeItem(acQK)}catch(e){}};
 function acQAdd(q){const l=acQGet();l.push(q);
@@ -50,7 +50,7 @@ function acQAdd(q){const l=acQGet();l.push(q);
 async function acQSend(){
   clearTimeout(acQT);acQT=0;if(acQB||acStop)return;const q=acQGet()[0];if(!q)return;acQB=true;let ok=true;
   try{const r=await acApi('prise',{sp:q.sp,w:q.w,cm:q.cm,place:q.place,age:Math.min(6048e5,Math.max(0,Date.now()-q.t)),...(q.adm?{adm:1}:{})});acQW=0;
-    if(r.compte)acBAt=0;else if(!q.adm&&!acTri){acTri=true;setTimeout(()=>toast('Mode admin utilisé cette semaine : tes prises ne comptent pas au classement.',4000),2600)}
+    if(r.compte)acBAt=0;
     if(r.compte&&r.semaine)setTimeout(()=>toast(`Concours de la semaine : ${r.rang===1?'tu es premier !':r.rang?'tu es '+r.rang+'e sur '+r.total:'prise inscrite'}`,3000),2600)}
   catch(e){ok=[400,404,413,415,422].includes(e.http);acQW=e.http===429?5000:Math.min(60000,(acQW||2500)*2)} // refus définitif : on retire ; panne ou trop vite : on réessaie
   finally{acQB=false;if(ok){acQSet(acQGet().filter(a=>a.t!==q.t||a.sp!==q.sp||a.w!==q.w));acQW=0}if(acQL.length&&!acStop)acQT=setTimeout(acQSend,acQW||400)}}
@@ -98,7 +98,7 @@ const CPT={on:!!acP,me:acP?acP.moi:null,
     const left=Math.max(0,b.semaine.reste-(Date.now()-b.at)),h=Math.floor(left/36e5),rest=h>=24?`${Math.floor(h/24)} j ${h%24} h`:h?`${h} h ${Math.floor(left/6e4)%60} min`:`${Math.ceil(left/6e4)} min`;
     let o=tabs+(acMsg?`<p role="status" class="acm">${acE(acMsg)}</p>`:'');
     if(acPrix.length)o+=`<div class="tot">${acPrix.map(p=>`<span>${p.rang===1?'1re':p.rang+'e'} place, semaine du ${acE(p.sem)} : ${fmt(p.argent)}</span>${acBtn('claim',p.id,'Réclamer',1)}`).join('')}</div>`;
-    if(acBt==='semaine')o+=`<div class="tot"><span>Il reste ${rest}</span><span>${b.semaine.exclu?'Mode admin utilisé cette semaine : tu ne participes pas.':d.moi?`Tu es ${d.moi.rang===1?'premier':d.moi.rang+'e'} sur ${d.total}`:'Attrape un poisson pour participer'}</span></div><p style="max-width:46em;margin-bottom:16px">Le poisson le plus lourd gagne, peu importe l'espèce. Seule ta plus grosse prise de la semaine compte. À poids égal, le premier arrivé garde sa place.${acIll}</p>`;
+    if(acBt==='semaine')o+=`<div class="tot"><span>Il reste ${rest}</span><span>${b.semaine.exclu?'':d.moi?`Tu es ${d.moi.rang===1?'premier':d.moi.rang+'e'} sur ${d.total}`:'Attrape un poisson pour participer'}</span></div><p style="max-width:46em;margin-bottom:16px">Le poisson le plus lourd gagne, peu importe l'espèce. Seule ta plus grosse prise de la semaine compte. À poids égal, le premier arrivé garde sa place.${acIll}</p>`;
     else if(acBt==='gros')o+=`<p style="max-width:46em;margin-bottom:16px">Ta prise la plus lourde depuis le début. À poids égal, le premier arrivé garde sa place.${acIll}</p>`;
     else if(b.triche)o+=`<p style="max-width:46em;margin-bottom:16px">Cette partie a utilisé le mode admin : elle n'est pas classée ici.</p>`;
     o+=`<div class="pod">${pod}</div>`;const L=d.top.slice(3);if(d.moi&&d.moi.rang>20)L.push(d.moi);

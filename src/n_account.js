@@ -113,7 +113,7 @@ const CPT={on:!!acP,me:acP?acP.moi:null,
       else if(sub==='out'||sub==='outall'){if(sub==='outall'&&!acAsk2(sub+id)){acDraw();return}try{await acFlush()}catch(e){}acStop=true;await acApi(sub==='out'?'deconnexion':'deconnexion-partout',{});location.replace('/connexion')}
       else if(sub==='pw'){await acApi('mot-de-passe',{actuel:v('acp1'),nouveau:v('acp2')});acInfo=null;say('Mot de passe changé. Les autres appareils sont déconnectés.')}
       else if(sub==='kick'){await acApi('admin/expulser',{id});acMsg='Joueur expulsé.';CPT.reload()}
-      else if(sub==='reload'){const r=await acApi('admin/rafraichir',{id});acMsg=r.enLigne?'Rechargement demandé.':'Ce joueur n\'est pas en ligne.';CPT.reload()}
+      else if(sub==='reload'){const r=await acApi('admin/rafraichir',{id});acMsg=r.enLigne?'Rechargement forcé envoyé.':'Ce joueur n\'est pas en ligne.';CPT.reload()}
       else if(sub==='unsus'){await acApi('admin/suspendre',{id,oui:false});acMsg='Compte réactivé.';CPT.reload()}
       else if(sub==='ins'){const r=await acApi('admin/reglages',{ins:v('acins'),code:v('accode')});Object.assign(acJ,r);say('Inscriptions enregistrées.')}
       else if(sub==='prix'){const r=await acApi('admin/reglages',{prix:[0,1,2].map(i=>Math.round(+v('acx'+i)))});Object.assign(acJ,r);acBAt=0;say('Prix enregistrés.')}
@@ -124,7 +124,7 @@ const CPT={on:!!acP,me:acP?acP.moi:null,
 };
 if(acP){
   ntCfg.n=acP.moi.nom;self.PECHE_FIN=acEnd;self.PECHE_AJUST=()=>{if(!acStop){acDirty=true;acPush()}}; // l'envoi revient avec les ajustements à appliquer
-  self.PECHE_RELOAD=()=>{if(acStop||acReload)return;acReload=true;toast('Mise à jour demandée : la page se recharge…',1600);const go=()=>location.reload();setTimeout(()=>{Promise.resolve().then(()=>acDirty?acFlush():null).then(go,go)},700)}; // un admin demande de recharger la page
+  self.PECHE_RELOAD=()=>{if(acReload)return;acReload=true;toast('Mise à jour : la page se recharge…',1400);const go=()=>location.reload(),hard=setTimeout(go,1200);Promise.resolve().then(()=>acDirty?acFlush():null).then(()=>{clearTimeout(hard);go()},()=>{clearTimeout(hard);go()})}; // un admin force le rechargement de la page
   TITLES.compte='Mon compte';TNAME.compte='Compte';
   addEventListener('pagehide',()=>{if(acStop||!acDirty)return;acLocal();const b=`{"rev":${acRev},"data":${acJson()}}`;if(b.length<60000)try{fetch('/api/sauvegarde',{method:'PUT',headers:{'content-type':'application/json'},body:b,keepalive:true})}catch(e){}});
   document.addEventListener('visibilitychange',()=>{if(document.hidden)acPush()});

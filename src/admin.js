@@ -69,7 +69,7 @@ $('chance').onsubmit = e => {
 };
 $('rafraichir').onclick = async () => {
   if (!P || P.vide) return;
-  try { const r = await api('rafraichir', { id: P.id }); avis(r.enLigne ? `Rechargement demandé à ${P.nom}.` : `${P.nom} n'est pas en ligne : sa page se rechargera à sa prochaine connexion.`); } catch (e) { avis(e.message, 1); }
+  try { const r = await api('rafraichir', { id: P.id }); avis(r.enLigne ? `Rechargement forcé envoyé à ${P.nom}.` : `${P.nom} n'est pas en ligne : sa page se rechargera à sa prochaine connexion.`); } catch (e) { avis(e.message, 1); }
 };
 $('annuler').onclick = async () => { const d = defaire; if (!d) return; show($('avis'), false); if (!P || P.id !== d.id) await ouvrir(d.id); if (P && P.id === d.id) ajuster(d.ops, 1); };
 $('cherche').oninput = dessineListe; $('quoi').oninput = $('genre').onchange = () => dessineObjets();

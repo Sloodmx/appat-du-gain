@@ -106,10 +106,10 @@ function csSpin(){ // règle tout de suite, renvoie le résultat à animer
   S.cs.net+=got-cost;csU.roLast=all.c?bets.filter(([,b])=>b.c).map(([k,b])=>[k,b.c]):csU.roLast;csU.ro.clear();csU.sel.clear();saveNow();
   return{n,got,cost,win,ref};
 }
-/* ---- machine Trois poissons : poids sur 22 crans, gains = retour total ---- */
+/* ---- machine Trois poissons : poids sur 22 crans, gains = retour total (triples identiques seulement) ---- */
 const csSym=[['perchaude',7,8],['crapet',5,15],['dore',4,30],['brochet',3,55],['saumon',2,120],['maski',1,400]];
 const csStrip=csSym.flatMap(([,w],i)=>Array(w).fill(i));
-const csSlotRet=r=>r[0]===r[1]&&r[1]===r[2]?csSym[r[0]][2]:r[0]===0&&r[1]===0?1:0;
+const csSlotRet=r=>r[0]===r[1]&&r[1]===r[2]?csSym[r[0]][2]:0;
 const csRTP=(()=>{let t=0;for(const a of csStrip)for(const b of csStrip)for(const c of csStrip)t+=csSlotRet([a,b,c]);return t/csStrip.length**3})();
 function csPull(b){
   const cost=csStakeVal(b);csS();csTake(b);let r=[0,1,2].map(()=>csStrip[csRnd(csStrip.length)]),t=csSlotRet(r);{const p=csLuckP()*.045;if(p>0&&!t&&Math.random()<p)t=1}const got=csPay(b,t);
@@ -211,7 +211,7 @@ function csVRo(){
 function csVSl(){
   const im=i=>`<img src="${fishImg(csSym[i][0])}" alt="${F[csSym[i][0]].n}">`;
   return`<div class="csb"><div class="csslot"><h4>Trois poissons</h4><div class="csreels" id="csr">${csU.reels.map(i=>`<div><span>${im(i)}</span></div>`).join('')}</div><div class="csmsg" id="csmsg" role="status">${csU.msg||'Tire sur la manivelle'}</div><div class="csact">${csB('pull','pull','Jouer',{c:'go',d:csU.busy||!csBet()})}</div></div>
-  <div class="cspt">${csSym.map(([id,,p])=>`<div><img src="${fishImg(id)}" alt="">3 x ${F[id].n}<b>x${p}</b></div>`).join('')}<div><img src="${fishImg('perchaude')}" alt="">2 premières<b>rendu</b></div></div><p class="csnote" style="text-align:center">Le multiplicateur comprend ta mise. Retour théorique : ${nf(csRTP*100,1)} %.</p>${csBetBox()}</div>`;
+  <div class="cspt">${csSym.map(([id,,p])=>`<div><img src="${fishImg(id)}" alt="">3 x ${F[id].n}<b>x${p}</b></div>`).join('')}</div><p class="csnote" style="text-align:center">Le multiplicateur comprend ta mise. Seuls trois poissons identiques paient. Retour théorique : ${nf(csRTP*100,1)} %.</p>${csBetBox()}</div>`;
 }
 /* ---- roue ---- */
 function csWheelDraw(ang,ball,rad){

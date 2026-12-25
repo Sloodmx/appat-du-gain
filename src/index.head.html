@@ -71,13 +71,26 @@ h1,h2,h3,p{margin:0}h1,h2,h3{font-family:var(--head);line-height:1.05}
 #hot img{width:66px;height:46px;object-fit:contain;display:block;margin:auto;pointer-events:none}#hot span{font-size:13px;font-weight:600;display:block;line-height:1}
 #sonar{position:fixed;z-index:5;left:16px;top:70px;width:190px;background:#04222b;border:4px solid #20393f;border-radius:8px;color:#bff5e6;font-size:14px;font-weight:600;overflow:hidden}
 #sonar canvas{display:block;width:100%}#sonar div{padding:4px 8px 6px;line-height:1.25}
+#profil{position:fixed;z-index:5;right:16px;top:50%;transform:translateY(-50%);width:196px;background:#04222bee;border:4px solid #20393f;border-radius:8px;color:#eaf8ff;font:600 13px/1.2 Barlow,system-ui,sans-serif;pointer-events:none;box-shadow:0 6px 22px #0008;overflow:hidden}
+#profil .pfh{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:5px 8px 4px;background:#0b2f36;border-bottom:1px solid #ffffff1f}
+#profil .pfh b{font:700 16px/1 var(--head);letter-spacing:.04em;text-transform:uppercase}
+#pfst{font-size:11px;font-weight:700;text-align:right;color:#8fe8c4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#profil.near #pfst,#profil.bottom #pfst{color:#ffd23f}#profil.scrape #pfst{color:#ff9b6b}
+#profil.scrape{border-color:#a44a2d;box-shadow:0 0 0 2px #ff6a1e66,0 6px 22px #0008}
+#profil .pfb{display:flex;gap:8px;align-items:stretch;padding:7px 8px 7px 6px}
+#profc{flex:none;width:46px;height:92px;border-radius:4px;background:#062a36}
+#profil .pfi{display:flex;flex:1;min-width:0;flex-direction:column;justify-content:space-between;padding:1px 0}
+#pfdep{display:block;font:800 29px/1 var(--head);color:#7ff0c0}#pfsub{display:block;font-size:11px;font-weight:600;opacity:.72;margin-top:1px}
+#profil.near #pfdep,#profil.bottom #pfdep{color:#ffd23f}#profil.scrape #pfdep{color:#ff9b6b}
+#profil .pfl{display:flex;justify-content:space-between;align-items:baseline;gap:5px;font-size:12px;border-top:1px solid #ffffff17;padding-top:3px;margin-top:2px}
+#profil .pfl span{opacity:.78;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#profil .pfl b{font:700 15px/1 var(--head);white-space:nowrap}
 #goal{left:16px;top:58px;max-width:300px;font-size:15px;font-weight:600;color:#ffe27a}#sonar{top:100px!important}.touch #goal{display:none}
 #nav{display:none!important}.menu #nav{display:grid!important}#mhint{right:16px;top:88px;font-size:14px;font-weight:600;opacity:.8}#mbtn{display:none;position:fixed;z-index:6;right:16px;top:88px;background:#0b2f36cc;color:#fff}.touch #mbtn{display:block}.touch.menu #nav{top:140px!important;right:16px!important;grid-template-columns:auto auto!important}
 #mm{position:fixed;z-index:5;left:14px;bottom:14px;width:150px;text-align:center;pointer-events:none}#mini{display:block;width:150px;height:150px;border-radius:50%;border:4px solid #20393f}#zone{position:absolute;left:0;right:0;bottom:158px;color:#fff;font:700 18px/1.05 var(--head);text-shadow:0 1px 4px #000c}
 #nav{grid-template-columns:auto auto}@media(max-width:1000px) and (min-height:561px){#nav button{font-size:14px;padding:4px 9px;min-height:38px}}
 .touch #mm{left:16px;bottom:auto;top:70px;width:104px}.touch #mini{width:104px;height:104px}.touch #zone{bottom:-34px}.touch #sonar{left:130px}
 @media(max-width:1000px){#hot{left:180px;right:16px;transform:none;max-width:none}.touch #hot{left:16px}}
-@media(max-width:700px){.touch #mm{top:104px}.touch #sonar{top:104px!important}#msg{top:262px}}
+@media(max-width:700px){.touch #mm{top:104px}.touch #sonar{top:104px!important}#msg{top:262px}#profil{right:8px;width:164px;border-width:3px}#profc{width:38px;height:78px}#pfdep{font-size:24px}#profil .pfl{font-size:11px}}
 #touch{position:fixed;inset:auto 0 100px;z-index:7;pointer-events:none;display:none;justify-content:space-between;align-items:end;padding:0 14px}
 #touch button{pointer-events:auto;background:#0b2f36b8;color:#fff;touch-action:none}
 #pad{display:grid;grid-template-columns:repeat(3,48px);gap:4px}#pad button{padding:0;height:48px;font-size:20px}
@@ -109,6 +122,14 @@ h1,h2,h3,p{margin:0}h1,h2,h3{font-family:var(--head);line-height:1.05}
     <div id="fbrake-btns" class="row"><button id="bminus" type="button">− frein</button><button id="bplus" type="button">+ frein</button></div>
   </div>
   <div id="sonar" class="hide"><canvas id="sonc" width="190" height="96"></canvas><div id="sont"></div></div>
+  <div id="profil" class="hide" aria-label="Profil du leurre dans l'eau">
+    <div class="pfh"><b id="pft">Leurre</b><span id="pfst">En pleine eau</span></div>
+    <div class="pfb"><canvas id="profc" width="92" height="184" aria-hidden="true"></canvas><div class="pfi">
+      <div><b id="pfdep">0,0 m</b><span id="pfsub">sous la surface</span></div>
+      <div class="pfl"><span>Fond</span><b id="pfbottom">0,0 m</b></div>
+      <div class="pfl" title="Distance entre le leurre et le fond"><span>Au-dessus du fond</span><b id="pfgap">0,0 m</b></div>
+    </div></div>
+  </div>
   <div class="hud" id="goal"></div>
   <div id="mm"><canvas id="mini" width="150" height="150" aria-label="Mini-carte"></canvas><span id="zone"></span></div>
   <div id="hot"></div>

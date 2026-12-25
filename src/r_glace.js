@@ -205,11 +205,11 @@ function glWater(dt){const g=gear(),l=g.lure,h=FS.hole,wd=-height(h.x,h.z);
   if(FS.hd==null)FS.hd=glBest();
   if(act&&FS.ph!=='bite'){const v=g.reel.sp*reelK()*(turbo?1.6:1)*1.15;FS.y+=v*dt;FS.lift+=v*dt;rlV=v;if(FS.y>-.25){if(FS.lift>.8){recall();return}FS.y=-.25}}
   else{rlV=0;if(FS.lift>.08)FS.jig=0;FS.lift=0;const vs=(l.m==='fond'?2.4:l.m==='flotteur'?1.8:(l.sink||1.4)+.4)*(1+Math.max(0,-FS.y-8)*.07),ty=-Math.min(FS.hd,wd-.08);FS.y+=clamp(ty-FS.y,-vs*dt,1.4*dt)}
-  setReelSound(rlV);FS.jig+=dt;FS.gy=FS.y;FS.sp=rlV;FS.x=h.x;FS.z=h.z;
+  setReelSound(rlV);FS.jig+=dt;FS.gy=FS.y;FS.sp=rlV;FS.x=h.x;FS.z=h.z;const li=lureInfo();scrapeTick(li);
   if(FS.ph){FS.pt-=dt;const b=FS.bite;if(FS.ph==='app'){showFish(b,FS.pt);if(FS.pt<=0){if(glMode(l)===1)bite();else{FS.ph='nib';FS.pt=rnd(1,2.6)}}}else if(FS.ph==='nib'){if(FS.pt<=0)bite()}else if(FS.pt<=0){useBait();loseFish('Trop tard, il a recraché.')}return}
   if(FS.y>-.5)return;const m=glMode(l),a=m===2?.12:m===0?1:FS.jig<3.2?1.4:.35,sh=glShel(h.x,h.z);
   const wx={Neige:1.2,Nuageux:1.1,Brume:1.15}[glWx()]||1,ro=byId(RODS,S.rod)||{};
-  if(Math.random()<dt*.07*(1+modStat('touche'))*Math.min(1.6,odds().sum)*spot(h.x,h.z)*a*wx*g.line.vis*(h.fr>.45?.5:1)*(S.own.casque?1.1:1)*(ro.ice?ro.id==='rg3'?1.45:1.3:1)*(S.own.gl_flash?1.12:1)*(S.own.gl_tar3?1.08:1)*(sh?sh.k==='cab'?1.3:1.15:1)*(S.own.thermos&&(S.hour>=20||S.hour<8)?1.12:1)){const f=newFish();if(f){FS.bite=f;FS.ph='app';FS.pt=rnd(1,2.4);FS.fa=rnd(6.28)}}}
+  if(Math.random()<dt*.07*(1+modStat('touche'))*Math.min(1.6,odds().sum)*spot(h.x,h.z)*a*wx*g.line.vis*(h.fr>.45?.5:1)*(S.own.casque?1.1:1)*(ro.ice?ro.id==='rg3'?1.45:1.3:1)*(S.own.gl_flash?1.12:1)*(S.own.gl_tar3?1.08:1)*(sh?sh.k==='cab'?1.3:1.15:1)*(S.own.thermos&&(S.hour>=20||S.hour<8)?1.12:1)*(li.scrape?1.1:1)){const f=newFish();if(f){FS.bite=f;FS.ph='app';FS.pt=rnd(1,2.4);FS.fa=rnd(6.28)}}}
 /* combat à la verticale : d = fil sorti */
 function glFight(dt){const k=FS.fish,f=k.f,g=gear(),h=FS.hole,drag=(FS.drag=clamp((S.opt.frein??.78)*maxLoad()/g.reel.kg,.1,1))*g.reel.kg,wd=-height(h.x,h.z);k.t+=dt;
   if(k.len===undefined){k.len=Math.max(1.6,-(FS.gy||0));k.ang=rnd(6.28)}

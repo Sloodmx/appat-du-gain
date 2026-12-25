@@ -57,7 +57,7 @@ function bkPlace(rid=S.rod){ // pose la canne en main dans un porte-canne du bat
   const left=RODS.filter(r=>rodFree(r.id)-(r.id===rid?1:0)>0);if(!left.length){toast("Il te faut une canne de plus pour laisser celle-ci à la traîne. Josée en vend.",3000);return}
   let i=0;while(used.some(o=>o.b===i))i++;const h=bkHold(S.boat,i),id=rid,g=wmMien(stModel(id),id),L=20+i*6,sx=Math.sin(bt.h),cz=Math.cos(bt.h);
   g.position.set(h[0],h[1]-.86,h[2]);g.rotation.y=h[3];bt.g.add(g);
-  const o={place:S.place,b:i,x:bt.x,z:bt.z,y:0,h:0,reel:S.reel,line:S.line,plomb:S.plomb,L,sp:0,lx:FS.st==='water'?FS.x:bt.x+sx*L*.6+cz*(i%2?-3:3),ly:-.3,lz:FS.st==='water'?FS.z:bt.z+cz*L*.6-sx*(i%2?-3:3),lure:S.lure,rod:id,g,fish:null,ft:0,n:i+1};
+  const o={place:S.place,b:i,x:bt.x,z:bt.z,y:0,h:0,reel:S.reel,line:S.line,plomb:S.plomb,leader:S.leader,hamecon:S.hamecon,L,sp:0,lx:FS.st==='water'?FS.x:bt.x+sx*L*.6+cz*(i%2?-3:3),ly:-.3,lz:FS.st==='water'?FS.z:bt.z+cz*L*.6-sx*(i%2?-3:3),lure:S.lure,rod:id,g,fish:null,ft:0,n:i+1};
   o.fl=l.m==='flotteur'?floatMesh():lureMesh(S.lure);o.fl.scale.setScalar(2);W.scene.add(o.fl);o.ln=new THREE.Line(new THREE.BufferGeometry().setAttribute('position',new THREE.BufferAttribute(new Float32Array(48),3)),fline.material);o.ln.frustumCulled=false;W.scene.add(o.ln);
   ST.list.push(o);recall();if(rodFree(S.rod)<1){S.rod=left[left.length-1].id;refreshGear()}sfx('click');toast(`Canne ${i+1} à la traîne.${BK.cru?'':' '+kl('KeyT')+' pour régler l\'allure.'}`,2300)}
 function bkTroll(dt){ // la ligne suit le bateau
@@ -67,7 +67,7 @@ function bkTroll(dt){ // la ligne suit le bateau
     const l=bkL(o),lp=activePlomb(),lw=lp&&(l.m==='leurre'||l.m==='fond')?lp:null,wd=Math.max(.15,-height(o.lx,o.lz)),mv=o.sp>.4,ty=l.m==='surface'?0:l.m==='flotteur'?-Math.min(2.5,wd-.1):l.m==='fond'&&!mv?-(wd-.1):mv?-Math.min(lw?lestRun(l.run||(l.sink?3+l.sink*2:3),lw):(l.run||(l.sink?3+l.sink*2:3)),wd-(lw?.06:.15)):-Math.min(wd-.1,8);o.ly+=clamp(ty-o.ly,-1.5*dt,1.5*dt*(lw?lestSink(1,lw):1));
     if(mv&&Math.random()<dt*2)ring(o.lx,o.lz,.4)}}
 const bkL=o=>L[o.lure];
-const bkPas=(o,l)=>{const v=o.sp,art=l.m!=='flotteur'&&l.m!=='fond';return v>6?0:art?v<.6?.04:v<4?.14:.06:v<.6?.12:v<2.6?.09:.03};
+const bkPas=(o,l)=>{const v=o.sp,art=l.m!=='flotteur'&&l.m!=='fond';return (v>6?0:art?v<.6?.04:v<4?.14:.06:v<.6?.12:v<2.6?.09:.03)*(rodType(byId(RODS,o.rod))==='trolling'?1.15:1)};
 /* ---- s'accroupir ---- */
 function bkCrouch(){if(!nrFoot()){toast("Debout sur la terre ferme seulement.",1200);return}if(FS.st==='fight')return;NR.cr=NR.cr?0:1;sfx('step')}
 function bkHint(){const E=(touch?'Agir':PAD.on?PAD.hint('use'):kl('KeyE'));

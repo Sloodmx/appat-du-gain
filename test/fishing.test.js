@@ -214,7 +214,7 @@ test('boîtes de pêche : capacité de leurres et gestion coffre/boîte, force d
   // force du poisson dans le HUD et pendant le combat
   assert.match(html, /id="fpull"/);
   assert.match(html, /#fight\.pull #fpull/);
-  assert.match(src, /tw:0,twT:0,rubT:0\}/);
+  assert.match(src, /pull:0,bite:null,tw:0,twT:0,rubT:0,toothT:0,toothMax:10,toothWarn:0\}/);
   assert.match(src, /FS\.pull=pull/);
   assert.match(src, /classList\.toggle\('pull'/);
   assert.match(src, /fpull/);
@@ -261,4 +261,165 @@ test('inventaire Montage et distances cohérentes (leurre, ligne, fond)', () => 
   assert.match(src, /const castDist=\(pw=FS\.pw,g=gear\(\)\)=>/);
   assert.match(src, /d=castDist\(FS\.pw,g\)/);
   assert.match(src, /\$\('powd'\)\.textContent='Lancer : '/);
+});
+
+test('bas de ligne et hameçons : visibilité, résistance, dents et taille des prises', () => {
+  const html = fs.readFileSync(path.resolve(__dirname, '../src/index.head.html'), 'utf8');
+  const ui = fs.readFileSync(path.resolve(__dirname, '../src/d_ui.js'), 'utf8');
+  const gl = fs.readFileSync(path.resolve(__dirname, '../src/r_glace.js'), 'utf8');
+  const ks = fs.readFileSync(path.resolve(__dirname, '../src/k_stands.js'), 'utf8');
+  const bt = fs.readFileSync(path.resolve(__dirname, '../src/t_bateau.js'), 'utf8');
+  const md = fs.readFileSync(path.resolve(__dirname, '../src/c_models.js'), 'utf8');
+  const srv = fs.readFileSync(path.resolve(__dirname, '../server/server.js'), 'utf8');
+
+  assert.equal((html.match(/g:"leader"/g) || []).length, 5);
+  assert.equal((html.match(/g:"hamecon"/g) || []).length, 5);
+  assert.match(html, /id:"bas_fluo4".*kind:'fluoro',vis:1\.1/);
+  assert.match(html, /id:"bas_acier15".*kind:'acier',vis:\.96/);
+  assert.match(html, /id:"h_s20".*maxW:1\.2,size:-\.55/);
+  assert.match(html, /id:"h_cercle".*circle:1/);
+
+  assert.match(ui, /leader:null,hamecon:null/);
+  assert.match(ui, /const activeLeader=\(\)=>/);
+  assert.match(ui, /const activeHook=\(\)=>/);
+  assert.match(ui, /const rigVis=\(\)=>/);
+  assert.match(ui, /const weakLink=\(\)=>/);
+  assert.match(ui, /s\.leader=ld\.id/);
+  assert.match(ui, /s\.hamecon=hk\.id/);
+  assert.match(ui, /eqleader\(id\)/);
+  assert.match(ui, /eqhamecon\(id\)/);
+  assert.match(ui, /Bas de ligne : <b>/);
+  assert.match(ui, /Hameçons : <b>/);
+
+  // maxLoad tient compte du bas de ligne le plus faible
+  assert.match(src, /ld\?ld\.leader\.kg:Infinity/);
+  assert.match(src, /w\*=hookMatch\(f,activeHook\(\)\?\.hook\)/);
+  assert.match(src, /hk=activeHook\(\)\?\.hook,s=gear\(\)\.lure\.s\+\(hk\?\.size\|\|0\)/);
+  assert.match(src, /wx\*rigVis\(\)/);
+  assert.match(gl, /wx\*rigVis\(\)/);
+  assert.match(ks, /S\.leader,S\.hamecon/);
+  assert.match(bt, /leader:S\.leader,hamecon:S\.hamecon/);
+
+  // les dents coupent seulement sans acier/titane, avec avertissement avant
+  assert.match(src, /const toothyFish=/);
+  assert.match(src, /function toothyTick\(k,dt\)/);
+  assert.match(src, /kind==='acier'/);
+  assert.match(src, /FS\.toothMax=rnd\(7,13\)/);
+  assert.match(src, /Le poisson a coupé le bas de ligne/);
+  assert.match(gl, /toothyTick\(k,dt\)/);
+
+  // cercle : meilleur XP au relâchement
+  assert.match(ui, /const releaseXpMult=\(\)=>/);
+  assert.match(src, /xp\*releaseXpMult\(\)/);
+
+  // modèles et validation serveur
+  assert.match(md, /mdLeaderShape/);
+  assert.match(md, /h_cercle\(g\)/);
+  assert.match(srv, /s\.leader != null/);
+  assert.match(srv, /s\.hamecon != null/);
+
+  // hookMatch : filtres de taille doux et sans hameçon = neutre
+  const hm = /function hookMatch\(f,h\)\{[^\n]+\}/.exec(src);
+  assert.ok(hm, 'hookMatch doit exister');
+  const box = {};
+  vm.createContext(box);
+  vm.runInContext(hm[0], box);
+  const fish = { w: [0.2, 1] };
+  assert.equal(box.hookMatch(fish, null), 1);
+  assert.equal(box.hookMatch(fish, { maxW: 1.2 }), 1);
+  assert.equal(box.hookMatch(fish, { maxW: .3 }), .25);
+  assert.equal(box.hookMatch(fish, { minW: 3 }), .25);
+
+  // une dent couperait sans acier, jamais avec acier
+  const tf = /const toothyFish=[^\n]+;/.exec(src);
+  const tt = /function toothyTick\(k,dt\)\{[\s\S]*?\n\}/.exec(src);
+  const fightBox = {
+    FS: { toothT: 0, toothMax: 7, toothWarn: 0 },
+    activeLeader: () => null,
+    clamp: (v, a, b) => v < a ? a : v > b ? b : v,
+    sfx: () => {}, toast: () => {},
+  };
+  let cutCount = 0;
+  fightBox.breakLine = () => { cutCount++;
+  };
+  vm.createContext(fightBox);
+  vm.runInContext(tf[0] + '\n' + tt[0], fightBox);
+  const pike = { f: { sh: 'pike', id: 'brochet' }, w: 10, mode: 'run' };
+  let cut = false;
+  for (let i = 0; i < 30 && !cut; i++) cut = fightBox.toothyTick(pike, .5);
+  assert.equal(cut, true, 'un brochet finit par couper sans bas de ligne en acier');
+  assert.equal(cutCount, 1);
+  fightBox.activeLeader = () => ({ leader: { kind: 'acier' } });
+  assert.equal(fightBox.toothyTick(pike, 30), false, 'acier immunise contre les dents');
+  assert.equal(cutCount, 1);
+});
+
+test('types de cannes, matériaux de ligne, techniques et prévisions de morsure', () => {
+  const ui = fs.readFileSync(path.resolve(__dirname, '../src/d_ui.js'), 'utf8');
+  const eg = fs.readFileSync(path.resolve(__dirname, '../src/e_game.js'), 'utf8');
+  const gl = fs.readFileSync(path.resolve(__dirname, '../src/r_glace.js'), 'utf8');
+  const bt = fs.readFileSync(path.resolve(__dirname, '../src/t_bateau.js'), 'utf8');
+  const html = fs.readFileSync(path.resolve(__dirname, '../src/index.head.html'), 'utf8');
+
+  assert.match(ui, /const ROD_TYPE=/);
+  assert.match(ui, /const rodType=r=>/);
+  assert.match(ui, /float:'Flotteur \/ Match'/);
+  assert.match(ui, /feeder:'Feeder \/ Fond'/);
+  assert.match(ui, /trolling:'Traîne \/ Mer'/);
+  assert.match(ui, /rodLabel\(o\)/);
+  assert.match(ui, /function lineMat\(l\)/);
+
+  // float et feeder agissent sur la pêche correspondante
+  assert.match(eg, /rodType\(gear\(\)\.rod\)==='float'\?1\.12:1/);
+  assert.match(eg, /l\.m==='fond'&&rodType\(g\.rod\)==='feeder'\)a\*=1\.15/);
+  assert.match(bt, /rodType\(byId\(RODS,o\.rod\)\)==='trolling'\?1\.15:1/);
+
+  // élasticité de la ligne et distance de lancer
+  assert.match(eg, /lineMat\(g\.line\)\.cast/);
+  assert.match(eg, /dif\(\)\.strain\*lineMat\(g\.line\)\.strain/);
+  assert.match(eg, /dif\(\)\.tear\*\(act&&FS\.heave>\.35\?1\.6:1\)\*lineMat\(g\.line\)\.tear/);
+  assert.match(gl, /dif\(\)\.strain\*lineMat\(g\.line\)\.strain/);
+
+  // stop & go réellement utile, technique affichée et prévisions
+  assert.match(eg, /!mv&&FS\.flip<2\.4\)a=Math\.max\(a,1\.12\)/);
+  assert.match(eg, /function retrieveTech\(\)/);
+  assert.match(eg, /Stop & go · pause/);
+  assert.match(eg, /Lift & drop · pause/);
+  assert.match(html, /id="pftech"/);
+  assert.match(eg, /pfSet\('pftech',retrieveTech\(\)\)/);
+  assert.match(ui, /function vForecast\(\)/);
+  assert.match(ui, /Prévisions de morsure/);
+  assert.match(ui, /\$\{vForecast\(\)\}/);
+
+  const lm = /function lineMat\(l\)\{[\s\S]*?\n\}/.exec(ui);
+  assert.ok(lm, 'lineMat doit exister');
+  const cd = /const castDist=[^\n]+;/.exec(eg);
+  const box = {
+    S: { boat: null }, G: { ride: null },
+    FS: { pw: 1 },
+    gear: () => ({ rod: { cast: 50 }, lure: { m: 'leurre' }, line: { n: 'Monofilament 3 kg' } }),
+  };
+  vm.createContext(box);
+  vm.runInContext(lm[0] + '\n' + cd[0] + '\nthis.castDist=castDist;', box);
+  assert.equal(box.castDist(), 50, 'mono garde la distance de base');
+  box.gear = () => ({ rod: { cast: 50 }, lure: { m: 'leurre' }, line: { n: 'Tresse 17 kg' } });
+  assert.ok(Math.abs(box.castDist() - 52) < 1e-9, 'la tresse lance plus loin');
+
+  const matBox = {};
+  vm.createContext(matBox);
+  vm.runInContext(lm[0], matBox);
+  const mono = matBox.lineMat({ n: 'Monofilament 3 kg' });
+  const braid = matBox.lineMat({ n: 'Tresse 17 kg' });
+  const fluoro = matBox.lineMat({ n: 'Fluorocarbone 9 kg' });
+  assert.ok(mono.strain < 1 && mono.tear < 1, 'le mono absorbe les chocs');
+  assert.ok(braid.strain > 1 && braid.cast > 1, 'la tresse exige un frein précis');
+  assert.equal(fluoro.id, 'fluoro');
+
+  const rt = /const rodType=r=>[^\n]+;/.exec(ui), rtd = /const ROD_TYPE=[^;]+;/.exec(ui);
+  vm.runInContext(rtd[0] + '\n' + rt[0] + '\nthis.rodType=rodType;', matBox);
+  assert.equal(matBox.rodType({ id: 'r16' }), 'float');
+  assert.equal(matBox.rodType({ id: 'r22' }), 'trolling');
+  assert.equal(matBox.rodType({ id: 'r8' }), 'mouche');
+  assert.equal(matBox.rodType({ id: 'r1' }), 'spinning');
+  assert.equal(matBox.rodType({ id: 'rg1', ice: 1 }), 'glace');
 });

@@ -209,7 +209,7 @@ function glWater(dt){const g=gear(),l=g.lure,h=FS.hole,wd=-height(h.x,h.z);
   if(FS.ph){FS.pt-=dt;const b=FS.bite;if(FS.ph==='app'){showFish(b,FS.pt);if(FS.pt<=0){if(glMode(l)===1)bite();else{FS.ph='nib';FS.pt=rnd(1,2.6)}}}else if(FS.ph==='nib'){if(FS.pt<=0)bite()}else if(FS.pt<=0){useBait();loseFish('Trop tard, il a recraché.')}return}
   if(FS.y>-.5)return;const m=glMode(l),a=m===2?.12:m===0?1:FS.jig<3.2?1.4:.35,sh=glShel(h.x,h.z);
   const wx={Neige:1.2,Nuageux:1.1,Brume:1.15}[glWx()]||1,ro=byId(RODS,S.rod)||{};
-  if(Math.random()<dt*.07*(1+modStat('touche'))*Math.min(1.6,odds().sum)*spot(h.x,h.z)*a*wx*g.line.vis*(h.fr>.45?.5:1)*(S.own.casque?1.1:1)*(ro.ice?ro.id==='rg3'?1.45:1.3:1)*(S.own.gl_flash?1.12:1)*(S.own.gl_tar3?1.08:1)*(sh?sh.k==='cab'?1.3:1.15:1)*(S.own.thermos&&(S.hour>=20||S.hour<8)?1.12:1)*(li.scrape?1.1:1)){const f=newFish();if(f){FS.bite=f;FS.ph='app';FS.pt=rnd(1,2.4);FS.fa=rnd(6.28)}}}
+  if(Math.random()<dt*.07*(1+modStat('touche'))*Math.min(1.6,odds().sum)*spot(h.x,h.z)*a*wx*rigVis()*(h.fr>.45?.5:1)*(S.own.casque?1.1:1)*(ro.ice?ro.id==='rg3'?1.45:1.3:1)*(S.own.gl_flash?1.12:1)*(S.own.gl_tar3?1.08:1)*(sh?sh.k==='cab'?1.3:1.15:1)*(S.own.thermos&&(S.hour>=20||S.hour<8)?1.12:1)*(li.scrape?1.1:1)){const f=newFish();if(f){FS.bite=f;FS.ph='app';FS.pt=rnd(1,2.4);FS.fa=rnd(6.28)}}}
 /* combat à la verticale : d = fil sorti */
 function glFight(dt){const k=FS.fish,f=k.f,g=gear(),h=FS.hole,drag=(FS.drag=clamp((S.opt.frein??.78)*maxLoad()/g.reel.kg,.1,1))*g.reel.kg,wd=-height(h.x,h.z);k.t+=dt;
   if(k.len===undefined){k.len=Math.max(1.6,-(FS.gy||0));k.ang=rnd(6.28)}
@@ -225,10 +225,11 @@ function glFight(dt){const k=FS.fish,f=k.f,g=gear(),h=FS.hole,drag=(FS.drag=clam
   const endu=(5.5+Math.pow(k.w,.62)*3.4)*dif().endu*(S.own.ceinture?.85:1);k.st=clamp(k.st-dt*(.12+1.05*Math.min(1.2,FS.ten/P))/endu+(k.mode==='rest'&&!act?dt*.012:0),0,1);
   k.len=clamp(k.len+rad*dt,.5,wd-.1);FS.x=h.x;FS.z=h.z;FS.y=-k.len;k.ang+=dt*(k.mode==='run'?2.4:.8)*k.lat;showFish(k,0);fishM.position.set(h.x+Math.cos(k.ang)*.6,FS.y,h.z+Math.sin(k.ang)*.6);fishM.rotation.set(0,-k.ang,.5);
   if(k.len<3&&Math.random()<dt*2.5)splash(h.x,h.z,.1+sz*.05);
-  if(k.mode==='run'){FS.runT+=dt;if(FS.runT>.45&&(act||FS.heave>.35))FS.tear+=dt*dif().tear*(act&&FS.heave>.35?1.6:1)}else{FS.runT=0;FS.tear=Math.max(0,FS.tear-dt*.035)}
+  if(k.mode==='run'){FS.runT+=dt;if(FS.runT>.45&&(act||FS.heave>.35))FS.tear+=dt*dif().tear*(act&&FS.heave>.35?1.6:1)*lineMat(g.line).tear}else{FS.runT=0;FS.tear=Math.max(0,FS.tear-dt*.035)}
   if(FS.tear>=1){sfx('snap');recall('Décroché ! Lâche quand il court.');return}
   if(!k.wind&&dif().wind&&k.len<3&&k.st<.45&&k.w>.35){k.wind=1;if(Math.random()<.7){k.st=Math.min(1,k.st+dif().wind);k.mode='run';k.mt=rnd(1.6,3);toast('Second souffle ! Il a vu le trou.',1300)}}
-  const load=FS.ten/maxLoad();if(load>1)FS.strain+=((load-1)*2+.14)*dt*dif().strain;else FS.strain=Math.max(0,FS.strain-dt*.5);
+  if(toothyTick(k,dt))return;
+  const load=FS.ten/maxLoad();if(load>1)FS.strain+=((load-1)*2+.14)*dt*dif().strain*lineMat(g.line).strain;else FS.strain=Math.max(0,FS.strain-dt*.5);
   if(-FS.y>g.line.len){sfx('snap');breakLine('Bobine vide, la ligne a cassé !');return}
   if(FS.strain>1){sfx('snap');breakLine('La ligne a cassé sur le bord du trou !');return}if(FS.slack>dif().slack){recall('Décroché ! Mouline quand il monte vers toi.');return}
   if(k.len<1.15){if(k.st<netStat().ease*.9||k.w<.7){k.up=0;h.r2=Math.max(h.r,Math.min(.75,.075+Math.cbrt(k.w)*.062));sfx('splash');splash(h.x,h.z,.5+sz*.15);if(h.r2>h.r+.05)sfx('glcraque')}else if(k.mode!=='run'){k.mode='run';k.mt=rnd(1.2,2.4)}}}

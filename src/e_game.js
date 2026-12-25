@@ -4,7 +4,7 @@ const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const key={}, pl={x:0,z:0,y:1.7,yaw:0,pitch:-.08,bob:0}, bt={x:0,z:0,h:0,v:0,g:null,id:null,t:0};
 let playing=false, act=false, clock=0, locked=false, lockWorks=null, rlV=0, turbo=false;
 // État de la pêche. st: idle | charge | fly | water | fight | catch   ph (dans l'eau): app | nib | bite
-const FS={st:'idle',pw:0,pt:0,ph:null,x:0,y:0,z:0,out:0,t:0,leader:1.5,fish:null,drag:.7,strain:0,slack:0,sp:0,still:0,flip:9,swing:0,ten:0,pull:0,bite:null,tw:0,twT:0,rubT:0};
+const FS={st:'idle',pw:0,pt:0,ph:null,x:0,y:0,z:0,out:0,t:0,leader:1.5,fish:null,drag:.7,strain:0,slack:0,sp:0,still:0,flip:9,swing:0,ten:0,pull:0,bite:null,tw:0,twT:0,rubT:0,toothT:0,toothMax:10,toothWarn:0};
 const gl=$('gl');
 
 /* ---- canne, ligne, leurre ---- */
@@ -30,9 +30,9 @@ function refreshGear(){
   const k=[S.rod,S.reel,S.line].join();if(k!==FS.gk){FS.gk=k;FS.drag=clamp((S.opt.frein??.78)*maxLoad()/g.reel.kg,.1,1)}
   if(lureId!==S.lure){lureId=S.lure;if(lureM)W.scene.remove(lureM);lureM=lureMesh(S.lure);W.scene.add(lureM)}
 }
-const maxLoad=()=>{const g=gear();return Math.min(g.rod.kg,g.line.kg)*(S.own.gants?1.12:1)*(1+modStat('force'))}, dragKg=()=>gear().reel.kg*FS.drag;
+const maxLoad=()=>{const g=gear(),ld=activeLeader();return Math.min(g.rod.kg,g.line.kg,ld?ld.leader.kg:Infinity)*(S.own.gants?1.12:1)*(1+modStat('force'))}, dragKg=()=>gear().reel.kg*FS.drag;
 const lineOut=()=>Math.hypot(FS.x-pl.x,FS.z-pl.z,Math.max(0,-FS.y));
-const castDist=(pw=FS.pw,g=gear())=>Math.max((S.boat||G.ride)?20:3,pw*g.rod.cast*(g.lure.m==='flotteur'?.8:g.lure.id==='mouche'?.7:1));
+const castDist=(pw=FS.pw,g=gear())=>Math.max((S.boat||G.ride)?20:3,pw*g.rod.cast*(g.lure.m==='flotteur'?.8:g.lure.id==='mouche'?.7:1)*lineMat(g.line).cast);
 function lestRun(run,p){return Math.max(.2,(+run||0)+(p&&p.lest?+p.lest.run||0:0))}
 function lestSink(base,p){return (+base||1)*(1+(p&&p.lest?+p.lest.sink||0:0))}
 function brake(delta){
@@ -118,7 +118,7 @@ function cast(){
   const g=gear(),d=castDist(FS.pw,g),px=pl.x,pz=pl.z,dx=-Math.sin(pl.yaw),dz=-Math.cos(pl.yaw);
   FS.st='fly';FS.t=0;FS.from=tip.clone();FS.tx=px+dx*d+rnd(-.02,.02)*d;FS.tz=pz+dz*d+rnd(-.02,.02)*d;FS.dur=.5+d/36;FS.arc=1+d*.2;sfx('cast')
 }
-function recall(m){/*GL:recall*/FS.hole=null;FS.gy=0;FS.rapid=false;FS.cutT=0;FS.need=null;FS.tw=0;FS.twT=0;FS.rubT=0;FS.pull=0;FS.perfect=0;if(IN.on)inLeave();FS.st='idle';FS.ph=null;FS.fish=null;FS.bite=null;FS.ten=0;FS.strain=0;rlV=0;setReelSound(0);if(fishM){disposeFish(fishM);fishM=null}if(m)toast(m,2600);
+function recall(m){/*GL:recall*/FS.hole=null;FS.gy=0;FS.rapid=false;FS.cutT=0;FS.need=null;FS.tw=0;FS.twT=0;FS.rubT=0;FS.pull=0;FS.toothT=0;FS.toothMax=10;FS.toothWarn=0;FS.perfect=0;if(IN.on)inLeave();FS.st='idle';FS.ph=null;FS.fish=null;FS.bite=null;FS.ten=0;FS.strain=0;rlV=0;setReelSound(0);if(fishM){disposeFish(fishM);fishM=null}if(m)toast(m,2600);
   if(!S.qty[S.lure]){S.lure='ver';hotbar()}}
 function landLure(){
   FS.x=FS.tx;FS.z=FS.tz;FS.y=-.05;
@@ -133,12 +133,13 @@ const reelK=()=>self.padReel>0?.35+.65*self.padReel:1;
 // Les géants vivent dans leur creux : il faut lancer dans la bonne fosse, souvent en bateau.
 const noirOk=()=>MODS.some(m=>m.id==='noir');
 const dnC={};function deepNeed(f){const m=dnC[S.place]||(dnC[S.place]=(()=>{const o={};for(const q of PLACES[S.place].spots)for(const id of q.sp){const f=F[id];if(f&&!o[id]&&(f.w[1]>=30||f.r<.3))o[id]=q.n}return o})());return(f.cx&&f.cx[S.place])||m[f.id]}
+function hookMatch(f,h){if(!h)return 1;const mid=(f.w[0]+f.w[1])*.5;let m=1;if(h.maxW&&mid>h.maxW*1.5)m*=.25;if(h.minW&&mid<h.minW*.5)m*=.25;return m}
 function odds(){ // poids de chaque espèce au leurre actuel
   const l=gear().lure,wd=-height(FS.x,FS.z),dep=-FS.y,out=[];let sum=0,no=0,bw=0,bp=null;
   const sz=spotAt(FS.x,FS.z);
   const h=S.hour,per=h>20.5||h<5?'nuit':(h<8.5||h>17.5)?'aube':'jour';
   for(const f of FISH){if(!f.pl.includes(S.place))continue;const aff=lureAff(f,l);if(!aff)continue;
-    let w=f.r*aff*((f.pr&&f.pr[S.place])||1);const lic=hasP(f.id);
+    let w=f.r*aff*((f.pr&&f.pr[S.place])||1);w*=hookMatch(f,activeHook()?.hook);const lic=hasP(f.id);
     const gap=Math.max(f.d[0]-dep,dep-f.d[1],0)/(1+.1*f.d[1]);w*=Math.exp(-gap*gap/2);
     if(f.bot&&wd-dep>1.2+.1*wd)w*=.3;
     if(wd<f.wd)w*=Math.max(0,1-(f.wd-wd)/(1+f.wd*.12));
@@ -150,7 +151,7 @@ function odds(){ // poids de chaque espèce au leurre actuel
 function newFish(){
   {const g=modOne('legend',S.place,FS.x,FS.z)||EX.legend(S.place,FS.x,FS.z);if(g)return{sp:g.sp,w:g.w,cm:Math.round(F[g.sp].k*Math.cbrt(g.w)),...(g.ou?{ou:g.ou}:{}),...(hasP(g.sp)?{}:{ill:1})}}
   const {out,sum}=odds();if(!out.length)return null;let r=Math.random()*sum,f=out[0][0];for(const[o,w]of out){r-=w;if(r<=0){f=o;break}}
-  const s=gear().lure.s,t=Math.pow(Math.random(),(2.7-1.35*s)/(1+modStat('chance'))),w=f.w[0]+(f.w[1]-f.w[0])*t;
+  const hk=activeHook()?.hook,s=gear().lure.s+(hk?.size||0),t=Math.pow(Math.random(),(2.7-1.35*s)/(1+modStat('chance'))),w=f.w[0]+(f.w[1]-f.w[0])*t;
   const fish={sp:f.id,w:Math.round(w*1000)/1000,cm:Math.round(f.k*Math.cbrt(w)*rnd(.96,1.04))};if(!hasP(f.id))fish.ill=1;modAll('fish',fish,f);return fish
 }
 function autoDepth(dt){ // cherche la profondeur où ça mord le mieux
@@ -186,14 +187,15 @@ function waterTick(dt){/*GL:eau*/if(FS.hole){glWater(dt);return}
     return}
   // probabilité de touche
   let a;if(l.m==='flotteur'||l.m==='fond')a=FS.sp<.3?1:.2;
-  else{const[v0,v1]=l.v;a=FS.sp<v0*.8?.15:FS.sp>v1*1.3?.35:1;if(l.stop&&FS.flip<2.4)a=1.35;if(l.v[0]===0&&FS.sp<.7)a=1}
+  else{const[v0,v1]=l.v;a=FS.sp<v0*.8?.15:FS.sp>v1*1.3?.35:1;if(l.stop&&FS.flip<2.4)a=1.35;else if(!mv&&FS.flip<2.4)a=Math.max(a,1.12);if(l.v[0]===0&&FS.sp<.7)a=1}
+  if(l.m==='fond'&&rodType(g.rod)==='feeder')a*=1.15;
   const wx={'Pluie':1.2,'Nuageux':1.1,'Brume':1.15}[S.weather]||1;
   const twF=FS.tw>0?(l.m==='flotteur'||l.m==='fond'?1.25:1.85):1;
-  if(Math.random()<dt*.07*(1+modStat('touche'))*Math.min(1.6,odds().sum)*spot(FS.x,FS.z)*a*wx*g.line.vis*(S.own.casque?1.1:1)*(S.own.thermos&&(S.hour>=20||S.hour<8)?1.12:1)*(g.rod.bo&&(g.rod.bo[0]==='*'||g.rod.bo.includes(l.id)||g.rod.bo.includes(l.as))?1.35:1)*twF*pressFactor(FS.x,FS.z)*(li.scrape?1.1:1)){const f=newFish();if(f){FS.bite=f;FS.ph='app';FS.pt=rnd(.9,2.2);FS.fa=rnd(6.28)}}
+  if(Math.random()<dt*.07*(1+modStat('touche'))*Math.min(1.6,odds().sum)*spot(FS.x,FS.z)*a*wx*rigVis()*(S.own.casque?1.1:1)*(S.own.thermos&&(S.hour>=20||S.hour<8)?1.12:1)*(g.rod.bo&&(g.rod.bo[0]==='*'||g.rod.bo.includes(l.id)||g.rod.bo.includes(l.as))?1.35:1)*twF*pressFactor(FS.x,FS.z)*(li.scrape?1.1:1)){const f=newFish();if(f){FS.bite=f;FS.ph='app';FS.pt=rnd(.9,2.2);FS.fa=rnd(6.28)}}
 }
 function showFish(b,t){if(!fishM){fishM=fishShadowMesh();fishM.traverse(o=>o.layers.set(0));W.scene.add(fishM)}
   fishM.scale.setScalar(b.cm/100);fishM.userData.swim?.(clock*11,FS.st==='fight'&&FS.fish.mode==='run'?1.4:.8);const r=.3+Math.max(0,t)*2.2;fishM.position.set(FS.x+Math.cos(FS.fa)*r,Math.min(-.12,FS.y+.02),FS.z+Math.sin(FS.fa)*r);fishM.rotation.set(0,Math.atan2(Math.sin(FS.fa),-Math.cos(FS.fa))+Math.sin(clock*9)*.12,0)}
-function bite(){FS.ph='bite';FS.pt=(gear().lure.m==='leurre'||gear().lure.m==='surface'?1.35:1.8)*dif().win*(S.opt.assist?1.35:1);FS.pm=FS.pt;splash(FS.x,FS.z,gear().lure.m==='surface'?1:.35);sfx('bite');try{navigator.vibrate&&navigator.vibrate(80)}catch(e){}}
+function bite(){FS.ph='bite';FS.pt=(gear().lure.m==='leurre'||gear().lure.m==='surface'?1.35:1.8)*dif().win*(S.opt.assist?1.35:1)*(rodType(gear().rod)==='float'?1.12:1);FS.pm=FS.pt;splash(FS.x,FS.z,gear().lure.m==='surface'?1:.35);sfx('bite');try{navigator.vibrate&&navigator.vibrate(80)}catch(e){}}
 function useBait(){const l=gear().lure;if(l.q&&S.qty[l.id]>0){S.qty[l.id]--;hotbar();save()}}
 function loseFish(m){FS.ph=null;FS.bite=null;if(fishM){disposeFish(fishM);fishM=null}toast(m,2200);if(!S.qty[S.lure])recall(m+' Plus de '+gear().lure.n.toLowerCase()+'.')}
 // à ferrage, le poisson file au large : plus il est gros, plus il s'éloigne du bord
@@ -216,12 +218,21 @@ function hookEscape(k){
 }
 function strike(){
   if(FS.st!=='water')return;FS.swing=.35;
-  if(FS.ph==='bite'){if(FS.noBait)FS.noBait=false;else useBait();const perfect=FS.pt>FS.pm*.55;if(perfect)sfx('hookStrong');else sfx('hook');FS.perfect=perfect?1:0;const b=FS.bite;FS.st='fight';FS.ph=null;FS.fish={...b,f:F[b.sp],st:perfect?.86:1,mode:'run',mt:rnd(1.2,2.4),lat:Math.random()<.5?1:-1,hx:0,hz:0,jy:0,vy:0,t:0};FS.slack=0;FS.strain=0;FS.tear=0;FS.runT=0;FS.y=-.3;act=false;$('fname').textContent=perfect?'Plein fer !':'Ça tire !';FS.okT=clock+(perfect?1.25:.9);hookEscape(FS.fish)}
+  if(FS.ph==='bite'){if(FS.noBait)FS.noBait=false;else useBait();const perfect=FS.pt>FS.pm*.55;if(perfect)sfx('hookStrong');else sfx('hook');FS.perfect=perfect?1:0;const b=FS.bite;FS.st='fight';FS.ph=null;FS.fish={...b,f:F[b.sp],st:perfect?.86:1,mode:'run',mt:rnd(1.2,2.4),lat:Math.random()<.5?1:-1,hx:0,hz:0,jy:0,vy:0,t:0};FS.slack=0;FS.strain=0;FS.tear=0;FS.runT=0;FS.toothT=0;FS.toothMax=rnd(7,13);FS.toothWarn=0;FS.y=-.3;act=false;$('fname').textContent=perfect?'Plein fer !':'Ça tire !';FS.okT=clock+(perfect?1.25:.9);hookEscape(FS.fish)}
   else if(FS.ph==='app'){toast("Pas encore, il n'a rien touché.",1200)}
   else if(FS.ph){FS.ph='app';FS.pt=rnd(1.6,3);toast('Trop tôt ! Il a reculé, il va revenir.',1700)}
   else{FS.out-=.6}
 }
 
+/* ---- dents des carnassiers ---- */
+const toothyFish=f=>['pike','shark','barracuda','gar','wahoo','needle','payara','piranha'].includes(f.sh)||/maski|brochet|requin|barracuda|lepisoste|wahoo|payara|piranha/.test(f.id);
+function toothyTick(k,dt){
+  if(!toothyFish(k.f)||activeLeader()?.leader.kind==='acier'||k.w<=6){FS.toothT=Math.max(0,(FS.toothT||0)-dt*2);return false}
+  FS.toothT=(FS.toothT||0)+dt*(k.mode==='run'?1:.12)*clamp(k.w/18,.5,3);
+  if(FS.toothT>3&&!FS.toothWarn){FS.toothWarn=1;toast('Il mord la ligne ! Un bas de ligne en acier empêche la coupure.',2600)}
+  if(FS.toothT>FS.toothMax){sfx('snap');breakLine('Le poisson a coupé le bas de ligne !');return true}
+  return false
+}
 /* ---- combat ---- */
 function fightTick(dt){/*GL:combat*/if(FS.hole){glFight(dt);return}
   const k=FS.fish,f=k.f,g=gear(),drag=dragKg(),px=pl.x,pz=pl.z;k.t+=dt;
@@ -265,12 +276,13 @@ function fightTick(dt){/*GL:combat*/if(FS.hole){glFight(dt);return}
   if(S.boat){const b=boat(),q=FS.ten*2.2/(b.mass)*dt;bt.px=(bt.px||0)+dx*q;bt.pz=(bt.pz||0)+dz*q}
   showFight();
   // forcer pendant une course déchire la prise ; un court délai laisse le temps de réagir
-  if(k.mode==='run'){FS.runT+=dt;if(FS.runT>.45&&(act||FS.heave>.35))FS.tear+=dt*dif().tear*(act&&FS.heave>.35?1.6:1)}else{FS.runT=0;FS.tear=Math.max(0,FS.tear-dt*.035)}
+  if(k.mode==='run'){FS.runT+=dt;if(FS.runT>.45&&(act||FS.heave>.35))FS.tear+=dt*dif().tear*(act&&FS.heave>.35?1.6:1)*lineMat(g.line).tear}else{FS.runT=0;FS.tear=Math.max(0,FS.tear-dt*.035)}
   if(FS.tear>=1){sfx('snap');recall("Décroché ! Lâche quand il court.");return}
   // second souffle près du quai
   if(!k.wind&&dif().wind&&d<9&&k.st<.45&&k.w>.35){k.wind=1;if(Math.random()<.7){k.st=Math.min(1,k.st+dif().wind);k.mode='run';k.mt=rnd(1.6,3);sfx('splash');splash(FS.x,FS.z,1.5);toast('Second souffle !',1100)}}
+  if(toothyTick(k,dt))return;
   // ruptures
-  const load=FS.ten/maxLoad();if(load>1)FS.strain+=((load-1)*2+.14)*dt*dif().strain;else FS.strain=Math.max(0,FS.strain-dt*.5);
+  const load=FS.ten/maxLoad();if(load>1)FS.strain+=((load-1)*2+.14)*dt*dif().strain*lineMat(g.line).strain;else FS.strain=Math.max(0,FS.strain-dt*.5);
   if(lineOut()>g.line.len){sfx('snap');breakLine('Bobine vide, la ligne a cassé !');return}
   if(FS.strain>1){sfx('snap');breakLine('La ligne a cassé ! Lâche quand il tire.');return}
   if(FS.slack>dif().slack){k.st=0;recall("Décroché ! Mouline quand il fonce vers toi.");return}
@@ -289,7 +301,7 @@ function landFish(){
   const xp=Math.round((k.f.x*(.6+k.w/k.f.w[1]*2)+(PLACES[S.place].lv>2?6*PLACES[S.place].lv**1.05:0))*(S.own.guide?1.25:1)*(1+modStat('xp'))),done=fn=>{disposeFish(fishM);fishM=null;$('catch').classList.add('hide');fn();
     const r=S.log[fish.sp]||(S.log[fish.sp]={n:0,max:0,cm:0});r.n++;if(fish.w>r.max){r.max=fish.w;r.cm=fish.cm}if(isTrophy(fish.sp,fish.w))S.trophies++;recall();save();wantLock()};
   const ev=rel=>{let exEv;const z=spotAt(FS.x,FS.z);exEv={sp:fish.sp,w:fish.w,cm:fish.cm,trophy:isTrophy(fish.sp,fish.w),place:S.place,spot:z?z.n:null,dock:S.boat?null:S.dock,lure:S.lure,hour:S.hour,weather:S.weather,boat:S.boat,release:!!rel,ill:!!fish.ill,ou:fish.ou||null,fish,friends:NET.peers?NET.peers.size:0};QUESTS.on('catch',exEv);EX.on('catch',exEv);EV('catch',exEv)};
-  catchCard(fish,{keep(){if(coolerKg()+fish.w>coolerCap())return;done(()=>{S.cooler.push(fish);addXp(xp);ev(0)})},release(){done(()=>{addXp(Math.round(xp*1.5));ev(1)})}});
+  catchCard(fish,{keep(){if(coolerKg()+fish.w>coolerCap())return;done(()=>{S.cooler.push(fish);addXp(xp);ev(0)})},release(){done(()=>{addXp(Math.round(xp*releaseXpMult()));ev(1)})}});
   setTimeout(()=>{const b=$('ckeep');(b&&!b.disabled?b:$('crel'))?.focus()},350);
 }
 
@@ -547,6 +559,18 @@ function drawProfil(p){
   else{q.beginPath();q.ellipse(cx,yl,7,4.2,.35,0,7);q.fill();q.stroke();q.beginPath();q.moveTo(cx-6,yl-2);q.lineTo(cx-11,yl-5);q.moveTo(cx-6,yl+2);q.lineTo(cx-11,yl+5);q.stroke();q.beginPath();q.arc(cx+5,yl+3,2.4,.2,Math.PI*1.4);q.stroke()}
   if(p.scrape){q.fillStyle='#ffd9a0';for(let i=0;i<5;i++){const t=clock*7+i*1.3;q.globalAlpha=.35+.55*Math.abs(Math.sin(t*1.7));q.beginPath();q.arc(cx+Math.sin(t)*12,y1-Math.abs(Math.cos(t))*7,1.4,0,7);q.fill()}q.globalAlpha=1}
 }
+function retrieveTech(){
+  if(FS.st==='fight')return FS.fish.mode==='run'?'Rush · lâche / ne mouline pas':FS.fish.mode==='charge'?'Charge · mouline pour garder la tension':'Récupère / pompe';
+  if(FS.st!=='water')return '';
+  const l=gear().lure;
+  if(FS.hole)return act?'Lift · remontée':'Dandine / pause';
+  if(FS.tw>0)return 'Twitch';
+  if(l.m==='flotteur')return 'Flotteur · dérive';
+  if(l.m==='fond')return act?'Fond · récupération':'Posé au fond';
+  if(l.m==='surface')return act?(turbo?'Surface · rapide':'Surface · linéaire'):'Surface · pause / stop & go';
+  if(act)return (turbo?'Linéaire · rapide ':'Linéaire · lent ')+FS.sp.toFixed(1).replace('.',',')+' m/s';
+  return l.stop?'Lift & drop · pause':'Stop & go · pause';
+}
 function profileTick(){
   const el=$('profil');if(!el)return;
   const on=S.opt.sonde!==0&&!IN.on&&(FS.st==='water'||FS.st==='fight');
@@ -557,6 +581,7 @@ function profileTick(){
   const f1=n=>n.toLocaleString('fr-CA',{minimumFractionDigits:1,maximumFractionDigits:1});
   pfSet('pft',fight?'Poisson':'Leurre');
   pfSet('pfst',fight?(p.gap<=.14?'Au fond':p.depth<=.15?'En surface':'À '+f1(p.gap)+' m du fond'):p.scrape?'Gratte le fond':p.state==='bottom'?'Au fond':p.state==='surface'?'En surface':p.state==='near'?'Près du fond':'En pleine eau');
+  pfSet('pftech',retrieveTech());
   pfSet('pfdep',f1(p.depth)+' m');pfSet('pfbottom',f1(p.wd)+' m');pfSet('pfgap',f1(p.gap)+' m');pfSet('pfdist',f1(Math.hypot(FS.x-pl.x,FS.z-pl.z))+' m');
   const wt=activePlomb(),row=$('pfplrow'),m=gear().lure.m;
   if(row){row.classList.toggle('hide',!wt);if(wt){const act=wt.lest&&(m==='leurre'||m==='fond');pfSet('pfpl',act?wt.short:wt.short+' · inactif');row.title=act?wt.n+' : '+wt.st.join(', '):'Ce leurre ne coule pas : le plomb est sans effet.'}}
@@ -668,7 +693,7 @@ function begin(){playing=true;$('start').classList.add('hide');$('hud').classLis
   if(!S.xp)setTimeout(()=>toast('Regarde vers le lac et tiens le clic',3500),500)}
 self.claude?.hot?.snapshot?.(()=>{save();return{}});
 setTimeout(()=>{try{boot()}catch(e){console.error(e);$('loadmsg').textContent=/webgl/i.test(e&&e.message)?"La 3D n'a pas démarré. Active l'accélération matérielle (WebGL) de ton navigateur, puis recharge la page.":'Le jeu a planté au démarrage : '+(e&&e.message||e)}},30);
-self.__jeu={/*GL:expo*/get GL(){return typeof GL==='undefined'?null:GL},ground:(x,z)=>ground(x,z),height:(x,z)=>height(x,z),get ice(){return w_ice},odds:()=>odds(),ntT:o=>ntClean(o),CHAT,NET,chMsgs:()=>chMsgs,quick:()=>quickBack(),MODS,TOOL,SPOT,OUTF,EV,annonce,sup,addSup,price,ACT,worldBuild,EXTRAS,near:()=>near(),useKey:()=>useKey(),wh:(x,z)=>walkHeight(x,z),hit:(x,z,r)=>solid(x,z,r),setMenu,canon,useK:()=>useKey(),IN,inEnter,inUse,jump,JP,adAct,tr:(x,z)=>trail(x,z),vh,ST,stPlace,stTake,stClear,CASINO,QUESTS,F,L,fishVal,FISH,PLACES,VEHICLES,BOATS,NET,PAD,vehKey,boatKey,toDock,set tp(v){tp=v},get S(){return S},FS,G,W,pl,bt,key,press,release,strike,step,openT,landFish,fishDef:id=>F[id],newFish,dragKg,lineOut,castDist,lureInfo,lureDepth,rodCap,rodsOut,bestNet,netStat,begin};
+self.__jeu={/*GL:expo*/get GL(){return typeof GL==='undefined'?null:GL},ground:(x,z)=>ground(x,z),height:(x,z)=>height(x,z),get ice(){return w_ice},odds:()=>odds(),ntT:o=>ntClean(o),CHAT,NET,chMsgs:()=>chMsgs,quick:()=>quickBack(),MODS,TOOL,SPOT,OUTF,EV,annonce,sup,addSup,price,ACT,worldBuild,EXTRAS,near:()=>near(),useKey:()=>useKey(),wh:(x,z)=>walkHeight(x,z),hit:(x,z,r)=>solid(x,z,r),setMenu,canon,useK:()=>useKey(),IN,inEnter,inUse,jump,JP,adAct,tr:(x,z)=>trail(x,z),vh,ST,stPlace,stTake,stClear,CASINO,QUESTS,F,L,fishVal,FISH,PLACES,VEHICLES,BOATS,NET,PAD,vehKey,boatKey,toDock,set tp(v){tp=v},get S(){return S},FS,G,W,pl,bt,key,press,release,strike,step,openT,landFish,fishDef:id=>F[id],newFish,dragKg,lineOut,castDist,lureInfo,lureDepth,rodCap,rodsOut,bestNet,netStat,activeLeader,activeHook,rigVis,hookMatch,toothyFish,toothyTick,releaseXpMult,begin};
 }
 </script>
 </body>

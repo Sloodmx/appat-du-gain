@@ -10,7 +10,7 @@ function adLogin(){const i=$('adpin'),v=i?i.value.trim():'';if(Date.now()<adWait
 const hasP=k=>!!(S.own.pall||S.own[P_OF[k]&&P_OF[k].id]||/*WE:permis*/weLic(k));
 const SAVE='appat-du-gain-1',MAXLV=50;
 const OPT0={fov:65,day:1,inv:0,lb:0,mini:1,mmp:0,mms:150,mmz:95,mmr:1,mk:1,goal:1,sway:1,evt:1,frein:.78,assist:0,sonde:1};
-const fresh=()=>({v:1,pv:1,bonus:{},money:60,xp:0,lv:1,rod:'r0',reel:'m0',line:'l0',lure:'ver',plomb:null,own:{r0:1,m0:1,l0:1,p0:1},qty:{ver:-1},sup:{},boat:null,riding:null,last:null,lastVeh:null,dock:0,place:'lac',day:1,hour:6.5,weather:'Ensoleillé',nextW:12,cooler:[],log:{},orders:[],oday:0,trophies:0,fav:[],opt:{sens:1,vol:.6,mus:.35,q:1,dif:1,adm:0,...OPT0}});
+const fresh=()=>({v:1,pv:1,bonus:{},money:60,xp:0,lv:1,rod:'r0',reel:'m0',line:'l0',lure:'ver',plomb:null,sac:null,own:{r0:1,m0:1,l0:1,p0:1},qty:{ver:-1},sup:{},boat:null,riding:null,last:null,lastVeh:null,dock:0,place:'lac',day:1,hour:6.5,weather:'Ensoleillé',nextW:12,cooler:[],log:{},orders:[],oday:0,trophies:0,fav:[],opt:{sens:1,vol:.6,mus:.35,q:1,dif:1,adm:0,...OPT0}});
 let S=fresh();
 const byId=(arr,id)=>arr.find(o=>o.id===id);
 const num=(v,d,a=-1e9,b=1e9)=>{v=+v;return Number.isFinite(v)?Math.min(b,Math.max(a,v)):d};
@@ -29,6 +29,7 @@ function clean(o){
   for(const [k,a] of [['rod',RODS],['reel',REELS],['line',LINES]])if(byId(a,o[k])&&s.own[o[k]])s[k]=o[k];
   if(L[o.lure]&&s.qty[o.lure])s.lure=o.lure;
   {const pl=byId(EXTRAS,o.plomb);if(pl&&pl.lest&&s.own[pl.id])s.plomb=pl.id}
+  {const sg=byId(EXTRAS,o.sac);if(sg&&sg.rodCap&&s.own[sg.id])s.sac=sg.id}
   s.fav=Array.isArray(o.fav)?[...new Set(o.fav)].filter(i=>typeof i==='string'&&Object.hasOwn(L,i)).slice(0,9):[];
   if(byId(BOATS,o.last)&&s.own[o.last])s.last=o.last;if(byId(VEHICLES,o.lastVeh)&&s.own[o.lastVeh])s.lastVeh=o.lastVeh;s.dock=Math.round(num(o.dock,0,0,9));
   if(Object.hasOwn(PLACES,o.place)&&PLACES[o.place].lv<=s.lv&&(!PLACES[o.place].lock||s.own[PLACES[o.place].lock]))s.place=o.place;/*WE:retour*/{const q=weBack(o,s.place);if(PLACES[q].lv<=s.lv)s.place=q}
@@ -57,8 +58,23 @@ function importSave(t){try{const s=clean(JSON.parse(atob(String(t).trim())));if(
 const gear=()=>({rod:byId(RODS,S.rod),reel:byId(REELS,S.reel),line:byId(LINES,S.line),lure:L[S.lure]});
 const plombOf=id=>id?EXTRAS.find(e=>e.id===id&&e.lest)||null:null;
 const activePlomb=()=>{const p=plombOf(S.plomb);return p&&S.own[p.id]?p:null};
+const sacOf=id=>id?EXTRAS.find(e=>e.id===id&&e.rodCap)||null:null;
+const activeSac=()=>{const p=sacOf(S.sac);return p&&S.own[p.id]?p:null};
+const rodCap=()=>{const p=activeSac();return p?(+p.rodCap||2):2};
+const rodsOut=()=>1+ST.list.length;
+const bestNet=()=>{let b=null;for(const e of EXTRAS)if(e.net&&S.own[e.id]&&(!b||(e.net.reach||0)>(b.net.reach||0)))b=e;return b};
+const netStat=()=>{const n=bestNet();return{reach:4.6,ease:.28,...(n&&n.net||{})}};
+const extraStats=e=>[e.cap?`Capacité ${nf(e.cap)} kg`:'',e.q?`Paquet de ${e.q}`:'',e.q&&S.own[e.id]&&sup(e.id)?`${nf(sup(e.id))} en stock`:'',...(e.st||[])];
+const extraEq=e=>!!((e.lest&&S.plomb===e.id)||(e.rodCap&&S.sac===e.id)||(e.net&&(bestNet()||{}).id===e.id)||(e.keep&&S.own[e.id]));
+const extraBtns=e=>{
+  if(e.lest){const eq=S.plomb===e.id;return btn('eqplomb',e.id,eq?'Retirer':'Équiper',!eq)}
+  if(e.rodCap){const eq=S.sac===e.id;return btn('eqsac',e.id,eq?'Retirer':'Équiper',!eq)}
+  if(e.net){const eq=(bestNet()||{}).id===e.id;return btn('x',e.id,eq?'Meilleur filet':'En réserve',0,1)}
+  if(e.keep)return btn('x',e.id,'En place',0,1);
+  return btn('x',e.id,'En ta possession',0,1);
+};
 const boat=()=>byId(BOATS,S.boat)||null;
-const coolerCap=()=>/*GL:cale*/modStat('cap')+Math.max(15,...EXTRAS.map(e=>S.own[e.id]&&e.cap||0))+Math.max(0,...BOATS.map(b=>S.own[b.id]?b.cap:0))+Math.max(0,...VEHICLES.map(v=>S.own[v.id]?v.cap:0));
+const coolerCap=()=>/*GL:cale*/modStat('cap')+Math.max(15,...EXTRAS.map(e=>S.own[e.id]&&e.cap||0))+EXTRAS.reduce((a,e)=>a+(S.own[e.id]&&e.keep||0),0)+Math.max(0,...BOATS.map(b=>S.own[b.id]?b.cap:0))+Math.max(0,...VEHICLES.map(v=>S.own[v.id]?v.cap:0));
 const coolerKg=()=>S.cooler.reduce((a,f)=>a+f.w,0);
 const xpNeed=lv=>/*OB:xp*/Math.round(110*lv**1.72*(1+Math.max(0,lv-10)/14));
 const rank=()=>RANK[Math.min(RANK.length-1,Math.floor((S.lv-1)/2))];
@@ -134,18 +150,18 @@ const rodFree=id=>(+S.own[id]||0)-ST.list.filter(o=>o.rod===id).length;
 let sacT='leurres',shXt='';
 function vSac(){
   const grid=a=>`<div class="grid">${a.join('')}</div>`,own=(a,k,slot,st)=>grid(a.filter(o=>S.own[o.id]).map(o=>{const eq=S[slot]===o.id,n=+S.own[o.id],u=slot==='rod'?n-rodFree(o.id):0;return card(o,k,[...st(o),slot==='rod'&&n>1?n+' en ta possession':'',u?u+' sur un support':''],{eq,price:eq?'En main':'',b:eq?btn('x',o.id,'Équipé',0,1):slot==='rod'&&rodFree(o.id)<1?btn('x',o.id,'Sur un support',0,1):btn('eq',o.id,'Équiper',1)})}));
-  const E=EXTRAS.filter(e=>e.q?sup(e.id):S.own[e.id]),B=BOATS.filter(b=>S.own[b.id]),V=VEHICLES.filter(b=>S.own[b.id]),ex=k=>E.filter(e=>k==='special'?!['glace','chasse','habit',undefined].includes(e.g):e.g===k),T=[['leurres','Leurres',1],['cannes','Cannes et lignes',1],['lest','Plombs et lest',ex('lest').length],['peche','Matériel de pêche',ex(undefined).length],['habit','Vêtements',ex('habit').length],['chasse','Chasse',ex('chasse').length],['glace','Glace',ex('glace').length],['special','Objets spéciaux',ex('special').length],['engins','Bateaux et véhicules',B.length+V.length]].filter(t=>t[2]);if(!T.some(t=>t[0]===sacT))sacT='leurres';
+  const E=EXTRAS.filter(e=>e.q?sup(e.id):S.own[e.id]),B=BOATS.filter(b=>S.own[b.id]),V=VEHICLES.filter(b=>S.own[b.id]),ex=k=>E.filter(e=>k==='special'?!['glace','chasse','habit',undefined].includes(e.g):e.g===k),T=[['leurres','Leurres',1],['cannes','Cannes et lignes',1],['sac','Sacs de canne',ex('sac').length],['net','Filets et nasses',ex('net').length],['lest','Plombs et lest',ex('lest').length],['peche','Matériel de pêche',ex(undefined).length],['habit','Vêtements',ex('habit').length],['chasse','Chasse',ex('chasse').length],['glace','Glace',ex('glace').length],['special','Objets spéciaux',ex('special').length],['engins','Bateaux et véhicules',B.length+V.length]].filter(t=>t[2]);if(!T.some(t=>t[0]===sacT))sacT='leurres';
   let h=`<div class="row seg" style="margin-bottom:18px;flex-wrap:wrap" role="group" aria-label="Catégories">${T.map(([k,t])=>`<button data-act="sact" data-id="${k}" class="${k===sacT?'on':''}" aria-pressed="${k===sacT}">${t}</button>`).join('')}</div>`;
   if(sacT==='leurres')h+=`<h3 class="sec">Leurres et appâts</h3><p>L'étoile met un leurre dans la barre rapide.</p><ul class="fl iv">${ownedLures().map(l=>`<li>${img(pic('lure',l.id))}<div><b>${l.n}</b>${l.price?nf(S.qty[l.id])+' en stock':'Illimité'}</div><span class="v"></span><div class="row">${favBtn(l.id)}${btn('uselure',l.id,S.lure===l.id?'En main':'Utiliser',S.lure!==l.id,S.lure===l.id)}</div></li>`).join('')}</ul>`;
-  if(sacT==='cannes'){h+='<h3 class="sec">Cannes</h3>'+own(RODS,'rod','rod',o=>[`Résistance ${nf(o.kg,o.kg%1?1:0)} kg`,`Lancer ${o.cast} m`]);
+  if(sacT==='cannes'){const sb=activeSac(),bn=bestNet();h+=`<p style="margin-bottom:6px">Sac : <b>${sb?sb.n:'Sac de base'}</b> — ${rodsOut()} / ${rodCap()} canne${rodCap()>1?'s':''} en pêche (celle en main comprise). ${rodsOut()>=rodCap()?'Sac plein.':'Il reste '+(rodCap()-rodsOut())+' place'+(rodCap()-rodsOut()>1?'s':'')+'.'}</p><p style="margin-bottom:10px">Filet : <b>${bn?bn.n:'Aucune épuisette'}</b> · Conservation : <b>${nf(coolerCap())} kg</b></p>`;h+='<h3 class="sec">Cannes</h3>'+own(RODS,'rod','rod',o=>[`Résistance ${nf(o.kg,o.kg%1?1:0)} kg`,`Lancer ${o.cast} m`]);
   h+='<h3 class="sec">Moulinets</h3>'+own(REELS,'reel','reel',o=>[`Frein max. ${nf(o.kg,o.kg%1?1:0)} kg`]);
   h+='<h3 class="sec">Lignes</h3>'+own(LINES,'line','line',o=>[`Casse à ${nf(o.kg,o.kg%1?1:0)} kg`,`${o.len} m`])}
   if(sacT==='engins'&&B.length)h+='<h3 class="sec">Embarcations</h3>'+grid(B.map(b=>{const eq=S.boat===b.id,no=b.big&&!PLACES[S.place].big;return card(b,'boat',[`${nf(b.sp*3.6)} km/h`,`Cale ${nf(b.cap)} kg`],{eq,price:'',b:btn('launch',b.id,eq?"À l'eau":no?'Trop gros pour ici':"Mettre à l'eau",!eq&&!no,eq||no)})}));
   if(sacT==='engins'&&V.length)h+='<h3 class="sec">Véhicules</h3>'+grid(V.map(v=>card(v,'veh',[`${nf(v.sp*3.6)} km/h`],{eq:S.riding===v.id,price:'',b:btn('ride',v.id,'Conduire',1)})));
-  const X=sacT==='peche'?ex(undefined):['habit','chasse','glace','special','lest'].includes(sacT)?ex(sacT):[];if(X.length)h+=grid(X.map(e=>{const pl=e.lest,eq=!!pl&&S.plomb===e.id;return card(e,'extra',[e.q?nf(sup(e.id))+' en stock':'',...(e.st||[])],{eq,price:eq?'Équipé':'',b:modOne('extraBtn',e)||(pl?btn('eqplomb',e.id,eq?'Retirer':'Équiper',!eq): '')})}));
+  const X=sacT==='peche'?ex(undefined):['habit','chasse','glace','special','lest','sac','net'].includes(sacT)?ex(sacT):[];if(X.length)h+=grid(X.map(e=>{const gear=!!(e.lest||e.rodCap||e.net||e.keep),eq=gear&&extraEq(e);return card(e,'extra',extraStats(e),{eq,price:eq?(e.keep?'En place':e.net?'En main':e.lest||e.rodCap?'Équipé':'En main'):'',b:modOne('extraBtn',e)||(gear?extraBtns(e):'')})}));
   return h+(modOne('sacPlus')||'');
 }
-const SHG=[[undefined,'Pêche'],['lest','Plombs et lest'],['glace','Pêche sur glace'],['chasse','Chasse'],['habit','Habits'],['special','Objets spéciaux']];
+const SHG=[[undefined,'Pêche'],['lest','Plombs et lest'],['sac','Sacs de canne'],['net','Filets et nasses'],['glace','Pêche sur glace'],['chasse','Chasse'],['habit','Habits'],['special','Objets spéciaux']];
 
 /* inventaire : revente à moitié prix, ou jeter */
 const INV=[['Cannes',RODS,'rod'],['Moulinets',REELS,'reel'],['Lignes',LINES,'line'],['Embarcations',BOATS,'boat'],['Véhicules',VEHICLES,'veh'],['Équipement',EXTRAS,'extra']];
@@ -179,7 +195,7 @@ function lureGrid(){
   }).join('')}</div>`:'<p>Aucun leurre avec ces filtres. Enlèves-en un.</p>');
 }
 // grille d'achat d'équipement, réutilisable par les autres marchands
-const shGrid=l=>`<div class="grid">${l.map(e=>{const pl=e.lest,own=S.own[e.id]&&!e.q,eq=!!pl&&S.plomb===e.id;return card(e,'extra',[e.cap?`Capacité ${nf(e.cap)} kg`:'',e.q?`Paquet de ${e.q}`:'',e.q&&sup(e.id)?`${nf(sup(e.id))} en stock`:'',...(e.st||[])],{eq,price:own?(pl?(eq?'Équipé':'Acheté'):'Acheté'):cost(e),b:own?(pl?btn('eqplomb',e.id,eq?'Retirer':'Équiper',!eq):btn('x',e.id,'En ta possession',0,1)):buyBtn(e)})}).join('')}</div>`;
+const shGrid=l=>`<div class="grid">${l.map(e=>{const own=S.own[e.id]&&!e.q,eq=own&&extraEq(e),gr=!!(e.lest||e.rodCap||e.net||e.keep);return card(e,'extra',extraStats(e),{eq,price:own?(gr?(e.lest||e.rodCap?(eq?'Équipé':'Acheté'):e.net?(eq?'En main':'En réserve'):'En place'):'Acheté'):cost(e),b:own?(gr?extraBtns(e):btn('x',e.id,'En ta possession',0,1)):buyBtn(e)})}).join('')}</div>`;
 function vShop(){
   const LINE={permits:"« Pas de permis, pas de poisson. Le garde passe souvent, pis il est pas jasant. »",inv:"« Tu veux faire de la place ? Je te reprends ton stock à moitié prix, pas une cenne de plus. »",lures:"« Regarde bien le mode d'emploi. Un bon leurre à la mauvaise profondeur, ça pogne rien. »",rods:"« La canne, c'est la force. Mais la ligne la plus faible des deux casse en premier. »",reels:"« Le frein, c'est ce qui te sauve quand le poisson part en fou. »",lines:"« Prends une ligne au moins aussi forte que ta canne, sinon tu gaspilles. »",boats:"« Avec une embarcation, t'as accès à l'eau creuse. C'est là que les gros sont. »",vehicles:"« Fais le tour du lac par les sentiers. Mets ton casque, pis ralentis dans les courbes. »",extras:"« Commence par une glacière. Tu vas me remercier au marché. »"};
   let h=ppTalk('josee','Josée, à la caisse',LINE[shopTab]);
@@ -323,7 +339,7 @@ function vLog(){
   <p id="lgn" role="status"></p><div class="grid" id="lglist" data-tri="carte">${[...FISH].sort((a,b)=>rk.get(a)-rk.get(b)||ix.get(a)-ix.get(b)).map(f=>lgCard(f,ix.get(f))).join('')}</div>`;
 }
 const KEYS=()=>[['Souris','Regarder autour (glisser le doigt sur un écran tactile)'],['Échap','Afficher ou cacher le menu, fermer une page'],['Clic gauche maintenu','Charger le lancer, relâcher pour lancer, puis maintenir pour mouliner'],['Clic gauche','Ferrer quand le cercle devient rouge'],['Clic droit','Annuler et ramener la ligne. En combat, deux fois pour lâcher le poisson'],['Molette, + et −','Profondeur du flotteur ; en combat, règle le frein'],['1 à 9','Changer de leurre'],['G et R','Garder ou relâcher ta prise'],['F2','Mode admin, une fois déverrouillé dans Réglages'],['Manette','RT lancer et mouliner, A ferrer, B annuler, sticks bouger et regarder, Y bateau, LB véhicule, X agir'],...BINDS.flatMap(g=>g[1].map(([d,n])=>[esc5(kl(d)),n]))];
-const TIPS=[['Tirer et mouliner',"Quand il se repose, recule pour lever la canne, puis mouline. Le poisson avance deux fois plus vite."],['Pêcher en double',"Plante un porte-canne, ajoute des grelots, et pêche avec une autre canne en attendant qu'ils sonnent."],['Pour commencer',"Monte un ver, lance à une vingtaine de mètres et attends que le flotteur cale. Ferre tout de suite. Trois ou quatre perchaudes paient ta première cuillère."],['Leurre et profondeur',"Chaque espèce a ses leurres et sa profondeur. Avec un flotteur, règle la profondeur à la molette. Avec un leurre, laisse-le couler plus longtemps pour pêcher creux. Le carnet se remplit après chaque nouvelle espèce."],['Récupération',"Un leurre immobile pogne peu. Garde une vitesse régulière, sauf pour les leurres qui aiment les pauses : mouline deux secondes, arrête une seconde."],['Combat',"Quand le poisson part, arrête de mouliner et laisse le frein travailler. Quand il se repose, ramène. Si la barre de tension passe au rouge trop longtemps, la ligne casse et tu perds ton leurre."],['Frein',"Garde-le autour des deux tiers de ce que ta ligne supporte. Trop serré, ça casse. Trop lousse, le poisson vide ta bobine."],['Où lancer',"Cherche les quenouilles, les roches et les ronds dans l'eau. Les gros poissons demandent de l'eau creuse, donc une embarcation."],['Lire la sonde du leurre',"Le panneau à droite montre où ton leurre se trouve dans l'eau : sa profondeur, le fond et la distance qui l'en sépare. Quand il gratte le fond, ça attire les poissons de fond."]];
+const TIPS=[['Tirer et mouliner',"Quand il se repose, recule pour lever la canne, puis mouline. Le poisson avance deux fois plus vite."],['Pêcher en double',"Plante un porte-canne, ajoute des grelots, et pêche avec une autre canne en attendant qu'ils sonnent."],['Pour commencer',"Monte un ver, lance à une vingtaine de mètres et attends que le flotteur cale. Ferre tout de suite. Trois ou quatre perchaudes paient ta première cuillère."],['Leurre et profondeur',"Chaque espèce a ses leurres et sa profondeur. Avec un flotteur, règle la profondeur à la molette. Avec un leurre, laisse-le couler plus longtemps pour pêcher creux. Le carnet se remplit après chaque nouvelle espèce."],['Récupération',"Un leurre immobile pogne peu. Garde une vitesse régulière, sauf pour les leurres qui aiment les pauses : mouline deux secondes, arrête une seconde."],['Combat',"Quand le poisson part, arrête de mouliner et laisse le frein travailler. Quand il se repose, ramène. Si la barre de tension passe au rouge trop longtemps, la ligne casse et tu perds ton leurre."],['Frein',"Garde-le autour des deux tiers de ce que ta ligne supporte. Trop serré, ça casse. Trop lousse, le poisson vide ta bobine."],['Où lancer',"Cherche les quenouilles, les roches et les ronds dans l'eau. Les gros poissons demandent de l'eau creuse, donc une embarcation."],['Lire la sonde du leurre',"Le panneau à droite montre où ton leurre se trouve dans l'eau : sa profondeur, le fond et la distance qui l'en sépare. Quand il gratte le fond, ça attire les poissons de fond."],['Sacs, filets et nasses',"Ton sac de cannes limite le nombre de cannes sorties : la tienne en main, plus celles sur les supports et les porte-cannes du bateau. Une meilleure épuisette sort les poissons plus tôt, et une nasse ajoute de la place de conservation."]];
 const ON=[['1','Oui'],['0','Non']],sg=(k,t,o)=>`<div style="margin-bottom:14px"><p style="font-weight:600;margin-bottom:4px">${t}</p><div class="row seg">${o.map(([v,n])=>`<button data-act="opt" data-sub="${k}" data-id="${v}" class="${+v===S.opt[k]?'on':''}" aria-pressed="${+v===S.opt[k]}">${n}</button>`).join('')}</div></div>`;
 const pct=v=>Math.round(v*100)+' %';
 const rng=(id,t,a,b,st,v)=>`<label for="${id}"><span style="display:flex;justify-content:space-between"><span>${t}</span><output id="${id}v" for="${id}">${pct(v)}</output></span><input type="range" id="${id}" min="${a}" max="${b}" step="${st}" value="${v}"></label>`;
@@ -390,11 +406,12 @@ function closePanel(){if(!panelOpen)return;EX.leave();panelOpen=false;bindWait=n
 function refresh(){hud();hotbar();if(panelOpen)renderPanel(1);save()}
 function pay(o){if(S.lv<o.lv||S.money<o.price)return false;S.money-=o.price;sfx('cash');return true}
 const slotOf=id=>byId(RODS,id)?'rod':byId(REELS,id)?'reel':byId(LINES,id)?'line':null;
-function equip(id){const s=slotOf(id);if(s&&S.own[id]){S[s]=id;G.gearChanged?.()}if(plombOf(id)&&S.own[id]&&!activePlomb()){S.plomb=id;G.gearChanged?.()}}
+function equip(id){const s=slotOf(id);if(s&&S.own[id]){S[s]=id;G.gearChanged?.()}if(plombOf(id)&&S.own[id]&&!activePlomb()){S.plomb=id;G.gearChanged?.()}if(sacOf(id)&&S.own[id]&&!activeSac()){S.sac=id;G.gearChanged?.()}}
 const ACT={
   buy(id){const o=[RODS,REELS,LINES,BOATS,EXTRAS,VEHICLES,PERMITS].map(a=>byId(a,id)).find(Boolean);/*VQ:achat*/if(o&&o.secret)return;if(o&&o.q&&pay(o)){addSup(id,o.q);EV('achat',{id});return}if(o&&byId(RODS,id)&&S.own[id]){if(S.own[id]<9&&pay(o)){S.own[id]++;QUESTS.on('buy',{id})}return}if(o&&!S.own[id]&&pay(o)){S.own[id]=1;EV('achat',{id});QUESTS.on('buy',{id});equip(id);G.gearChanged?.()}},
   eq(id){equip(id);sfx('ui')},
   eqplomb(id){const pl=plombOf(id);if(!pl||!S.own[id])return;S.plomb=S.plomb===id?null:id;sfx('ui');toast(S.plomb?pl.n+' équipé':'Plomb retiré',1200);G.gearChanged?.()},
+  eqsac(id){const sg=sacOf(id);if(!sg||!S.own[id])return;const cur=S.sac===id,nxt=cur?2:(+sg.rodCap||2);if(rodsOut()>nxt){toast(`Range ${rodsOut()-nxt} canne${rodsOut()-nxt>1?'s':''} sur un support ou dans le bateau avant de changer de sac.`,3000);return}S.sac=cur?null:id;sfx('ui');toast(S.sac?sg.n+' équipé : '+rodCap()+' cannes':'Sac de base : 2 cannes',1600);G.gearChanged?.()},
   sact(id){sacT=id;sfx('ui')},shx(id){shXt=id;sfx('ui')},
   lure(id){const l=L[id];if(l&&l.price&&pay(l)){S.qty[id]=(S.qty[id]||0)+(l.q||1);QUESTS.on('buy',{id})}},
   luf(id,t){const k=t.dataset.sub;if(k in LUF)LUF[k]=k==='m'?id:+id;sfx('ui')},
@@ -421,8 +438,8 @@ const ACT={
   sellone(id){const l=L[id];if(!l||!l.price||l.q||!(S.qty[id]>0))return;const v=lureVal(l,1);S.money+=v;invDrop(id,1);invAsk='';invMsg=`${l.n} : revendu pour ${fmt(v)}.`;sfx('cash')},
   sellures(id){const l=L[id],q=S.qty[id];if(!l||!l.price||!(q>0)||!invSure('sellures'+id))return;const v=lureVal(l,q);S.money+=v;invDrop(id,q);invMsg=`${l.n} : tout revendu pour ${fmt(v)}.`;sfx('cash')},
   junk(id){const l=L[id],q=S.qty[id];if(!l||!l.price||!(q>0)||!invSure('junk'+id))return;invDrop(id,q);invMsg=`${l.n} : jeté.`;sfx('plop')},
-  sellitem(id){const o=INV.map(g=>byId(g[1],id)).find(Boolean);if(!o||!o.price||!S.own[id]||invBusy(id)||!invSure('sellitem'+id))return;
-    if([S.rod,S.reel,S.line].includes(id)&&FS.st!=='idle'&&FS.st!=='catch')recall();if(S.plomb===id)S.plomb=null;if(S.own[id]>1)S.own[id]--;else delete S.own[id];const s=slotOf(id);if(s&&S[s]===id&&!S.own[id])S[s]=[...{rod:RODS,reel:REELS,line:LINES}[s]].filter(x=>S.own[x.id]).pop().id;
+  sellitem(id){const o=INV.map(g=>byId(g[1],id)).find(Boolean);if(!o||!o.price||!S.own[id]||invBusy(id))return;if(S.sac===id&&rodsOut()>2){invMsg='Range les cannes en trop avant de revendre ton sac.';return}if(!invSure('sellitem'+id))return;
+    if([S.rod,S.reel,S.line].includes(id)&&FS.st!=='idle'&&FS.st!=='catch')recall();if(S.plomb===id)S.plomb=null;if(S.sac===id)S.sac=null;if(S.own[id]>1)S.own[id]--;else delete S.own[id];const s=slotOf(id);if(s&&S[s]===id&&!S.own[id])S[s]=[...{rod:RODS,reel:REELS,line:LINES}[s]].filter(x=>S.own[x.id]).pop().id;
     if(S.last===id)S.last=null;if(S.lastVeh===id)S.lastVeh=null;G.sold(id);S.money+=itemVal(o);invMsg=`${o.n} : revendu pour ${fmt(itemVal(o))}.`;sfx('cash')},
   compte(id,t){CPT.act(t.dataset.sub,id,t);return 1},
   mute(){if(S.opt.mus>0){musPrev=S.opt.mus;setMusVol(0)}else setMusVol(musPrev)},

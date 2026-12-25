@@ -708,7 +708,13 @@ const EXTRAS=[
 {id:"grelot",n:"Grelots",price:30,lv:1,d:"Ils sonnent dès qu'un poisson est ferré sur un support. Tu as 40 secondes pour arriver."},
 {id:"grelot2",n:"Grelots lumineux",price:500,lv:5,d:"Ils clignotent et tiennent le poisson une minute. Parfaits la nuit."},
 {id:"treuil",n:"Treuil automatique",price:18000,lv:11,d:"Remonte tout seul les prises des supports et les met dans la glacière."},
-{id:"filet",n:"Épuisette",price:95,lv:2,d:"Sort le poisson plus tôt, avant qu'il soit épuisé."},
+{id:"filet",n:"Épuisette",price:95,lv:2,g:"net",net:{reach:6.2,ease:.42},st:["Portée 6,2 m","Sort le poisson plus tôt"],d:"Sort le poisson plus tôt, avant qu'il soit épuisé."},
+{id:"filet2",n:"Épuisette télescopique",price:900,lv:7,g:"net",net:{reach:7.6,ease:.55},st:["Portée 7,6 m","Manche allongé"],d:"Un manche télescopique qui va chercher le poisson plus loin du bord et le sort avant qu'il ne se débatte trop."},
+{id:"filet3",n:"Épuisette de compétition",price:6500,lv:12,g:"net",net:{reach:9.2,ease:.68},st:["Portée 9,2 m","Prise rapide"],d:"Grand filet en caoutchouc, cadre léger et manche de carbone. Les gros poissons n'ont plus le temps de se retourner."},
+{id:"filet4",n:"Filet de débarquement",price:26000,lv:18,g:"net",net:{reach:11,ease:.8},st:["Portée 11 m","Prise très rapide"],d:"Le filet des guides du large : onze mètres de portée et une prise quasi immédiate dès que le poisson est au bord."},
+{id:"nasse1",n:"Nasse de rive",price:160,lv:2,g:"net",keep:30,st:["+30 kg de conservation"],d:"Une nasse en filet à garder dans l'eau près de toi. Les prises restent fraîches plus longtemps."},
+{id:"nasse2",n:"Keepnet en filet",price:1400,lv:6,g:"net",keep:100,st:["+100 kg de conservation"],d:"Un long keepnet cylindrique qui garde tes prises vivantes dans l'eau pendant que tu continues à pêcher."},
+{id:"nasse3",n:"Nasse professionnelle",price:8000,lv:11,g:"net",keep:280,st:["+280 kg de conservation"],d:"Grande nasse renforcée pour les journées de compétition. Tu peux garder une pêche énorme avant de rentrer au marché."},
 {id:"polar",n:"Lunettes polarisées",price:220,lv:3,d:"Coupe les reflets : tu vois mieux sous la surface."},
 {id:"lampe",n:"Lampe frontale",price:60,lv:2,d:"S'allume toute seule la nuit."},
 {id:"sonar1",n:"Sonar de poche",price:500,lv:4,d:"Profondeur, fond et activité sous ton leurre ou ton bateau."},
@@ -725,7 +731,12 @@ const EXTRAS=[
 {id:"plomb2",n:"Plomb rond 60 g",short:"60 g",price:320,lv:4,g:"lest",lest:{run:4,sink:.45},st:["+4 m de profondeur","Coule 45 % plus vite"],d:"Assez lourd pour sortir des hauts-fonds sans changer de leurre. Pour les leurres à mouliner et les appâts de fond."},
 {id:"plomb3",n:"Plomb pyramidal 100 g",short:"100 g",price:1800,lv:8,g:"lest",lest:{run:8,sink:.7},st:["+8 m de profondeur","Coule 70 % plus vite"],d:"Il tombe droit et tient le fond. Les leurres à mouliner gagnent huit mètres de nage, les appâts de fond coulent plus vite."},
 {id:"plomb4",n:"Plomb banane 150 g",short:"150 g",price:9500,lv:13,g:"lest",lest:{run:16,sink:1},st:["+16 m de profondeur","Coule 2× plus vite"],d:"Un lest de pro pour les fosses. Les leurres plongeants atteignent seize mètres de plus, et tout coule deux fois plus vite."},
-{id:"plomb5",n:"Lest abyssal 250 g",short:"250 g",price:45000,lv:18,g:"lest",lest:{run:30,sink:1.4},st:["+30 m de profondeur","Coule 2,4× plus vite"],d:"Pour les abysses et les géants qui y dorment. Trente mètres de profondeur de nage en plus, et une descente ultra rapide."}];
+{id:"plomb5",n:"Lest abyssal 250 g",short:"250 g",price:45000,lv:18,g:"lest",lest:{run:30,sink:1.4},st:["+30 m de profondeur","Coule 2,4× plus vite"],d:"Pour les abysses et les géants qui y dorment. Trente mètres de profondeur de nage en plus, et une descente ultra rapide."},
+{id:"sac1",n:"Sac à cannes de toile",price:180,lv:1,g:"sac",rodCap:3,st:["Transporte 3 cannes"],d:"Un sac de toile à bandoulière pour emporter une canne de plus sur le bord de l'eau. En main et sur les supports, trois cannes en tout."},
+{id:"sac2",n:"Sac à dos de pêche",price:1200,lv:4,g:"sac",rodCap:4,st:["Transporte 4 cannes"],d:"Plusieurs pochettes, des sangles solides et de la place pour quatre cannes. De quoi tendre plusieurs lignes sans revenir au quai."},
+{id:"sac3",n:"Sac de cannes de pro",price:7500,lv:8,g:"sac",rodCap:6,st:["Transporte 6 cannes"],d:"Le sac des habitués : six cannes, des séparateurs rembourrés et une housse qui ne craint pas la pluie."},
+{id:"sac4",n:"Étui rigide d'expédition",price:32000,lv:13,g:"sac",rodCap:8,st:["Transporte 8 cannes"],d:"Un étui rigide de voyage pour huit cannes montées. Les guides ne plient plus et tu as toujours le bon montage sous la main."},
+{id:"sac5",n:"Étui de tournoi",price:110000,lv:18,g:"sac",rodCap:10,st:["Transporte 10 cannes"],d:"La valise des professionnels : dix cannes prêtes à l'emploi, rangées au millimètre pour les concours et les expéditions au bout du monde."}];
 // docks : noms des quais (le premier a la boutique et le marché) ; spots : fosses nommées, sp = espèces favorisées ; biome : décor
 const PLACES={
 lac:{n:"Lac des Cèdres",lv:1,cost:0,D:11,len:26,d:"Petit lac des Laurentides. Perchaude, crapet, achigan.",tree:[2300,0.72],leaf:["#4f7f2e","#6d9a38","#3f6f2c"],deep:"#0b3b3f",shal:"#5f8a63",hill:46,mtn:1,biome:"foret",docks:["Quai du village","Quai du Vieux-Moulin","Quai des Bouleaux","Quai de la Pointe"],spots:[{n:"Baie aux Nénuphars",sp:["grande","crapet","marigane"]},{n:"Fosse du Curé",sp:["dore","barbotte","brochet"]},{n:"Roche à Ti-Paul",sp:["petite","mouchetee"]}]},

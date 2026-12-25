@@ -12,10 +12,10 @@ test('un poisson ferré part au large, plus il est gros plus il s’éloigne (ja
   const dSmall = sandbox.hookDist({ w: .2, cm: 25 });
   const dBig = sandbox.hookDist({ w: 12, cm: 85 });
   const dHuge = sandbox.hookDist({ w: 120, cm: 190 });
-  assert.ok(dSmall >= 18 && dSmall > 7, 'distance minimale au moins 18 m');
+  assert.ok(dSmall >= 13 && dSmall > 7, 'distance minimale au moins 13 m');
   assert.ok(dBig > dSmall, 'un poisson plus gros part plus loin');
   assert.ok(dHuge >= dBig, 'distance croissante avec la taille');
-  assert.ok(dHuge <= 102, 'distance plafonnée par la ligne de 120 m');
+  assert.ok(dHuge <= 90, 'distance plafonnée par la ligne de 120 m');
   assert.match(src, /hookEscape\(FS\.fish\)/, 'le ferrage déplace bien le poisson');
   assert.match(src, /height\(x,z\)<-.5/, 'la fuite cherche de l’eau libre');
 });

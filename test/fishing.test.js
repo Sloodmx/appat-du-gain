@@ -353,3 +353,73 @@ test('bas de ligne et hameçons : visibilité, résistance, dents et taille des 
   assert.equal(fightBox.toothyTick(pike, 30), false, 'acier immunise contre les dents');
   assert.equal(cutCount, 1);
 });
+
+test('types de cannes, matériaux de ligne, techniques et prévisions de morsure', () => {
+  const ui = fs.readFileSync(path.resolve(__dirname, '../src/d_ui.js'), 'utf8');
+  const eg = fs.readFileSync(path.resolve(__dirname, '../src/e_game.js'), 'utf8');
+  const gl = fs.readFileSync(path.resolve(__dirname, '../src/r_glace.js'), 'utf8');
+  const bt = fs.readFileSync(path.resolve(__dirname, '../src/t_bateau.js'), 'utf8');
+  const html = fs.readFileSync(path.resolve(__dirname, '../src/index.head.html'), 'utf8');
+
+  assert.match(ui, /const ROD_TYPE=/);
+  assert.match(ui, /const rodType=r=>/);
+  assert.match(ui, /float:'Flotteur \/ Match'/);
+  assert.match(ui, /feeder:'Feeder \/ Fond'/);
+  assert.match(ui, /trolling:'Traîne \/ Mer'/);
+  assert.match(ui, /rodLabel\(o\)/);
+  assert.match(ui, /function lineMat\(l\)/);
+
+  // float et feeder agissent sur la pêche correspondante
+  assert.match(eg, /rodType\(gear\(\)\.rod\)==='float'\?1\.12:1/);
+  assert.match(eg, /l\.m==='fond'&&rodType\(g\.rod\)==='feeder'\)a\*=1\.15/);
+  assert.match(bt, /rodType\(byId\(RODS,o\.rod\)\)==='trolling'\?1\.15:1/);
+
+  // élasticité de la ligne et distance de lancer
+  assert.match(eg, /lineMat\(g\.line\)\.cast/);
+  assert.match(eg, /dif\(\)\.strain\*lineMat\(g\.line\)\.strain/);
+  assert.match(eg, /dif\(\)\.tear\*\(act&&FS\.heave>\.35\?1\.6:1\)\*lineMat\(g\.line\)\.tear/);
+  assert.match(gl, /dif\(\)\.strain\*lineMat\(g\.line\)\.strain/);
+
+  // stop & go réellement utile, technique affichée et prévisions
+  assert.match(eg, /!mv&&FS\.flip<2\.4\)a=Math\.max\(a,1\.12\)/);
+  assert.match(eg, /function retrieveTech\(\)/);
+  assert.match(eg, /Stop & go · pause/);
+  assert.match(eg, /Lift & drop · pause/);
+  assert.match(html, /id="pftech"/);
+  assert.match(eg, /pfSet\('pftech',retrieveTech\(\)\)/);
+  assert.match(ui, /function vForecast\(\)/);
+  assert.match(ui, /Prévisions de morsure/);
+  assert.match(ui, /\$\{vForecast\(\)\}/);
+
+  const lm = /function lineMat\(l\)\{[\s\S]*?\n\}/.exec(ui);
+  assert.ok(lm, 'lineMat doit exister');
+  const cd = /const castDist=[^\n]+;/.exec(eg);
+  const box = {
+    S: { boat: null }, G: { ride: null },
+    FS: { pw: 1 },
+    gear: () => ({ rod: { cast: 50 }, lure: { m: 'leurre' }, line: { n: 'Monofilament 3 kg' } }),
+  };
+  vm.createContext(box);
+  vm.runInContext(lm[0] + '\n' + cd[0] + '\nthis.castDist=castDist;', box);
+  assert.equal(box.castDist(), 50, 'mono garde la distance de base');
+  box.gear = () => ({ rod: { cast: 50 }, lure: { m: 'leurre' }, line: { n: 'Tresse 17 kg' } });
+  assert.ok(Math.abs(box.castDist() - 52) < 1e-9, 'la tresse lance plus loin');
+
+  const matBox = {};
+  vm.createContext(matBox);
+  vm.runInContext(lm[0], matBox);
+  const mono = matBox.lineMat({ n: 'Monofilament 3 kg' });
+  const braid = matBox.lineMat({ n: 'Tresse 17 kg' });
+  const fluoro = matBox.lineMat({ n: 'Fluorocarbone 9 kg' });
+  assert.ok(mono.strain < 1 && mono.tear < 1, 'le mono absorbe les chocs');
+  assert.ok(braid.strain > 1 && braid.cast > 1, 'la tresse exige un frein précis');
+  assert.equal(fluoro.id, 'fluoro');
+
+  const rt = /const rodType=r=>[^\n]+;/.exec(ui), rtd = /const ROD_TYPE=[^;]+;/.exec(ui);
+  vm.runInContext(rtd[0] + '\n' + rt[0] + '\nthis.rodType=rodType;', matBox);
+  assert.equal(matBox.rodType({ id: 'r16' }), 'float');
+  assert.equal(matBox.rodType({ id: 'r22' }), 'trolling');
+  assert.equal(matBox.rodType({ id: 'r8' }), 'mouche');
+  assert.equal(matBox.rodType({ id: 'r1' }), 'spinning');
+  assert.equal(matBox.rodType({ id: 'rg1', ice: 1 }), 'glace');
+});

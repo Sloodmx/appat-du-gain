@@ -32,7 +32,7 @@ function refreshGear(){
 }
 const maxLoad=()=>{const g=gear(),ld=activeLeader();return Math.min(g.rod.kg,g.line.kg,ld?ld.leader.kg:Infinity)*(S.own.gants?1.12:1)*(1+modStat('force'))}, dragKg=()=>gear().reel.kg*FS.drag;
 const lineOut=()=>Math.hypot(FS.x-pl.x,FS.z-pl.z,Math.max(0,-FS.y));
-const castDist=(pw=FS.pw,g=gear())=>Math.max((S.boat||G.ride)?20:3,pw*g.rod.cast*(g.lure.m==='flotteur'?.8:g.lure.id==='mouche'?.7:1));
+const castDist=(pw=FS.pw,g=gear())=>Math.max((S.boat||G.ride)?20:3,pw*g.rod.cast*(g.lure.m==='flotteur'?.8:g.lure.id==='mouche'?.7:1)*lineMat(g.line).cast);
 function lestRun(run,p){return Math.max(.2,(+run||0)+(p&&p.lest?+p.lest.run||0:0))}
 function lestSink(base,p){return (+base||1)*(1+(p&&p.lest?+p.lest.sink||0:0))}
 function brake(delta){
@@ -187,14 +187,15 @@ function waterTick(dt){/*GL:eau*/if(FS.hole){glWater(dt);return}
     return}
   // probabilité de touche
   let a;if(l.m==='flotteur'||l.m==='fond')a=FS.sp<.3?1:.2;
-  else{const[v0,v1]=l.v;a=FS.sp<v0*.8?.15:FS.sp>v1*1.3?.35:1;if(l.stop&&FS.flip<2.4)a=1.35;if(l.v[0]===0&&FS.sp<.7)a=1}
+  else{const[v0,v1]=l.v;a=FS.sp<v0*.8?.15:FS.sp>v1*1.3?.35:1;if(l.stop&&FS.flip<2.4)a=1.35;else if(!mv&&FS.flip<2.4)a=Math.max(a,1.12);if(l.v[0]===0&&FS.sp<.7)a=1}
+  if(l.m==='fond'&&rodType(g.rod)==='feeder')a*=1.15;
   const wx={'Pluie':1.2,'Nuageux':1.1,'Brume':1.15}[S.weather]||1;
   const twF=FS.tw>0?(l.m==='flotteur'||l.m==='fond'?1.25:1.85):1;
   if(Math.random()<dt*.07*(1+modStat('touche'))*Math.min(1.6,odds().sum)*spot(FS.x,FS.z)*a*wx*rigVis()*(S.own.casque?1.1:1)*(S.own.thermos&&(S.hour>=20||S.hour<8)?1.12:1)*(g.rod.bo&&(g.rod.bo[0]==='*'||g.rod.bo.includes(l.id)||g.rod.bo.includes(l.as))?1.35:1)*twF*pressFactor(FS.x,FS.z)*(li.scrape?1.1:1)){const f=newFish();if(f){FS.bite=f;FS.ph='app';FS.pt=rnd(.9,2.2);FS.fa=rnd(6.28)}}
 }
 function showFish(b,t){if(!fishM){fishM=fishShadowMesh();fishM.traverse(o=>o.layers.set(0));W.scene.add(fishM)}
   fishM.scale.setScalar(b.cm/100);fishM.userData.swim?.(clock*11,FS.st==='fight'&&FS.fish.mode==='run'?1.4:.8);const r=.3+Math.max(0,t)*2.2;fishM.position.set(FS.x+Math.cos(FS.fa)*r,Math.min(-.12,FS.y+.02),FS.z+Math.sin(FS.fa)*r);fishM.rotation.set(0,Math.atan2(Math.sin(FS.fa),-Math.cos(FS.fa))+Math.sin(clock*9)*.12,0)}
-function bite(){FS.ph='bite';FS.pt=(gear().lure.m==='leurre'||gear().lure.m==='surface'?1.35:1.8)*dif().win*(S.opt.assist?1.35:1);FS.pm=FS.pt;splash(FS.x,FS.z,gear().lure.m==='surface'?1:.35);sfx('bite');try{navigator.vibrate&&navigator.vibrate(80)}catch(e){}}
+function bite(){FS.ph='bite';FS.pt=(gear().lure.m==='leurre'||gear().lure.m==='surface'?1.35:1.8)*dif().win*(S.opt.assist?1.35:1)*(rodType(gear().rod)==='float'?1.12:1);FS.pm=FS.pt;splash(FS.x,FS.z,gear().lure.m==='surface'?1:.35);sfx('bite');try{navigator.vibrate&&navigator.vibrate(80)}catch(e){}}
 function useBait(){const l=gear().lure;if(l.q&&S.qty[l.id]>0){S.qty[l.id]--;hotbar();save()}}
 function loseFish(m){FS.ph=null;FS.bite=null;if(fishM){disposeFish(fishM);fishM=null}toast(m,2200);if(!S.qty[S.lure])recall(m+' Plus de '+gear().lure.n.toLowerCase()+'.')}
 // à ferrage, le poisson file au large : plus il est gros, plus il s'éloigne du bord
@@ -275,13 +276,13 @@ function fightTick(dt){/*GL:combat*/if(FS.hole){glFight(dt);return}
   if(S.boat){const b=boat(),q=FS.ten*2.2/(b.mass)*dt;bt.px=(bt.px||0)+dx*q;bt.pz=(bt.pz||0)+dz*q}
   showFight();
   // forcer pendant une course déchire la prise ; un court délai laisse le temps de réagir
-  if(k.mode==='run'){FS.runT+=dt;if(FS.runT>.45&&(act||FS.heave>.35))FS.tear+=dt*dif().tear*(act&&FS.heave>.35?1.6:1)}else{FS.runT=0;FS.tear=Math.max(0,FS.tear-dt*.035)}
+  if(k.mode==='run'){FS.runT+=dt;if(FS.runT>.45&&(act||FS.heave>.35))FS.tear+=dt*dif().tear*(act&&FS.heave>.35?1.6:1)*lineMat(g.line).tear}else{FS.runT=0;FS.tear=Math.max(0,FS.tear-dt*.035)}
   if(FS.tear>=1){sfx('snap');recall("Décroché ! Lâche quand il court.");return}
   // second souffle près du quai
   if(!k.wind&&dif().wind&&d<9&&k.st<.45&&k.w>.35){k.wind=1;if(Math.random()<.7){k.st=Math.min(1,k.st+dif().wind);k.mode='run';k.mt=rnd(1.6,3);sfx('splash');splash(FS.x,FS.z,1.5);toast('Second souffle !',1100)}}
   if(toothyTick(k,dt))return;
   // ruptures
-  const load=FS.ten/maxLoad();if(load>1)FS.strain+=((load-1)*2+.14)*dt*dif().strain;else FS.strain=Math.max(0,FS.strain-dt*.5);
+  const load=FS.ten/maxLoad();if(load>1)FS.strain+=((load-1)*2+.14)*dt*dif().strain*lineMat(g.line).strain;else FS.strain=Math.max(0,FS.strain-dt*.5);
   if(lineOut()>g.line.len){sfx('snap');breakLine('Bobine vide, la ligne a cassé !');return}
   if(FS.strain>1){sfx('snap');breakLine('La ligne a cassé ! Lâche quand il tire.');return}
   if(FS.slack>dif().slack){k.st=0;recall("Décroché ! Mouline quand il fonce vers toi.");return}
@@ -558,6 +559,18 @@ function drawProfil(p){
   else{q.beginPath();q.ellipse(cx,yl,7,4.2,.35,0,7);q.fill();q.stroke();q.beginPath();q.moveTo(cx-6,yl-2);q.lineTo(cx-11,yl-5);q.moveTo(cx-6,yl+2);q.lineTo(cx-11,yl+5);q.stroke();q.beginPath();q.arc(cx+5,yl+3,2.4,.2,Math.PI*1.4);q.stroke()}
   if(p.scrape){q.fillStyle='#ffd9a0';for(let i=0;i<5;i++){const t=clock*7+i*1.3;q.globalAlpha=.35+.55*Math.abs(Math.sin(t*1.7));q.beginPath();q.arc(cx+Math.sin(t)*12,y1-Math.abs(Math.cos(t))*7,1.4,0,7);q.fill()}q.globalAlpha=1}
 }
+function retrieveTech(){
+  if(FS.st==='fight')return FS.fish.mode==='run'?'Rush · lâche / ne mouline pas':FS.fish.mode==='charge'?'Charge · mouline pour garder la tension':'Récupère / pompe';
+  if(FS.st!=='water')return '';
+  const l=gear().lure;
+  if(FS.hole)return act?'Lift · remontée':'Dandine / pause';
+  if(FS.tw>0)return 'Twitch';
+  if(l.m==='flotteur')return 'Flotteur · dérive';
+  if(l.m==='fond')return act?'Fond · récupération':'Posé au fond';
+  if(l.m==='surface')return act?(turbo?'Surface · rapide':'Surface · linéaire'):'Surface · pause / stop & go';
+  if(act)return (turbo?'Linéaire · rapide ':'Linéaire · lent ')+FS.sp.toFixed(1).replace('.',',')+' m/s';
+  return l.stop?'Lift & drop · pause':'Stop & go · pause';
+}
 function profileTick(){
   const el=$('profil');if(!el)return;
   const on=S.opt.sonde!==0&&!IN.on&&(FS.st==='water'||FS.st==='fight');
@@ -568,6 +581,7 @@ function profileTick(){
   const f1=n=>n.toLocaleString('fr-CA',{minimumFractionDigits:1,maximumFractionDigits:1});
   pfSet('pft',fight?'Poisson':'Leurre');
   pfSet('pfst',fight?(p.gap<=.14?'Au fond':p.depth<=.15?'En surface':'À '+f1(p.gap)+' m du fond'):p.scrape?'Gratte le fond':p.state==='bottom'?'Au fond':p.state==='surface'?'En surface':p.state==='near'?'Près du fond':'En pleine eau');
+  pfSet('pftech',retrieveTech());
   pfSet('pfdep',f1(p.depth)+' m');pfSet('pfbottom',f1(p.wd)+' m');pfSet('pfgap',f1(p.gap)+' m');pfSet('pfdist',f1(Math.hypot(FS.x-pl.x,FS.z-pl.z))+' m');
   const wt=activePlomb(),row=$('pfplrow'),m=gear().lure.m;
   if(row){row.classList.toggle('hide',!wt);if(wt){const act=wt.lest&&(m==='leurre'||m==='fond');pfSet('pfpl',act?wt.short:wt.short+' · inactif');row.title=act?wt.n+' : '+wt.st.join(', '):'Ce leurre ne coule pas : le plomb est sans effet.'}}

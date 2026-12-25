@@ -67,7 +67,7 @@ function bkTroll(dt){ // la ligne suit le bateau
     const l=bkL(o),lp=activePlomb(),lw=lp&&(l.m==='leurre'||l.m==='fond')?lp:null,wd=Math.max(.15,-height(o.lx,o.lz)),mv=o.sp>.4,ty=l.m==='surface'?0:l.m==='flotteur'?-Math.min(2.5,wd-.1):l.m==='fond'&&!mv?-(wd-.1):mv?-Math.min(lw?lestRun(l.run||(l.sink?3+l.sink*2:3),lw):(l.run||(l.sink?3+l.sink*2:3)),wd-(lw?.06:.15)):-Math.min(wd-.1,8);o.ly+=clamp(ty-o.ly,-1.5*dt,1.5*dt*(lw?lestSink(1,lw):1));
     if(mv&&Math.random()<dt*2)ring(o.lx,o.lz,.4)}}
 const bkL=o=>L[o.lure];
-const bkPas=(o,l)=>{const v=o.sp,art=l.m!=='flotteur'&&l.m!=='fond';return v>6?0:art?v<.6?.04:v<4?.14:.06:v<.6?.12:v<2.6?.09:.03};
+const bkPas=(o,l)=>{const v=o.sp,art=l.m!=='flotteur'&&l.m!=='fond';return (v>6?0:art?v<.6?.04:v<4?.14:.06:v<.6?.12:v<2.6?.09:.03)*(rodType(byId(RODS,o.rod))==='trolling'?1.15:1)};
 /* ---- s'accroupir ---- */
 function bkCrouch(){if(!nrFoot()){toast("Debout sur la terre ferme seulement.",1200);return}if(FS.st==='fight')return;NR.cr=NR.cr?0:1;sfx('step')}
 function bkHint(){const E=(touch?'Agir':PAD.on?PAD.hint('use'):kl('KeyE'));

@@ -82,6 +82,7 @@ h1,h2,h3,p{margin:0}h1,h2,h3{font-family:var(--head);line-height:1.05}
 #profc{flex:none;width:46px;height:92px;border-radius:4px;background:#062a36}
 #profil .pfi{display:flex;flex:1;min-width:0;flex-direction:column;justify-content:space-between;padding:1px 0}
 #pfdep{display:block;font:800 29px/1 var(--head);color:#7ff0c0}#pfsub{display:block;font-size:11px;font-weight:600;opacity:.72;margin-top:1px}
+#pftech{padding:3px 8px;font-size:11px;font-weight:600;color:#9fdce7;background:#062a36;border-bottom:1px solid #ffffff17;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #profil.near #pfdep,#profil.bottom #pfdep{color:#ffd23f}#profil.scrape #pfdep{color:#ff9b6b}
 #profil .pfl{display:flex;justify-content:space-between;align-items:baseline;gap:5px;font-size:12px;border-top:1px solid #ffffff17;padding-top:3px;margin-top:2px}
 #profil .pfl span{opacity:.78;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#profil .pfl b{font:700 15px/1 var(--head);white-space:nowrap}
@@ -126,6 +127,7 @@ h1,h2,h3,p{margin:0}h1,h2,h3{font-family:var(--head);line-height:1.05}
   <div id="sonar" class="hide"><canvas id="sonc" width="190" height="96"></canvas><div id="sont"></div></div>
   <div id="profil" class="hide" aria-label="Profil du leurre dans l'eau">
     <div class="pfh"><b id="pft">Leurre</b><span id="pfst">En pleine eau</span></div>
+    <div id="pftech">Linéaire</div>
     <div class="pfb"><canvas id="profc" width="92" height="184" aria-hidden="true"></canvas><div class="pfi">
       <div><b id="pfdep">0,0 m</b><span id="pfsub">sous la surface</span></div>
       <div class="pfl"><span>Fond</span><b id="pfbottom">0,0 m</b></div>

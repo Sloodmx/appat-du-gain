@@ -216,7 +216,7 @@ function glFight(dt){const k=FS.fish,f=k.f,g=gear(),h=FS.hole,drag=(FS.drag=clam
   if(k.up!==undefined){glUp(dt);return}
   k.mt-=dt;if(k.mt<=0){const r=Math.random();if(r<.18+.42*k.st){k.mode='run';k.mt=rnd(1.3,3.2)}else if(r<.28+.36*k.st&&k.len>6){k.mode='charge';k.mt=rnd(.7,1.6)}else{k.mode='rest';k.mt=rnd(1.2,3)}}
   FS.heave=lerp(FS.heave||0,clamp(-axis()[0],0,1),Math.min(1,dt*5));
-  const P=f.f*Math.pow(k.w,.92)+.15,sz=clamp(Math.pow(k.w,.35),.6,6),vmax=1.3+sz*.8;let pull=k.mode==='run'?P*(.9+.15*Math.sin(clock*5))*(.28+.72*k.st):k.mode==='charge'?0:P*.26+k.w*.07,rad=0,T;
+  const P=f.f*Math.pow(k.w,.92)+.15,sz=clamp(Math.pow(k.w,.35),.6,6),vmax=1.3+sz*.8;let pull=k.mode==='run'?P*(.9+.15*Math.sin(clock*5))*(.28+.72*k.st):k.mode==='charge'?0:P*.26+k.w*.07,rad=0,T;FS.pull=pull;
   if(k.mode==='charge')rad=-vmax*.7;if(pull>drag){T=drag;rad+=Math.min(vmax,.6+(pull-drag)/pull*vmax*1.5);FS.dragging=true}else{T=pull;FS.dragging=false}
   if(act){const v=g.reel.sp*reelK()*(turbo?1.5:1),eff=clamp(1-pull/(drag*1.25+.01),.04,1);rlV=v;if(k.mode==='charge'){rad=-Math.max(v,vmax*.7);if(v>=vmax*.7)T=drag*.2;FS.slack=Math.max(0,FS.slack-dt*2)}else{rad-=v*eff*(FS.dragging?.15:1);T+=pull*.38+(turbo?pull*.15:0)+.1}}
   else{rlV=0;if(k.mode==='charge')FS.slack+=dt;else FS.slack=Math.max(0,FS.slack-dt)}

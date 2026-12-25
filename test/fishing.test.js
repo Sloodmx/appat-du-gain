@@ -176,3 +176,54 @@ test('sacs de canne, épuisettes et nasses', () => {
   assert.match(md, /nasse3\(g\)/);
   assert.match(srv, /s\.sac != null/);
 });
+
+test('boîtes de pêche : capacité de leurres et gestion coffre/boîte, force du poisson', () => {
+  const html = fs.readFileSync(path.resolve(__dirname, '../src/index.head.html'), 'utf8');
+  const ui = fs.readFileSync(path.resolve(__dirname, '../src/d_ui.js'), 'utf8');
+  const gl = fs.readFileSync(path.resolve(__dirname, '../src/r_glace.js'), 'utf8');
+  const md = fs.readFileSync(path.resolve(__dirname, '../src/c_models.js'), 'utf8');
+  const srv = fs.readFileSync(path.resolve(__dirname, '../server/server.js'), 'utf8');
+
+  // 5 boîtes, de 10 à 88 types de leurres
+  assert.equal((html.match(/g:"boite"/g) || []).length, 5);
+  assert.match(html, /id:"boite1",n:"Boîte de pêche en métal".*tackleCap:10/);
+  assert.match(html, /id:"boite5",n:"Étagère à leurres".*tackleCap:88/);
+
+  // état et nettoyage de sauvegarde
+  assert.match(ui, /boite:null,carry:\[\]/);
+  assert.match(ui, /const boiteOf=id=>/);
+  assert.match(ui, /const tackleCap=\(\)=>/);
+  assert.match(ui, /const isCarried=id=>/);
+  assert.match(ui, /const carriedLures=\(\)=>/);
+  assert.match(ui, /s\.boite=bx\.id/);
+  assert.match(ui, /s\.carry=c\}/);
+  assert.match(ui, /eqboite\(id\)/);
+  assert.match(ui, /carry\(id\)\{const l=L\[id\]/);
+  assert.match(ui, /const hotLures=\(\)=>\{const o=carriedLures\(\)/);
+  assert.match(ui, /Boîte : <b>/);
+  assert.match(ui, /Au coffre/);
+  assert.match(ui, /\['boite','Boîtes de pêche'\]/);
+  assert.match(ui, /S\.carry=S\.carry\.filter/);
+  assert.match(ui, /S\.boite===id&&S\.carry\.length>6/);
+  assert.match(ui, /maillon faible/);
+
+  // sélection de leurre bloquée hors boîte
+  assert.match(src, /Ce leurre est au coffre\. Ouvre Équipement/);
+  assert.match(src, /S\.lure=id;FS\.st='idle';hotbar\(\)/);
+
+  // force du poisson dans le HUD et pendant le combat
+  assert.match(html, /id="fpull"/);
+  assert.match(html, /#fight\.pull #fpull/);
+  assert.match(src, /tw:0,twT:0,rubT:0\}/);
+  assert.match(src, /FS\.pull=pull/);
+  assert.match(src, /classList\.toggle\('pull'/);
+  assert.match(src, /fpull/);
+  assert.match(gl, /FS\.pull=pull/);
+
+  // modèles et validation serveur
+  assert.match(md, /mdTackleShape/);
+  assert.match(md, /boite5\(g\)/);
+  assert.match(srv, /s\.boite != null/);
+  assert.match(srv, /s\.carry !== undefined/);
+  assert.match(srv, /s\.carry\.every/);
+});

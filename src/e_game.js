@@ -167,7 +167,7 @@ function bite(){FS.ph='bite';FS.pt=(gear().lure.m==='leurre'||gear().lure.m==='s
 function useBait(){const l=gear().lure;if(l.q&&S.qty[l.id]>0){S.qty[l.id]--;hotbar();save()}}
 function loseFish(m){FS.ph=null;FS.bite=null;if(fishM){disposeFish(fishM);fishM=null}toast(m,2200);if(!S.qty[S.lure])recall(m+' Plus de '+gear().lure.n.toLowerCase()+'.')}
 // à ferrage, le poisson file au large : plus il est gros, plus il s'éloigne du bord
-function hookDist(k){return clamp(8.5+Math.pow(Math.max(.05,k.w),.34)*2.3+(k.cm||0)*.012,8.5,Math.min(44,gear().line.len*.7))}
+function hookDist(k){const maxD=Math.max(9,Math.min(44,gear().line.len*.7));return clamp(8.5+Math.pow(Math.max(.05,k.w),.34)*2.3+(k.cm||0)*.012,8.5,maxD)}
 function hookEscape(k){
   if(FS.hole)return;
   const px=pl.x,pz=pl.z,ox=FS.x,oz=FS.z,dx=ox-px,dz=oz-pz,d0=Math.max(.01,Math.hypot(dx,dz)),target=hookDist(k),a0=Math.atan2(dz,dx);

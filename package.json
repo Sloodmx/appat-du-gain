@@ -3,7 +3,15 @@
   "version": "1.0.0",
   "private": true,
   "description": "3D multiplayer fishing game for the browser",
-  "scripts": { "build": "node build.js", "start": "node server/server.js" },
-  "dependencies": { "ws": "8.18.0" },
-  "devDependencies": { "three": "0.160.0" }
+  "scripts": {
+    "build": "node build.js",
+    "start": "node server/server.js",
+    "test": "node build.js && node --test test/*.test.js"
+  },
+  "dependencies": {
+    "ws": "8.18.0"
+  },
+  "devDependencies": {
+    "three": "0.160.0"
+  }
 }

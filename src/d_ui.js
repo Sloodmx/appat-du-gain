@@ -1,5 +1,8 @@
 /* ============ ÉTAT, ÉCONOMIE ============ */
 const $=id=>document.getElementById(id);
+const srvBase=self.PECHE_SRV&&Number.isFinite(self.PECHE_SRV.now)?{now:self.PECHE_SRV.now,perf:performance.now()}:null;
+const srvNow=()=>srvBase?srvBase.now+(performance.now()-srvBase.perf):Date.now();
+const gameDay=()=>self.PECHE_SRV&&srvBase?Math.floor(srvNow()/864e5):S.day;
 // Mode admin : seule l'empreinte du code est ici, jamais le code.
 const ADH='1luodjt1ahkf8g',adHash=t=>{let a=0x9e3779b9,b=0x41c6ce57;const s='quai-'+t+'-appat';for(let n=0;n<60000;n++)for(let i=0;i<s.length;i++){const c=s.charCodeAt(i)+n;a=Math.imul(a^c,2654435761);b=Math.imul(b^c^(a>>>15),1597334677)}return(a>>>0).toString(36)+(b>>>0).toString(36)},adOk=()=>self.PECHE_SRV?self.PECHE_SRV.moi.role==='admin':S.opt.adm===ADH; // sur le serveur, seul le rôle compte
 let adTry=0,adWait=0,adErr='';
@@ -37,7 +40,7 @@ function clean(o){
   s.pv=1;
   if(Array.isArray(o.orders))s.orders=o.orders.slice(0,3).filter(q=>q&&Object.hasOwn(F,q.sp)).map(q=>({sp:q.sp,min:num(q.min,1,0),n:Math.round(num(q.n,1,1,9)),pay:Math.round(num(q.pay,10,0)),xp:Math.round(num(q.xp,10,0)),done:q.done?1:0}));
   s.vus={lac:1};for(const k in obj(o.vus))if(Object.hasOwn(PLACES,k))s.vus[k]=1;if(!o.vus){for(const k in PLACES)if(!PLACES[k].lock&&FISH.some(f=>s.log[f.id]&&f.pl.length===1&&f.pl[0]===k))s.vus[k]=1}s.vus[s.place]=1;
-  {const b=obj(o.bonus),c=Math.round(num(b.chance,0,0,500));if(c)s.bonus.chance=c}
+  {const b=obj(o.bonus),c=Math.round(num(b.chance,0,0,100));if(c)s.bonus.chance=c}
   for(const m of MODS)if(m.save){try{s[m.save]=m.clean(o[m.save])}catch(e){s[m.save]=m.clean(undefined)}}
   s.qt=qtClean(o.qt);s.ex=exClean(o.ex);if(o.cs&&typeof o.cs==='object')s.cs=typeof csClean==='function'?csClean(o.cs):undefined;
   s.oday=Math.round(num(o.oday,0));s.trophies=Math.round(num(o.trophies,0,0));
@@ -69,7 +72,7 @@ const travCost=id=>{const c=PLACES[id].cost||0;return S.vus&&S.vus[id]?Math.roun
 // prime d'exportation : une prise faite sur une carte de haut niveau vaut plus, pour que le voyage rapporte dès les petits poissons
 const GPV=n=>.6*(14+4.2*n**1.9)*(1+.5*Math.min(1,n/12)),prime=f=>{const p=Object.hasOwn(PLACES,f.o||'')&&PLACES[f.o],a=F[f.sp];return p&&p.lv>1&&a?Math.round(.7*(p.pm||1)*Math.min(1,p.lv/10)*GPV(p.lv)*(.35+.9*Math.min(1,f.w/a.w[1]))):0};
 const ECO=.6; // tout ce que la pêche rapporte passe par ici
-const price=(sp,w)=>Math.max(2,Math.round(w*F[sp].p*ECO*demand(S.day,sp)*(isTrophy(sp,w)?1.5:1)*(S.own.balance?1.08:1)*(1+modStat('vente'))));
+const price=(sp,w)=>Math.max(2,Math.round(w*F[sp].p*ECO*demand(gameDay(),sp)*(isTrophy(sp,w)?1.5:1)*(S.own.balance?1.08:1)*(1+modStat('vente'))));
 const nf=(n,d=0)=>Number(n).toLocaleString('fr-CA',{minimumFractionDigits:d,maximumFractionDigits:d});
 const fmt=n=>nf(Math.round(n))+'\u00a0$';
 const kg=w=>S.opt.lb?nf(w*2.20462,w<45?1:0)+'\u00a0lb':w<1?nf(Math.round(w*1000))+'\u00a0g':nf(w,w<100?2:0)+'\u00a0kg';
@@ -108,7 +111,7 @@ const SHOP=[['permits','Permis'],['inv','Revendre'],['lures','Leurres et appâts
 const TITLES={shop:'Boutique de Josée',market:'Marché de Sylvain',map:'Carte',log:"Carnet de pêche",admin:'Mode admin',quests:'Défis',missions:'Missions et secrets',casino:'Casino du Vieux Quai',amis:'Pêcher avec des amis',rang:'Classement',set:'Réglages',opt:'Aide',sac:'Mon équipement'};
 const TNAME={shop:'Boutique',market:'Marché',casino:'Casino',map:'Carte',sac:'Équipement',log:'Carnet',quests:'Défis',missions:'Missions',amis:'Amis',rang:'Classement',admin:'Admin',set:'Réglages',opt:'Aide'};
 const MODE={flotteur:'Flotteur',fond:'Posé au fond',leurre:'À mouliner',surface:'Surface'};
-const pick=a=>a[(S.day*7+S.cooler.length*3+Math.floor(S.hour))%a.length];
+const pick=a=>a[(gameDay()*7+S.cooler.length*3+Math.floor(S.hour))%a.length];
 const st=a=>`<div class="st">${a.filter(Boolean).map(x=>`<span>${x}</span>`).join('')}</div>`;
 
 function card(o,kind,stats,act){ // act: {t,a,go,dis,note}
@@ -199,7 +202,7 @@ function vShop(){
 }
 
 function makeOrders(){
-  if(S.oday===S.day&&S.orders.length)return;
+  if(S.oday===gameDay()&&S.orders.length)return;
   const pool=FISH.filter(f=>hasP(f.id)&&f.pl.some(p=>PLACES[p].lv<=S.lv)&&f.x<=60+S.lv*90),o=[];
   while(o.length<3&&pool.length){
     const f=pool.splice(Math.floor(Math.random()*pool.length),1)[0],big=f.w[1]>20;
@@ -207,11 +210,11 @@ function makeOrders(){
     const min=raw<1?Math.round(raw*20)/20:Math.round(raw*2)/2;const op=f.pl.filter(p=>PLACES[p].lv<=S.lv).sort((a,b)=>PLACES[a].lv-PLACES[b].lv)[0];
     o.push({sp:f.id,min,n,pay:Math.max(15,Math.round((min*1.25*f.p*ECO*1.8+1.4*prime({sp:f.id,w:min,o:op}))*n/5)*5),xp:Math.round(f.x*n*.8),done:0});
   }
-  S.orders=o;S.oday=S.day;save();
+  S.orders=o;S.oday=gameDay();save();
 }
 // Les plus petits poissons admissibles d'abord : on garde les gros pour les vendre au poids.
 const fits=o=>S.cooler.filter(f=>!f.ill&&f.sp===o.sp&&f.w>=o.min).sort((a,b)=>fishVal(a)-fishVal(b)).slice(0,o.n);
-const trend=sp=>{const p=Math.round((demand(S.day,sp)-1)*100);return `<span class="${p>=0?'up':'dn'}">${p>=0?'+':'−'}${Math.abs(p)} %</span>`};
+const trend=sp=>{const p=Math.round((demand(gameDay(),sp)-1)*100);return `<span class="${p>=0?'up':'dn'}">${p>=0?'+':'−'}${Math.abs(p)} %</span>`};
 function vMarket(){
   makeOrders();
   const n=S.cooler.filter(f=>!f.ill).length,nIll=S.cooler.length-n,cap=`<div class="pp-cap"><span>Glacière : ${n} poisson${n>1?'s':''}, ${nf(coolerKg(),1)} kg sur ${nf(coolerCap())} kg</span><div><i style="width:${Math.min(100,coolerKg()/coolerCap()*100)}%"></i></div></div>`;
@@ -224,7 +227,7 @@ function vMarket(){
   if(nIll)h+=`<div class="tot"><span>${nIll>1?nIll+' poissons pris':'Un poisson pris'} sans permis. Sylvain n'y touche pas. Il paraît qu'un gars en achète, à la noirceur, loin des quais.</span></div>`;
   if(n){h+=`<h3 class="sec">Dans ta glacière</h3><div class="pp-fish">${sorted.slice(0,60).map(({f,i,v})=>`<article class="pp-f"><div class="p">${fimg(f.sp)}${f.ou&&OUTF[f.ou]?`<span>${OUTF[f.ou].n}</span>`:isTrophy(f.sp,f.w)?'<span>Trophée</span>':''}</div><div class="t"><h4>${F[f.sp].n}</h4><span>${kg(f.w)}, ${f.cm} cm</span><div class="b"><b>${fmt(v)}</b>${btn('sell',i,'Vendre')}</div></div></article>`).join('')}</div>`;if(n>60)h+=`<p style="margin-top:10px">Et ${n-60} autres, de moindre valeur, compris dans « Tout vendre ».</p>`}
   h+=`<h3 class="sec">Commandes du jour</h3><div class="pp-ord">${S.orders.map((o,i)=>{const k=fits(o).length,ok=!o.done&&k>=o.n;return `<article class="pp-o${ok||o.done?' ok':''}"><h4>${o.n>1?o.n+' × ':''}${F[o.sp].n}</h4>${fimg(o.sp)}<p>${kg(o.min)} ou plus${o.n>1?' chacun':''}, ${o.xp} XP</p><div class="k" role="img" aria-label="${o.done?o.n:k} sur ${o.n}">${Array.from({length:o.n},(_,q)=>`<i class="${o.done||q<k?'y':''}"></i>`).join('')}</div><div class="b"><b>${fmt(o.pay)}</b>${btn('deliver',i,o.done?'Livrée':'Livrer',ok,!ok)}</div></article>`}).join('')}</div>`;
-  h+=`<h3 class="sec">Cours du jour</h3><div class="pp-crs">${FISH.filter(f=>f.pl.some(p=>PLACES[p].lv<=S.lv)).sort((a,b)=>demand(S.day,b.id)-demand(S.day,a.id)).map(f=>{const p=Math.round((demand(S.day,f.id)-1)*100),up=p>=0;return `<div class="pp-c">${fimg(f.id)}<b>${f.n}</b><strong>${nf(f.p*demand(S.day,f.id),2)}\u00a0$/kg</strong><em class="${up?'up':'dn'}"><svg viewBox="0 0 12 12" aria-hidden="true"><path fill="currentColor" d="${up?'M6 1l5 9H1z':'M6 11L1 2h10z'}"/></svg>${up?'+':'−'}${Math.abs(p)}\u00a0%</em></div>`}).join('')}</div>`;
+  h+=`<h3 class="sec">Cours du jour</h3><div class="pp-crs">${FISH.filter(f=>f.pl.some(p=>PLACES[p].lv<=S.lv)).sort((a,b)=>demand(gameDay(),b.id)-demand(gameDay(),a.id)).map(f=>{const p=Math.round((demand(gameDay(),f.id)-1)*100),up=p>=0;return `<div class="pp-c">${fimg(f.id)}<b>${f.n}</b><strong>${nf(f.p*demand(gameDay(),f.id),2)}\u00a0$/kg</strong><em class="${up?'up':'dn'}"><svg viewBox="0 0 12 12" aria-hidden="true"><path fill="currentColor" d="${up?'M6 1l5 9H1z':'M6 11L1 2h10z'}"/></svg>${up?'+':'−'}${Math.abs(p)}\u00a0%</em></div>`}).join('')}</div>`;
   return h;
 }
 const fimg=(sp,c='')=>{let s='';try{s=fishImg(sp)}catch(e){}return img(s,'',c)||'<i></i>'};

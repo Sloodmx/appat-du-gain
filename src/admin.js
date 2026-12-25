@@ -64,7 +64,7 @@ $('argent').onsubmit = e => {
 };
 $('chance').onsubmit = e => {
   e.preventDefault(); const s = +(e.submitter ? e.submitter.dataset.sens : 1), t = $('chance-val').value.trim(), v = Math.round(+t);
-  if (!t || !(v >= (s ? 1 : 0)) || v > 500) { avis(s ? 'Entre un bonus entre 1 et 500 %.' : 'Entre un bonus entre 0 et 500 %.', 1); return $('chance-val').focus(); }
+  if (!t || !(v >= (s ? 1 : 0)) || v > 100) { avis(s ? 'Entre un bonus entre 1 et 100 %.' : 'Entre un bonus entre 0 et 100 %.', 1); return $('chance-val').focus(); }
   const n = s ? s * v : v - (P.chance || 0); if (!n) return avis('Ce joueur a déjà ce bonus de chance.'); ajuster([{ k: 'chance', n }]);
 };
 $('rafraichir').onclick = async () => {
@@ -72,6 +72,18 @@ $('rafraichir').onclick = async () => {
   try { const r = await api('rafraichir', { id: P.id }); avis(r.enLigne ? `Rechargement forcé envoyé à ${P.nom}.` : `${P.nom} n'est pas en ligne : sa page se rechargera à sa prochaine connexion.`); } catch (e) { avis(e.message, 1); }
 };
 $('annuler').onclick = async () => { const d = defaire; if (!d) return; show($('avis'), false); if (!P || P.id !== d.id) await ouvrir(d.id); if (P && P.id === d.id) ajuster(d.ops, 1); };
+$('export-journal').onclick = async e => {
+  e.preventDefault();
+  try {
+    const r = await fetch('/api/admin/journal/export', { cache: 'no-store' }).catch(() => { throw new Error('Le serveur ne répond pas. Vérifie ta connexion.'); });
+    if (r.status === 401) { location.replace('/connexion'); return; }
+    if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.erreur || 'Le serveur ne répond pas bien. Réessaie.'); }
+    const m = /filename="?([^";]+)"?/i.exec(r.headers.get('content-disposition') || ''), nom = m ? m[1] : 'journal-appat-du-gain.ndjson';
+    const u = URL.createObjectURL(await r.blob()), a = el('a', { href: u, download: nom });
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 1000);
+    avis('Journal d\'audit exporté.');
+  } catch (x) { avis(x.message, 1); }
+};
 $('cherche').oninput = dessineListe; $('quoi').oninput = $('genre').onchange = () => dessineObjets();
 for (const [i, v] of [['a-lui', false], ['tout', true]]) $(i).onclick = () => { tous = v; $('a-lui').setAttribute('aria-pressed', !v); $('tout').setAttribute('aria-pressed', v); dessineObjets(); };
 setInterval(async () => { // la fiche suit le joueur pendant qu'il joue

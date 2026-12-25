@@ -13,6 +13,8 @@ const ORIGINES = (E.ORIGINES || '').split(',').map(s => s.trim().replace(/\/$/, 
 const TZ = E.TZ_JEU || 'America/Toronto', DECAL = int(E.HORLOGE_DECALAGE_MS, 0); // décalage : pour les tests
 const now = () => Date.now() + DECAL;
 const DAY = 864e5, SESSION = 30 * DAY, MAX_SAVE = 256 * 1024, HZ = 20;
+const MAXLV = 50, CHANCE_MAX = 100, MAX_PRISE_AGE = 60 * 60e3; // mêmes limites que le jeu (niveau max 50, bonus de chance 100 %)
+const MONEY_BANK = 600000, MONEY_BANK_MAX = 1200000, XP_BANK = 100000, XP_BANK_MAX = 200000;
 const ROLES = ['joueur', 'moderateur', 'admin'], INS = ['ouvertes', 'code', 'fermees'];
 
 /* ---- fichiers : écriture atomique, secours si le fichier est abîmé ---- */
@@ -42,7 +44,7 @@ function store(name, def) {
   return s;
 }
 for (const f of fs.readdirSync(DATA).concat(fs.readdirSync(path.join(DATA, 'saves')).map(f => 'saves/' + f))) if (f.endsWith('.tmp')) fs.rmSync(file(f), { force: true });
-const comptes = store('comptes', { users: {} }), sessions = store('sessions', { s: {} }), reglages = store('reglages', {}), scores = store('scores', { u: {} }), concours = store('concours', { sem: null, hist: [], boite: {}, tro: {} });
+const comptes = store('comptes', { users: {} }), sessions = store('sessions', { s: {} }), reglages = store('reglages', {}), scores = store('scores', { u: {} }), concours = store('concours', { sem: null, hist: [], boite: {}, tro: {} }), recompenses = store('recompenses', { u: {} });
 const users = comptes.d.users, byKey = new Map(Object.values(users).map(u => [u.key, u]));
 if (!INS.includes(reglages.d.ins)) { reglages.d.ins = INS.includes(E.INSCRIPTIONS) ? E.INSCRIPTIONS : 'ouvertes'; reglages.d.code = String(E.CODE_INSCRIPTION || ''); }
 if (reglages.d.ins === 'code' && !reglages.d.code) { console.error('INSCRIPTIONS=code sans CODE_INSCRIPTION : inscriptions fermées.'); reglages.d.ins = 'fermees'; }
@@ -52,6 +54,10 @@ reglages.save();
 function audit(qui, quoi, cible = '', plus = '') {
   const f = file('journal.log');
   try { if (fs.existsSync(f) && fs.statSync(f).size > 1e6) fs.renameSync(f, f + '.1'); fs.appendFileSync(f, JSON.stringify({ t: new Date(now()).toISOString(), qui, quoi, cible, plus }) + '\n', { mode: 0o600 }); } catch (e) { console.error('journal', e.code); }
+}
+function alertAdmin(quoi, cible = '', plus = '') {
+  audit('alerte', quoi, cible, plus);
+  try { for (const w of wss.clients) { const u = users[w.uid]; if (u && u.role === 'admin') say(w, { t: 'alerte', m: quoi, cible, plus }); } } catch { }
 }
 
 /* ---- mots de passe ---- */
@@ -74,7 +80,7 @@ const nameOf = n => typeof n === 'string' ? n.normalize('NFKC').trim() : '';
 const keyOf = n => nameOf(n).normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase();
 async function addUser(nom, pw, role, must = false) {
   const h = await hashPw(pw), key = keyOf(nom); if (byKey.has(key)) return null;
-  const u = { id: crypto.randomBytes(8).toString('hex'), nom: nameOf(nom), key, role, ...h, cree: now(), vu: 0, sus: false, must };
+  const u = { id: crypto.randomBytes(8).toString('hex'), nom: nameOf(nom), key, role, ...h, cree: now(), vu: 0, sus: false, must, rec: [] };
   users[u.id] = u; byKey.set(key, u); comptes.save(); return u;
 }
 const admins = () => Object.values(users).filter(u => u.role === 'admin' && !u.sus);
@@ -101,20 +107,26 @@ function ipOf(req) { if (PROXIES > 0) { const l = String(req.headers['x-forwarde
 /* ---- espèces : lues dans le jeu lui-même ---- */
 const HTML = fs.readFileSync(path.join(PUB, 'index.html'), 'utf8');
 function lit(name, close) { const i = HTML.indexOf('\nconst ' + name + '='); if (i < 0) return null; const j = HTML.indexOf('\n' + close + ';', i), k = HTML.indexOf(close + ';\n', i), e = Math.min(j < 0 ? 1e9 : j + 1, k < 0 ? 1e9 : k); try { return vm.runInNewContext('(' + HTML.slice(i + 8 + name.length, e + 1) + ')', {}, { timeout: 500 }); } catch { return null; } }
-const FISH = lit('FISH', ']'), PLACES = lit('PLACES', '}');
-if (!Array.isArray(FISH) || !FISH.length || !PLACES) { console.error('Impossible de lire les espèces dans public/index.html'); process.exit(1); }
+const FISH = lit('FISH', ']'), PLACES = lit('PLACES', '}'), PERMITS = lit('PERMITS', ']');
+const isObj = o => !!o && typeof o === 'object' && !Array.isArray(o);
+if (!Array.isArray(FISH) || !FISH.length || !isObj(PLACES) || !Array.isArray(PERMITS) || !PERMITS.length) { console.error('Impossible de lire les espèces, lieux et permis dans public/index.html'); process.exit(1); }
 const F = new Map(FISH.map(f => [f.id, f]));
-const EXG = lit('EXG', '}') || {};                            // poisson légendaire de chaque lieu : plus lourd que le maximum de son espèce
+const EXG = lit('EXG', '}');                                  // poisson légendaire de chaque lieu : plus lourd que le maximum de son espèce
+if (!isObj(EXG) || !Object.keys(EXG).length) { console.error('Impossible de lire EXG (poissons légendaires) dans public/index.html'); process.exit(1); }
 const legende = (sp, w, place) => { const g = Object.hasOwn(EXG, String(place)) ? EXG[place] : null; return !!g && g.sp === sp && g.w === w; };
+const P_OF = new Map(); for (const p of PERMITS) for (const sp of (Array.isArray(p.sp) ? p.sp : [])) P_OF.set(sp, p);
 
 /* ---- objets et ajustements : produits par build.js à partir du jeu ---- */
 const AJUSTE = require(path.join(PUB, 'ajuste.js')), CATALOGUE = JSON.parse(fs.readFileSync(path.join(PUB, 'catalogue.json'), 'utf8')), OBJETS = new Map(CATALOGUE.map(o => [o.t + ':' + o.id, o]));
+const GROUPE = {}; for (const o of CATALOGUE) (GROUPE[o.g] || (GROUPE[o.g] = new Set())).add(o.id);
+const ROD_IDS = GROUPE['Cannes'] || new Set(), REEL_IDS = GROUPE['Moulinets'] || new Set(), LINE_IDS = GROUPE['Lignes'] || new Set(), LURE_IDS = GROUPE['Leurres et appâts'] || new Set(), PERMIT_IDS = GROUPE['Permis'] || new Set(), BOAT_IDS = GROUPE['Embarcations'] || new Set(), VEH_IDS = GROUPE['Véhicules'] || new Set();
+const OBJ_IDS = new Set(CATALOGUE.map(o => o.id)), SUP_IDS = new Set(CATALOGUE.filter(o => o.t === 's').map(o => o.id));
+const maxFishW = sp => { const f = F.get(sp); if (!f) return 0; let m = f.w[1] * 1.25; for (const g of Object.values(EXG)) if (g && g.sp === sp) m = Math.max(m, g.w * 1.01); return m; };
 
 /* ---- sauvegardes ---- */
 const savF = id => path.join(DATA, 'saves', id + '.json'), savB = id => path.join(DATA, 'saves', id + '.bak.json');
 const getSave = id => { const r = readJson(savF(id), savB(id)); return r && Number.isInteger(r.rev) && r.data ? r : { rev: 0, at: 0, data: null, prix: [] }; };
 function putSave(id, rec) { try { if (fs.existsSync(savF(id))) { fs.copyFileSync(savF(id), savB(id)); fs.chmodSync(savB(id), 0o600); } } catch { } writeAtomic(savF(id), JSON.stringify(rec)); }
-const isObj = o => !!o && typeof o === 'object' && !Array.isArray(o);
 // structure générale : clés sûres, textes courts, nombres finis, profondeur limitée
 function sane(v, d = 0) {
   if (v === null || typeof v === 'boolean') return true;
@@ -125,18 +137,131 @@ function sane(v, d = 0) {
   const k = Object.keys(v); return k.length <= 2000 && k.every(x => x.length <= 80 && !['__proto__', 'constructor', 'prototype'].includes(x) && sane(v[x], d + 1));
 }
 const inR = (v, a, b) => typeof v === 'number' && v >= a && v <= b;
+const xpNeed = lv => Math.round(110 * lv ** 1.72 * (1 + Math.max(0, lv - 10) / 14));
+const totXp = s => { let t = s.xp; for (let l = 1; l < s.lv; l++) t += xpNeed(l); return t; };
+const chanceOf = s => Math.round(+((s.bonus && s.bonus.chance) || 0));
+const moneyRate = lv => 30 + 15 * lv, xpRate = lv => 50 + 10 * lv;
+const isCard = c => Number.isInteger(c) && c >= 0 && c < 52;
+const cardsOk = a => Array.isArray(a) && a.length <= 22 && a.every(isCard);
+function fishOk(f, allowIll) {
+  if (!isObj(f) || typeof f.sp !== 'string' || !F.has(f.sp)) return false;
+  if (!inR(f.w, 0.0001, maxFishW(f.sp)) || !inR(f.cm, 1, 2000)) return false;
+  if (f.m !== undefined && !inR(f.m, 1, 32)) return false;
+  if (f.ill !== undefined && !allowIll) return false;
+  if (f.ill !== undefined && f.ill !== 0 && f.ill !== 1) return false;
+  if (f.o !== undefined && (typeof f.o !== 'string' || !Object.hasOwn(PLACES, f.o))) return false;
+  if (f.ou !== undefined && typeof f.ou !== 'string') return false;
+  return true;
+}
+const fishStackOk = a => Array.isArray(a) && a.length <= 200 && a.every(f => fishOk(f, true));
+function csStateOk(s) {
+  if (s === undefined) return true;
+  if (!isObj(s) || !inR(s.day, 0, 1e7) || !Number.isFinite(s.net) || Math.abs(s.net) > 1e12 || typeof s.shoe !== 'string' || !/^[0-6]{52}$/.test(s.shoe)) return false;
+  const b = s.bj; if (b === undefined || b === null) return true;
+  if (!isObj(b) || !cardsOk(b.d) || b.d.length < 2 || !Array.isArray(b.h) || !b.h.length || b.h.length > 4) return false;
+  if (!Number.isInteger(b.i) || b.i < 0 || b.i >= b.h.length || !inR(b.ins, 0, 1e9) || !inR(b.v, 1, 1e9) || !inR(b.cost, 0, 1e12) || !inR(b.got, 0, 1e12) || !['ins', 'play', 'end'].includes(b.ph) || typeof b.msg !== 'string' || b.msg.length > 200) return false;
+  for (const h of b.h) {
+    if (!isObj(h) || !cardsOk(h.k) || h.k.length < 2 || !inR(h.c, 0, 1e9) || !fishStackOk(h.f)) return false;
+    if (h.dn !== undefined && h.dn !== 0 && h.dn !== 1) return false;
+    if (h.t !== null && h.t !== undefined && !inR(h.t, 0, 2.5)) return false;
+  }
+  return true;
+}
+function bjtStateOk(s) {
+  if (s === undefined || s === null) return true;
+  if (!isObj(s) || typeof s.k !== 'string' || !/^[a-z0-9]{6}$/.test(s.k) || !Number.isInteger(s.q) || s.q < 1 || s.q > 2e9 || !Number.isInteger(s.v) || s.v < 1 || s.v > 1e9 || !isObj(s.b) || !inR(s.b.c, 0, 1e9) || !fishStackOk(s.b.f)) return false;
+  if (!Number.isInteger(s.x) || s.x < 0 || s.x > 8e9 || s.x > Math.max(s.v * 12, 1e6)) return false;
+  if (s.dl !== undefined && s.dl !== 0 && s.dl !== 1) return false;
+  if (s.h !== null && s.h !== undefined) {
+    if (!Array.isArray(s.h) || !s.h.length || s.h.length > 4) return false;
+    for (const h of s.h) if (!isObj(h) || !cardsOk(h.k) || h.k.length < 2 || (h.u !== 1 && h.u !== 2)) return false;
+    if (s.d !== null && s.d !== undefined && !cardsOk(s.d)) return false;
+  } else if (s.d !== null && s.d !== undefined) return false;
+  return true;
+}
+const evActive = (s, t = now() / 1000) => {
+  const c = isObj(s) && isObj(s.we) && Array.isArray(s.we.c) ? s.we.c : null;
+  return !!(c && Number.isFinite(c[0]) && t >= c[0] - 30 && t <= c[0] + 1200);
+};
 function saveOk(s) {
   if (!isObj(s) || s.v !== 1 || !sane(s)) return false;
-  if (!inR(s.money, 0, 1e12) || !inR(s.lv, 1, 100) || !Number.isInteger(s.lv) || !inR(s.xp, 0, 1e9) || !inR(s.day, 1, 1e7) || !isObj(s.own) || !isObj(s.qty) || !isObj(s.log) || !isObj(s.opt) || !Array.isArray(s.cooler)) return false;
-  for (const f of s.cooler) if (!isObj(f) || !F.has(f.sp) || !inR(f.w, 0, F.get(f.sp).w[1] * 1.25)) return false;
-  for (const [k, g] of Object.entries(s.log)) if (F.has(k) && (!isObj(g) || !inR(g.max, 0, F.get(k).w[1] * 1.25) || !inR(g.n, 0, 1e7))) return false;
-  if (s.bonus !== undefined && (!isObj(s.bonus) || (s.bonus.chance !== undefined && !inR(s.bonus.chance, 0, 500)))) return false;
-  return Object.values(s.qty).every(n => inR(n, -1, 1e6));
+  if (!inR(s.money, 0, 1e12) || !Number.isInteger(s.money) || !Number.isInteger(s.lv) || !inR(s.lv, 1, MAXLV) || !inR(s.xp, 0, xpNeed(s.lv)) || !inR(s.day, 1, 1e7) || !isObj(s.own) || !isObj(s.qty) || !isObj(s.sup) || !isObj(s.log) || !isObj(s.opt) || !Array.isArray(s.cooler) || !Array.isArray(s.orders) || !Array.isArray(s.fav)) return false;
+  if (!inR(s.hour, 0, 24) || !inR(s.nextW, -1000, 1000) || !['Ensoleillé', 'Nuageux', 'Pluie', 'Brume'].includes(s.weather)) return false;
+  if (!Object.hasOwn(PLACES, s.place) || !PLACES[s.place]) return false;
+  if (!evActive(s) && (PLACES[s.place].lv > s.lv || (PLACES[s.place].lock && !s.own[PLACES[s.place].lock]))) return false;
+  if (Object.keys(s.own).length > OBJ_IDS.size + 8) return false;
+  for (const [id, v] of Object.entries(s.own)) {
+    if (!OBJ_IDS.has(id) || !Number.isInteger(v) || v < 1) return false;
+    if (ROD_IDS.has(id) ? v > 9 : v !== 1) return false;
+  }
+  if (Object.keys(s.qty).length > LURE_IDS.size + 2) return false;
+  for (const [id, n] of Object.entries(s.qty)) {
+    if (!LURE_IDS.has(id) || !Number.isInteger(n) || n > 1e6) return false;
+    if (n === -1 ? id !== 'ver' : n < 0) return false;
+  }
+  if (Object.keys(s.sup).length > SUP_IDS.size + 2) return false;
+  for (const [id, n] of Object.entries(s.sup)) if (!SUP_IDS.has(id) || !Number.isInteger(n) || n < 0 || n > 1e6) return false;
+  if (s.fav.length > 9 || new Set(s.fav).size !== s.fav.length || !s.fav.every(id => LURE_IDS.has(id))) return false;
+  if (!ROD_IDS.has(s.rod) || !s.own[s.rod] || !REEL_IDS.has(s.reel) || !s.own[s.reel] || !LINE_IDS.has(s.line) || !s.own[s.line] || !LURE_IDS.has(s.lure) || !Object.hasOwn(s.qty, s.lure)) return false;
+  for (const k of ['boat', 'riding', 'last', 'lastVeh']) if (s[k] !== null && s[k] !== undefined) {
+    const okSet = k === 'riding' || k === 'lastVeh' ? VEH_IDS : BOAT_IDS;
+    if (typeof s[k] !== 'string' || !okSet.has(s[k]) || !s.own[s[k]]) return false;
+  }
+  if (s.dock !== undefined && (!Number.isInteger(s.dock) || s.dock < 0 || s.dock > 20)) return false;
+  if (s.cooler.length > 2000) return false;
+  for (const f of s.cooler) if (!fishOk(f, true)) return false;
+  if (Object.keys(s.log).length > FISH.length) return false;
+  for (const [k, g] of Object.entries(s.log)) {
+    if (!F.has(k) || !isObj(g) || !Number.isInteger(g.n) || !inR(g.n, 0, 1e7) || !inR(g.max, 0, maxFishW(k)) || (g.cm !== undefined && !inR(g.cm, 0, 2000))) return false;
+  }
+  if (s.bonus !== undefined) {
+    if (!isObj(s.bonus)) return false;
+    for (const k of Object.keys(s.bonus)) if (k !== 'chance') return false;
+    if (s.bonus.chance !== undefined && (!Number.isInteger(s.bonus.chance) || s.bonus.chance < 0 || s.bonus.chance > CHANCE_MAX)) return false;
+  }
+  if (s.orders.length > 3) return false;
+  for (const o of s.orders) {
+    if (!isObj(o) || typeof o.sp !== 'string' || !F.has(o.sp) || !inR(o.min, 0, 100000) || !Number.isInteger(o.n) || o.n < 1 || o.n > 9 || !inR(o.pay, 0, 1e8) || !inR(o.xp, 0, 1e6) || (o.done !== 0 && o.done !== 1)) return false;
+  }
+  if (s.oday !== undefined && (!Number.isInteger(s.oday) || s.oday < 0 || s.oday > 1e7)) return false;
+  if (s.trophies !== undefined && (!Number.isInteger(s.trophies) || s.trophies < 0 || s.trophies > 1e7)) return false;
+  if (!csStateOk(s.cs) || !bjtStateOk(s.bjt)) return false;
+  if (s.we !== undefined) {
+    if (!isObj(s.we) || (s.we.d !== undefined && !inR(s.we.d, 0, 4e9)) || (s.we.c !== null && s.we.c !== undefined && (!Array.isArray(s.we.c) || s.we.c.length !== 5)) || (s.we.r !== null && s.we.r !== undefined && (!Array.isArray(s.we.r) || s.we.r.length !== 2))) return false;
+  }
+  for (const k of ['qt', 'ex', 'hb', 'nr', 'vq']) if (s[k] !== undefined && (!isObj(s[k]) || s[k].v !== 1)) return false;
+  for (const k of ['sk', 'chs', 'gl', 'tm']) if (s[k] !== undefined && !isObj(s[k])) return false;
+  return true;
 }
-// Garde-fou contre les bonds évidents. Le jeu tourne chez le joueur : ça ne remplace pas un vrai serveur de jeu.
-function jump(old, s, sec) { // bond de niveau invraisemblable (l'argent n'est pas limité)
-  if (!old) return s.lv > 30;
+// Garde-fou contre les bonds invraisemblables. Le jeu tourne chez le joueur : ça ne remplace pas un vrai serveur de jeu.
+function jump(old, s, sec) {
+  if (!old) return s.lv > 30 || s.money > 5e6;
   return s.lv - old.lv > 6 + sec / 15;
+}
+// Vérifie les écarts d'argent, d'XP et de chance depuis la dernière sauvegarde acceptée.
+function ecoCheck(r, s, sec) {
+  const old = r.data;
+  if (!old) return { ok: true, aud: { t: now(), m: s.money, x: totXp(s), c: chanceOf(s), bm: MONEY_BANK, bx: XP_BANK } };
+  const a = isObj(r.aud) && Number.isFinite(r.aud.t) ? r.aud : null;
+  const dt = Math.min(3600, Math.max(0, sec || 0)), lv = Math.max(old.lv, s.lv);
+  let bm = (a && Number.isFinite(a.bm) ? a.bm : MONEY_BANK) + moneyRate(lv) * dt;
+  let bx = (a && Number.isFinite(a.bx) ? a.bx : XP_BANK) + xpRate(lv) * dt;
+  bm = Math.min(MONEY_BANK_MAX, Math.max(0, bm)); bx = Math.min(XP_BANK_MAX, Math.max(0, bx));
+  const dm = s.money - old.money, dx = totXp(s) - totXp(old), dc = chanceOf(s) - chanceOf(old);
+  if (dm > 0) { if (dm > bm) return { ok: false, why: `argent +${Math.round(dm)} (limite ${Math.round(bm)})` }; bm -= dm; }
+  if (dx > 0) { if (dx > bx) return { ok: false, why: `XP +${Math.round(dx)} (limite ${Math.round(bx)})` }; bx -= dx; }
+  const maxDc = 5 + dt / 120;
+  if (dc > maxDc) return { ok: false, why: `chance +${dc} (limite ${maxDc.toFixed(1)})` };
+  return { ok: true, aud: { t: now(), m: s.money, x: totXp(s), c: chanceOf(s), bm: Math.round(bm), bx: Math.round(bx) } };
+}
+function alertNewRecords(old, s, u) {
+  if (!old || !isObj(old.log) || !isObj(s.log)) return;
+  for (const [sp, g] of Object.entries(s.log)) {
+    const p = old.log[sp], f = F.get(sp);
+    if (!f || !isObj(g) || (p && g.max <= (p.max || 0))) continue;
+    const gLeg = Object.values(EXG).find(x => x && x.sp === sp && Math.abs(x.w - g.max) < 0.01);
+    if (gLeg || g.max >= f.w[1] * 0.9) alertAdmin('record exceptionnel', u.nom, `${f.n} ${Math.round(g.max * 1000) / 1000} kg`);
+  }
 }
 function summary(u, s) { const q = scores.d.u[u.id] || (scores.d.u[u.id] = { pr: {} }); q.argent = Math.round(s.money); q.lv = s.lv; q.esp = Object.keys(s.log).filter(k => F.has(k)).length; scores.soon(); }
 
@@ -147,7 +272,7 @@ const offs = t => { const p = parts(t); return Date.UTC(p.year, p.month - 1, p.d
 const midnight = (y, m, d) => { const g = Date.UTC(y, m, d); let t = g - offs(g); t = g - offs(t); return t; };
 function weekOf(t) { const p = parts(t), wd = (new Date(Date.UTC(p.year, p.month - 1, p.day)).getUTCDay() + 6) % 7, a = midnight(p.year, p.month - 1, p.day - wd), b = midnight(p.year, p.month - 1, p.day - wd + 7), q = parts(a); return { id: `${q.year}-${String(q.month).padStart(2, '0')}-${String(q.day).padStart(2, '0')}`, deb: a, fin: b, e: {} }; }
 const better = (a, b) => b.w - a.w || a.at - b.at;           // le plus lourd gagne ; à poids égal, le premier arrivé
-const eligible = (id, sem) => { const u = users[id]; return u && !u.sus; };
+const eligible = (id, sem) => { const u = users[id]; return !!(u && !u.sus && sem && Number.isFinite(sem.fin) && u.cree <= sem.fin); };
 const rankWeek = sem => Object.entries(sem.e).filter(([id]) => eligible(id, sem)).map(([id, f]) => ({ id, ...f })).sort(better);
 // La clôture, l'historique, les prix et les trophées tiennent dans un seul fichier : une écriture, donc tout ou rien.
 function weekTick() {
@@ -228,6 +353,12 @@ const server = http.createServer(async (req, res) => {
     const p = req.url.split('?')[0], M = req.method;
     if (p === '/health') return send(200, { ok: true, joueurs: wss.clients.size });
     if (p === '/api/photos' || p.startsWith('/api/photos/')) return await photos(p.slice(12), M, req, res, send);
+    if (p === '/api/admin/journal/export' && M === 'GET') {
+      const a = auth(req); if (!a || a.u.must) return send(401, { erreur: 'Connexion requise' });
+      if (a.u.role !== 'admin') { audit(a.u.nom, 'accès refusé', 'admin/journal/export'); return send(403, { erreur: "Tu n'as pas la permission" }); }
+      let text = ''; for (const f of ['journal.log.1', 'journal.log']) try { text += fs.readFileSync(file(f), 'utf8'); } catch { }
+      const b = Buffer.from(text); res.writeHead(200, { ...heads(req), 'content-type': 'application/x-ndjson; charset=utf-8', 'content-disposition': 'attachment; filename="journal-appat-du-gain.ndjson"', 'cache-control': 'no-store', 'content-length': b.length }); res.end(b); return;
+    }
     if (p.startsWith('/api/')) return await api(p.slice(5), M, req, send);
     if (M !== 'GET' && M !== 'HEAD') return send(405, { erreur: 'Méthode refusée' });
     const a = auth(req);
@@ -237,7 +368,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/admin') return !a || a.u.must ? go('/connexion') : a.u.role === 'admin' ? static_(files.get('/admin.html')) : go('/');
     if (p === '/session.js') {
       if (!a || a.u.must) return send(401, { erreur: 'Connexion requise' });
-      const r = getSave(a.u.id), o = { moi: pub(a.u), rev: r.rev, adj: r.adj || [], data: r.data, prix: concours.d.boite[a.u.id] || [] };
+      const r = getSave(a.u.id), o = { moi: pub(a.u), rev: r.rev, adj: r.adj || [], data: r.data, prix: concours.d.boite[a.u.id] || [], now: now() };
       const b = Buffer.from('self.PECHE_SRV=' + JSON.stringify(o).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029') + ';');
       res.writeHead(200, { ...heads(req), 'content-type': TYPES['.js'], 'content-length': b.length, 'cache-control': 'no-store' }); return res.end(b);
     }
@@ -260,12 +391,12 @@ async function api(p, M, req, send) {
   const ip = ipOf(req), a = auth(req), R = M + ' ' + p;
   if (M === 'GET' && p.startsWith('admin/partie/')) { need(a, 'admin'); return send(200, partie(joueur(p.slice(13)))); }
   switch (R) {
-    case 'GET etat': return send(200, { inscriptions: reglages.d.ins, must: !!(a && a.u.must) });
+    case 'GET etat': return send(200, { inscriptions: reglages.d.ins, must: !!(a && a.u.must), now: now() });
     case 'GET moi': if (!a) throw err(401, 'Connexion requise'); return send(200, { ...pub(a.u), sessions: Object.entries(sessions.d.s).filter(([, s]) => s.u === a.u.id).map(([h, s]) => ({ ici: h === a.h, cree: s.c, vu: s.v, appareil: s.a })), trophees: concours.d.tro[a.u.id] || [] });
     case 'POST connexion': {
-      const b = await body(req, 4096), key = keyOf(b.nom).slice(0, 32), kc = 'c:' + key + '|' + ip, kg = 'g:' + key, ki = 'i:' + ip, w = Math.max(blocked(kc), blocked(kg), blocked(ki));
+      const b = await body(req, 4096), key = keyOf(b.nom).slice(0, 32), kc = 'c:' + key + '|' + ip, ki = 'i:' + ip, w = Math.max(blocked(kc), blocked(ki));
       if (w) throw err(429, `Trop d'essais. Réessaie dans ${w < 90 ? w + ' secondes' : Math.ceil(w / 60) + ' minutes'}.`);
-      hit(kc, 5, 900e3); hit(kg, 25, 900e3); hit(ki, 40, 900e3);   // compté avant la vérification : des essais simultanés ne passent pas
+      hit(kc, 5, 900e3); hit(ki, 40, 900e3);   // par compte+IP et par IP seulement : un tiers ne peut pas verrouiller un compte ciblé depuis une autre IP
       const u = byKey.get(key), ok = typeof b.mdp === 'string' && b.mdp.length <= 128 && await checkPw(u, b.mdp);
       if (!ok || u.sus) { audit(key, 'connexion refusée', '', ip); if (ok) throw err(403, 'Ce compte est suspendu.'); throw err(401, GENERIC); }
       hits.delete(kc); if (a) { delete sessions.d.s[a.h]; } const t = newSession(u, req); audit(u.nom, 'connexion', '', ip);
@@ -293,20 +424,57 @@ async function api(p, M, req, send) {
     }
     case 'GET sauvegarde': { const u = need(a), r = getSave(u.id); return send(200, { rev: r.rev, data: r.data }); }
     case 'PUT sauvegarde': case 'POST sauvegarde': {
-      const u = need(a), b = await body(req, MAX_SAVE + 512), r = getSave(u.id);
+      const u = need(a);
+      if (!take('save:' + u.id, 20, 1)) throw err(429, 'Trop de sauvegardes en peu de temps. Attends un instant.');
+      const b = await body(req, MAX_SAVE + 512), r = getSave(u.id);
       if (!Number.isInteger(b.rev) || b.rev !== r.rev) { const adj = Number.isInteger(b.rev) && AJUSTE.suite(r.adj, b.rev, r.rev); return send(409, { erreur: 'Ta partie a été sauvegardée ailleurs.', rev: r.rev, ...(adj ? { adj } : {}) }); }
-      const s = b.data; if (!saveOk(s)) throw err(422, "Cette sauvegarde n'est pas valide.");
+      const s = b.data;
+      if (!saveOk(s)) { audit(u.nom, 'sauvegarde refusée', 'structure', ''); throw err(422, "Cette sauvegarde n'est pas valide."); }
       if (Buffer.byteLength(JSON.stringify(s)) > MAX_SAVE) throw err(413, 'Sauvegarde trop grosse');
-      const sec = r.at ? (now() - r.at) / 1000 : 0, big = jump(r.data, s, sec), neuf = s.lv === 1 && s.money <= 60 && !Object.keys(s.log).length;
-      if (big && u.role !== 'admin') { audit(u.nom, 'sauvegarde refusée', '', `${r.data ? r.data.money : 0} -> ${s.money}, niveau ${r.data ? r.data.lv : 1} -> ${s.lv}`); throw err(422, 'Progression impossible : sauvegarde refusée.', { refuse: 1 }); }
+      const sec = r.at ? (now() - r.at) / 1000 : 0, big = jump(r.data, s, sec);
+      if (big && u.role !== 'admin') { audit(u.nom, 'sauvegarde refusée', '', `${r.data ? r.data.money : 0} -> ${s.money}, niveau ${r.data ? r.data.lv : 1} -> ${s.lv}`); alertAdmin('bond de progression refusé', u.nom, `niveau ${r.data ? r.data.lv : 1} -> ${s.lv}, argent ${r.data ? r.data.money : 0} -> ${s.money}`); throw err(422, 'Progression impossible : sauvegarde refusée.', { refuse: 1 }); }
+      const eco = u.role === 'admin' ? { ok: true, aud: { t: now(), m: s.money, x: totXp(s), c: chanceOf(s), bm: MONEY_BANK, bx: XP_BANK } } : ecoCheck(r, s, sec);
+      if (!eco.ok) {
+        audit(u.nom, 'sauvegarde refusée', 'écart', eco.why);
+        alertAdmin('gain anormal refusé', u.nom, eco.why);
+        throw err(422, 'Écart de progression invraisemblable : sauvegarde refusée.', { refuse: 1 });
+      }
+      alertNewRecords(r.data, s, u);
       s.opt.adm = 0;
-      const rec = { rev: r.rev + 1, at: now(), prix: r.prix || [], data: s }; putSave(u.id, rec); summary(u, s); return send(200, { rev: rec.rev });
+      const rec = { rev: r.rev + 1, at: now(), prix: r.prix || [], data: s, aud: eco.aud, ...(r.adj ? { adj: r.adj } : {}) };
+      putSave(u.id, rec); summary(u, s); return send(200, { rev: rec.rev });
     }
     case 'POST prise': {
       const u = need(a), b = await body(req, 1024), f = F.get(b.sp); weekTick();
-      if (!f || !(inR(b.w, f.w[0] * .99, f.w[1] * 1.001) || legende(b.sp, b.w, b.place)) || !inR(b.cm, f.k * Math.cbrt(b.w) * .94 - 1, f.k * Math.cbrt(b.w) * 1.06 + 1) || !Object.hasOwn(PLACES, String(b.place)) || !f.pl.includes(b.place)) { audit(u.nom, 'prise refusée', String(b.sp).slice(0, 20), String(b.w).slice(0, 12) + ' ' + String(b.place).slice(0, 20)); throw err(422, 'Prise impossible'); }
-      const t = now(), k = rate.get(u.id) || { n: 5, t }; k.n = Math.min(5, k.n + (t - k.t) / 5000); k.t = t; rate.set(u.id, k); if (k.n < 1) throw err(429, 'Trop de prises'); k.n--;
-      const g = garder(u.id, f.id, Math.round(b.w * 1000) / 1000, Math.round(b.cm), t - (inR(b.age, 0, 7 * DAY) ? Math.floor(b.age) : 0)); if (g.sem) concours.save(); // age : prise renvoyée après une panne
+      if (!take('prise:' + u.id, 8, .5)) throw err(429, 'Trop de prises en peu de temps.');
+      const refus = (why) => { audit(u.nom, 'prise refusée', String(b.sp ?? '').slice(0, 20), String(b.w ?? '').slice(0, 12) + ' ' + String(b.place ?? '').slice(0, 20)); if (why) audit(u.nom, 'motif prise', String(b.sp ?? '').slice(0, 20), why); throw err(422, 'Prise impossible'); };
+      if (!f || typeof b.place !== 'string' || !Object.hasOwn(PLACES, b.place) || !f.pl.includes(b.place)) refus('espèce ou lieu');
+      if (!inR(b.w, 0.0001, maxFishW(f.id)) || !inR(b.cm, 1, 2000)) refus('poids ou longueur');
+      const legend = legende(b.sp, b.w, b.place);
+      if (!legend && !inR(b.w, f.w[0] * .99, f.w[1] * 1.001)) refus('poids hors espèce');
+      const cm0 = f.k * Math.cbrt(b.w);
+      if (!inR(b.cm, cm0 * .96 - 1, cm0 * 1.04 + 1)) refus('longueur incohérente');
+      const age = b.age === undefined ? 0 : b.age;
+      if (!inR(age, 0, MAX_PRISE_AGE)) refus('âge antidaté');
+      const adminCatch = u.role === 'admin' && b.adm === 1;
+      const r = getSave(u.id), sd = r.data;
+      if (!adminCatch) {
+        const permit = P_OF.get(f.id);
+        if (!permit) refus('permis inconnu');
+        const wc = sd && isObj(sd.we) && Array.isArray(sd.we.c) ? sd.we.c : null;
+        const evt = evActive(sd) && wc && ['frenesie', 'aurore'].includes(wc[3]);
+        const has = sd ? !!(sd.own && (sd.own.pall || sd.own[permit.id])) : permit.id === 'p0';
+        if (!has && !evt) refus('permis manquant');
+        if (sd && !evActive(sd)) {
+          if (PLACES[b.place].lv > sd.lv) refus('lieu verrouillé');
+          if (PLACES[b.place].lock && !(sd.own && sd.own[PLACES[b.place].lock])) refus('accès au lieu manquant');
+        } else if (!sd && (PLACES[b.place].lv > 1 || PLACES[b.place].lock)) refus('lieu non débloqué');
+      }
+      const t = now(), at = t - (age ? Math.floor(age) : 0);
+      if (at < u.cree) refus('prise antérieure au compte');
+      const g = garder(u.id, f.id, Math.round(b.w * 1000) / 1000, Math.round(b.cm), at);
+      if (g.sem) concours.save();
+      if (g.rec && (legend || b.w >= f.w[1] * .9)) alertAdmin('record exceptionnel', u.nom, `${f.n} ${Math.round(b.w * 1000) / 1000} kg à ${PLACES[b.place].n}`);
       const l = rankWeek(concours.d.sem); return send(200, { ok: true, compte: true, record: g.rec, semaine: g.sem, rang: l.findIndex(x => x.id === u.id) + 1, total: l.length });
     }
     case 'GET classement': {
@@ -321,9 +489,58 @@ async function api(p, M, req, send) {
     }
     case 'POST prix': { // l'identifiant du prix est noté dans la sauvegarde avant d'être retiré de la boîte : jamais crédité deux fois
       const u = need(a), b = await body(req, 1024), box = concours.d.boite[u.id] || [], x = box.find(q => q.id === b.id); if (!x) throw err(404, 'Ce prix a déjà été réclamé.');
-      const r = getSave(u.id); if (!r.data) throw err(409, "Commence d'abord une partie."); if (b.rev !== r.rev) return send(409, { erreur: 'Ta partie a changé, réessaie.', rev: r.rev });
-      let argent = 0; r.prix = r.prix || []; if (!r.prix.includes(x.id)) { r.data.money = Math.min(1e12, Math.round(r.data.money + x.argent)); r.prix.push(x.id); r.rev++; delete r.adj; r.at = now(); putSave(u.id, r); summary(u, r.data); argent = x.argent; }
+      if (!isObj(x) || typeof x.id !== 'string' || !Number.isInteger(x.rang) || x.rang < 1 || x.rang > 3 || !Number.isInteger(x.argent) || x.argent < 0 || x.argent > 1e7 || typeof x.sem !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(x.sem)) throw err(422, 'Prix invalide.');
+      if (!eligible(u.id, { fin: now() })) throw err(403, "Ton compte n'est pas admissible au concours.");
+      const r = getSave(u.id); if (!r.data) throw err(409, "Commence d'abord une partie.");
+      let argent = 0; r.prix = r.prix || [];
+      if (!Number.isInteger(b.rev) || b.rev !== r.rev) { const adj = Number.isInteger(b.rev) && AJUSTE.suite(r.adj, b.rev, r.rev); return send(409, { erreur: 'Ta partie a changé, réessaie.', rev: r.rev, ...(adj ? { adj } : {}) }); }
+      if (!r.prix.includes(x.id)) {
+        const money = Math.round(r.data.money + x.argent);
+        if (!Number.isFinite(money) || money > 1e12) throw err(422, "Le maximum d'argent serait dépassé.");
+        r.data.money = money; r.prix.push(x.id); r.rev++; r.at = now();
+        r.aud = { t: now(), m: r.data.money, x: totXp(r.data), c: chanceOf(r.data), bm: MONEY_BANK, bx: XP_BANK }; // le prix est légitime : on garde la file d'ajustements admin r.adj intacte
+        putSave(u.id, r); summary(u, r.data); argent = x.argent;
+      }
       concours.d.boite[u.id] = box.filter(q => q.id !== x.id); if (!concours.d.boite[u.id].length) delete concours.d.boite[u.id]; concours.save(); audit(u.nom, 'prix réclamé', x.id, String(argent)); return send(200, { ok: true, argent, rev: r.rev, money: r.data.money });
+    }
+    case 'POST recompense': { // identifiants serveur + idempotence : une récompense ne peut être créditée qu'une fois
+      const u = need(a);
+      if (!take('rw:' + u.id, 30, 1)) throw err(429, 'Trop de récompenses en peu de temps.');
+      const b = await body(req, 1024);
+      const LIM = { evenement: [500000, 100000], mission: [500000, 100000], quete: [1000000, 100000], defi: [200000, 50000], succes: [200000, 50000] };
+      const k = typeof b.k === 'string' && Object.hasOwn(LIM, b.k) ? b.k : null, id = typeof b.id === 'string' && /^[A-Za-z0-9_.:-]{1,80}$/.test(b.id) ? b.id : null;
+      if (!k || !id || !Number.isInteger(b.m) || !Number.isInteger(b.x) || b.m < 0 || b.x < 0 || b.m > LIM[k][0] || b.x > LIM[k][1]) throw err(422, 'Récompense invalide');
+      const key = k + ':' + id, all = recompenses.d.u, mine = all[u.id] || (all[u.id] = {});
+      if (Object.hasOwn(mine, key)) return send(200, { ok: true, deja: true });
+      if (Object.keys(mine).length >= 5000) throw err(422, 'Trop de récompenses enregistrées');
+      mine[key] = now(); recompenses.save();
+      audit(u.nom, 'récompense', key, `${b.m} $, ${b.x} XP`);
+      if (b.m >= 100000 || b.x >= 50000) alertAdmin('récompense importante', u.nom, `${key} : ${b.m} $, ${b.x} XP`);
+      return send(200, { ok: true, deja: false });
+    }
+    case 'POST codes-recuperation': {
+      const u = need(a);
+      if (!take('codes:' + u.id, 5, 1 / 60)) throw err(429, 'Trop de demandes de codes. Attends une minute.');
+      const b = await body(req, 4096);
+      if (typeof b.mdp !== 'string' || b.mdp.length > 128 || !await checkPw(u, b.mdp)) { audit(u.nom, 'codes de récupération refusés', '', ''); throw err(403, "Le mot de passe actuel n'est pas bon."); }
+      const A = 'abcdefghjkmnpqrstuvwxyz23456789', codes = [];
+      for (let i = 0; i < 8; i++) { let s = ''; for (const n of crypto.randomBytes(12)) s += A[n % A.length]; codes.push((s.slice(0, 4) + '-' + s.slice(4, 8) + '-' + s.slice(8, 12)).toUpperCase()); }
+      u.rec = codes.map(c => sha(c)); comptes.save(); audit(u.nom, 'codes de récupération générés', '', '8');
+      return send(200, { ok: true, codes });
+    }
+    case 'POST recuperation': {
+      const b = await body(req, 4096), ip = ipOf(req), key = keyOf(b.nom).slice(0, 32), kc = 'r:' + key + '|' + ip, ki = 'ri:' + ip, w = Math.max(blocked(kc), blocked(ki));
+      if (w) throw err(429, `Trop d'essais. Réessaie dans ${w < 90 ? w + ' secondes' : Math.ceil(w / 60) + ' minutes'}.`);
+      hit(kc, 6, 900e3); hit(ki, 50, 900e3);
+      const u = byKey.get(key), code = typeof b.code === 'string' ? b.code.trim().toUpperCase() : '', h = code ? sha(code) : '';
+      let okCode = false;
+      if (u && !u.sus && Array.isArray(u.rec) && h.length === 64) for (const x of u.rec) if (typeof x === 'string' && x.length === 64 && crypto.timingSafeEqual(Buffer.from(h), Buffer.from(x))) { okCode = true; break; }
+      if (!okCode) { audit(key, 'récupération refusée', '', ip); throw err(401, 'Nom ou code de récupération incorrect.'); }
+      if (!pwOk(b.nouveau)) throw err(422, 'Le nouveau mot de passe doit avoir au moins 8 caractères.');
+      if (keyOf(b.nouveau) === key) throw err(422, 'Le mot de passe ne peut pas être ton nom.');
+      const i = u.rec.indexOf(h); if (i >= 0) u.rec.splice(i, 1); else u.rec = u.rec.filter(x => x !== h);
+      Object.assign(u, await hashPw(b.nouveau), { must: false }); comptes.save(); revoke(u.id); hits.delete(kc); audit(u.nom, 'mot de passe récupéré', '', ip);
+      return send(200, { ok: true });
     }
     /* ---- gestion ---- */
     case 'GET admin/joueurs': { const u = need(a, 'moderateur'), ad = u.role === 'admin', on = new Set([...wss.clients].map(w => w.uid));
@@ -353,7 +570,7 @@ async function api(p, M, req, send) {
       }
       if (!fait.length) return send(200, { ...partie(x), fait });
       if (!saveOk(r.data)) throw err(422, "Cette sauvegarde n'est pas valide.");
-      r.rev++; r.adj = [...(r.adj || []), { r: r.rev, ops: fait }].slice(-200); putSave(x.id, r); summary(x, r.data);
+      r.rev++; r.adj = [...(r.adj || []), { r: r.rev, ops: fait }].slice(-200); r.at = now(); r.aud = { t: now(), m: r.data.money, x: totXp(r.data), c: chanceOf(r.data), bm: MONEY_BANK, bx: XP_BANK }; putSave(x.id, r); summary(x, r.data);
       for (const q of fait) audit(u.nom, (q.k === 'argent' ? 'argent ' : q.k === 'chance' ? 'chance ' : 'objet ') + (q.n > 0 ? 'donné' : 'retiré'), x.nom, q.k === 'argent' ? `${Math.abs(q.n)} $ (${av} -> ${r.data.money})` : q.k === 'chance' ? `${Math.abs(q.n)} % (total ${Math.round(+((r.data.bonus || {}).chance) || 0)} %)` : `${q.nom} x${Math.abs(q.n)}`);
       for (const w of wss.clients) if (w.uid === x.id) say(w, { t: 'ajust' });
       return send(200, { ...partie(x), fait });
@@ -527,7 +744,7 @@ setInterval(() => { for (const r of rooms.values()) if (r.dirty) { r.dirty = fal
 setInterval(() => { for (const w of wss.clients) { const s = sessions.d.s[w.sh]; if (!s) { w.close(4003); continue; } s.v = now(); if (!w.alive) { w.terminate(); continue; } w.alive = false; w.ping(); } sessions.soon(30e3); }, 25e3);
 
 /* ---- démarrage ---- */
-const flush = () => { for (const s of [comptes, sessions, scores, concours]) try { s.flush(); } catch { } };
+const flush = () => { for (const s of [comptes, sessions, scores, concours, recompenses]) try { s.flush(); } catch { } };
 for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => { flush(); process.exit(0); });
 setInterval(() => comptes.soon(), 300e3).unref();
 (async () => {

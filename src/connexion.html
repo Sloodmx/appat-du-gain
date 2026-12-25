@@ -53,10 +53,12 @@ input:focus-visible,button:focus-visible{outline:3px solid #ffd23f;outline-offse
   <label id="lmdp"><span id="tmdp">Mot de passe</span><input id="mdp" name="password" type="password" autocomplete="current-password" maxlength="128" required><small id="aide" class="hide">Au moins 8 caractères. Prends-en un que tu n'utilises pas ailleurs.</small></label>
   <label id="lmdp2" class="hide">Répète le mot de passe<input id="mdp2" type="password" autocomplete="new-password" maxlength="128"></label>
   <label id="lcode" class="hide">Code d'inscription<input id="code" autocomplete="off" maxlength="64"><small>La personne qui gère le serveur te l'a donné.</small></label>
+  <label id="lrec" class="hide">Code de récupération<input id="rec" autocomplete="off" maxlength="32" autocapitalize="characters" spellcheck="false"><small>Généré dans Mon compte &gt; Codes de récupération.</small></label>
   <p id="msg" role="alert"></p>
   <button class="go" id="go">Se connecter</button>
 </form>
 <button class="lien" id="bascule" type="button">Pas encore de compte ? Créer un compte</button>
+<button class="lien" id="oubli" type="button">Mot de passe oublié ?</button>
 <p id="ferme" class="hide">Les inscriptions sont fermées en ce moment.</p>
 </div></main>
 <script src="connexion.js"></script>

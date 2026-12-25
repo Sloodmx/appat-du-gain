@@ -103,7 +103,7 @@ ber:{pl:'mekong',at:['lieu',0],n:'Bernadette Sansfaçon',look:3,hi:"J'explore. D
 que:{pl:'*',at:['lieu',2],n:'Le Quêteux',look:6,c:{h:[19,6]},w:'la nuit, jamais deux jours à la même place',hi:"La charité, bonne âme ? J'accepte le poisson, le tabac pis les bonnes histoires."},
 bas:{pl:'cratere',at:['lieu',1],n:"Basile l'Ermite",look:6,hi:"Ici, je chauffe pas l'hiver. Le voisin d'en dessous s'en occupe."},
 let:{pl:'ilefantome',at:['dock',0],n:'Capitaine Létourneau',look:7,gh:1,hi:"Je suis mort en 1866. Ça s'est ben passé, merci de demander."}};
-const vqQPl=()=>{const l=Object.keys(PLACES).filter(p=>!PLACES[p].lock&&PLACES[p].lv<=S.lv);return l[(S.day*7+3)%l.length]||'lac'}; // carte du jour du Quêteux
+const vqQPl=()=>{const l=Object.keys(PLACES).filter(p=>!PLACES[p].lock&&PLACES[p].lv<=S.lv);return l[(gameDay()*7+3)%l.length]||'lac'}; // carte du jour du Quêteux
 const vqPPl=n=>n.pl==='*'?vqQPl():n.pl;
 const VQFR=['estuaire','grandslacs','fjord','pacifique','tropique'];
 /* ============ QUÊTES ============ [id, personnage, titre, dialogue (| entre répliques, > = toi), fin, étapes, récompense, options]
@@ -224,8 +224,19 @@ function vqOn(t,d){const q=vqS();
   for(const id in q.on){const s=vqStep(id);if(!s)continue;let k=0;
     if(s.t==='prise'&&t==='catch')k=vqMatch(s,d)?1:0;else if(s.t==='glace'&&t==='glace')k=d.k===s.k&&(!s.pl||S.place===s.pl)?1:0;else if(s.t==='chasse'&&t==='chasse')k=(!s.pl||(d.place||S.place)===s.pl)&&(!s.di||d.dist>=s.di)&&(!s.tr||d.trophy)?1:0;else if(s.t==='noire'&&t==='noire')k=Array.isArray(d.l)?d.l.length:1;else if(s.t==='casino'&&t==='casino')k=d.net>0?1:0;
     if(k)vqAdv(id,k);else if(vqCalc(s)&&['catch','skin','travel'].includes(t))vqCheck(id)}}
-function vqGive(id){const q=VQI[id],s=vqS(),[c,x]=vqPay(q),r=q.r;delete s.on[id];s.done.push(id);if(s.suivi===id)s.suivi=Object.keys(s.on)[0]||null;S.money+=c;addXp(x);const w=[fmt(c),nf(x)+' XP'];if(r.it){S.own[r.it]=1;w.push(byId(EXTRAS,r.it).n)}if(r.lu){vqLure(r.lu);w.push(L[r.lu].n)}if(r.rod){S.own[r.rod]=S.own[r.rod]||1;w.push('la canne « '+byId(RODS,r.rod).n+' »')}if(r.sk){skDonner(r.sk,'Récompense de quête');w.push("l'apparence « "+SKINS[r.sk].n+' »')}if(r.ha&&typeof hbDonner==='function')hbDonner(r.ha);
-  sfx('win');if(q.leg)annonce(`a terminé la quête légendaire « ${q.n} »`);if(r.it)annonce(`a découvert une carte secrète : ${vqNm(r.it==='vqcle'?'cratere':'ilefantome')}`);EV('quete',{id});save();return w}
+async function vqGive(id){
+  const q=VQI[id],s=vqS(),[c,x]=vqPay(q),r=q.r;
+  delete s.on[id];if(!s.done.includes(id))s.done.push(id);if(s.suivi===id)s.suivi=Object.keys(s.on)[0]||null;save();
+  const ok=await acReward('quete',id,c,x);
+  if(!ok)return ['Récompense déjà réclamée ou refusée par le serveur'];
+  S.money+=c;addXp(x);const w=[fmt(c),nf(x)+' XP'];
+  if(r.it){S.own[r.it]=1;w.push(byId(EXTRAS,r.it).n)}
+  if(r.lu){vqLure(r.lu);w.push(L[r.lu].n)}
+  if(r.rod){S.own[r.rod]=S.own[r.rod]||1;w.push('la canne « '+byId(RODS,r.rod).n+' »')}
+  if(r.sk){skDonner(r.sk,'Récompense de quête');w.push("l'apparence « "+SKINS[r.sk].n+' »')}
+  if(r.ha&&typeof hbDonner==='function')hbDonner(r.ha);
+  sfx('win');if(q.leg)annonce(`a terminé la quête légendaire « ${q.n} »`);if(r.it)annonce(`a découvert une carte secrète : ${vqNm(r.it==='vqcle'?'cratere':'ilefantome')}`);EV('quete',{id});save();return w
+}
 
 /* ============ SUR LA CARTE ============ */
 let vqG=null,vqN=[],vqO=[],vqTalk=null,vqMsg='',vqT=0,vqNear=null,vqHab=null,vqFl=0,vqPC={},vqNag=0;
@@ -305,10 +316,10 @@ function vqView(){const s=vqS();let h='';
   h+=`<h3 class="sec">Secrets</h3><ul class="vqs">${Object.keys(PLACES).filter(p=>PLACES[p].lv<=S.lv&&(!PLACES[p].lock||S.own[PLACES[p].lock])||s.st[p]).map(p=>{const l=s.st[p]||[],n=l.filter(i=>i[0]==='s').length;return`<li><span>${vqNm(p)}</span><b>${n} sur 3 statuettes${l.includes('p0')?', pierre lue':''}</b></li>`}).join('')}</ul>`;
   const pr=Object.keys(s.st).filter(p=>s.st[p].includes('p0'));if(pr.length)h+=`<details class="exd"><summary>Ce que les pierres ont murmuré (${pr.length})</summary>${pr.map(p=>`<p><b>${vqNm(p)}.</b> ${vqMur(p)}</p>`).join('')}</details>`;
   h+=`<h3 class="sec">Terminées (${dn.length} sur ${vis.length})</h3>${dn.length?`<ul class="vqf">${dn.map(q=>`<li><b>${q.n}</b>, ${VQP[q.g].n}</li>`).join('')}</ul>`:"<p>Pas encore. Aurélien t'attend au Lac des Cèdres, au Quai du Vieux-Moulin.</p>"}`;return h}
-function vqAct(sub,id){const s=vqS();if(sub==='habit'){const f=S.cooler[+id];if(vqTalk!=='the'||!f||f.ill||!f.ou||!OUTF[f.ou])return;const c=Math.round(fishVal(f)*1.25);S.cooler.splice(+id,1);S.money+=c;sfx('cash');const t=vqDon(f.ou,1);vqMsg=vqDl([`« ${OUTF[f.ou].n} » ! Quelle allure ! Voilà ${fmt(c)}. ${t}`])+vqB('suite','r1','Continuer',1);save();return}
+async function vqAct(sub,id){const s=vqS();if(sub==='habit'){const f=S.cooler[+id];if(vqTalk!=='the'||!f||f.ill||!f.ou||!OUTF[f.ou])return;const c=Math.round(fishVal(f)*1.25);S.cooler.splice(+id,1);S.money+=c;sfx('cash');const t=vqDon(f.ou,1);vqMsg=vqDl([`« ${OUTF[f.ou].n} » ! Quelle allure ! Voilà ${fmt(c)}. ${t}`])+vqB('suite','r1','Continuer',1);save();return}
   const q=vqHas(VQI,id)&&VQI[id];if(!q)return;
   if(sub==='prendre'){if(vqState(q)!=='libre'||vqTalk!==q.g)return;s.on[id]=[0,0];if(!s.suivi)s.suivi=id;sfx('level');vqCheck(id);const e=vqStep(id);vqMsg=e?`<p class="win">Quête acceptée : ${vqTxt(e)}.</p>`+vqB('suite','r1','Continuer',1):'';save()}
-  else if(sub==='rendre'){if(vqState(q)!=='rendre'||vqTalk!==q.g)return;const w=vqGive(id);vqMsg=`<p class="win">Tu reçois : ${w.join(', ')}.</p>`+vqB('suite','r1','Continuer',1)}
+  else if(sub==='rendre'){if(vqState(q)!=='rendre'||vqTalk!==q.g)return;const w=await vqGive(id);vqMsg=`<p class="win">${w[0].startsWith('Récompense')?esc5(w[0]):'Tu reçois : '+w.join(', ')}.</p>`+vqB('suite','r1','Continuer',1);save();renderPanel(1)}
   else if(sub==='suite')vqMsg='';
   else if(sub==='livrer'){const e=vqStep(id);if(!e||e.t!=='livrer'||vqTalk!==e.g)return;vqMsg=vqDl([e.say||'Merci bien.'])+vqB('suite','r1','Continuer',1);vqAdv(id)}
   else if(sub==='donner'){const e=vqStep(id),i=e&&e.t==='donner'?vqGiveF(e):-1;if(i<0||vqTalk!==q.g)return;S.cooler.splice(i,1);vqAdv(id);vqMsg=''}

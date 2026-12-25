@@ -237,9 +237,10 @@ const mapC={},mapI={};
 const wSize=id=>PLACES[id]&&PLACES[id].size||900; // demi-côté du monde, en mètres
 function mapCanvas(id){
   if(mapC[id])return mapC[id];
-  const D=wSize(id)*2,N=300,P=PLACES[id],c=document.createElement('canvas');c.width=c.height=N;const x=c.getContext('2d'),im=x.createImageData(N,N),old=W.place,here=old===id;
+  const D=wSize(id)*2,N=Math.min(720,Math.max(300,Math.round(300*wSize(id)/900))),P=PLACES[id],c=document.createElement('canvas');c.width=c.height=N;const x=c.getContext('2d'),im=x.createImageData(N,N),old=W.place,here=old===id;
+  const sample=here&&w_HH?(xx,zz)=>w_gh(xx,zz):(xx,zz)=>height(xx,zz);
   const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)),sh=hex(P.shal),dp=hex(P.deep),lf=hex(P.leaf[0]);W.place=id;
-  const H=new Float32Array(N*N);for(let j=0;j<N;j++)for(let i=0;i<N;i++)H[j*N+i]=height((i/N-.5)*D,(j/N-.5)*D);
+  const H=new Float32Array(N*N);for(let j=0;j<N;j++)for(let i=0;i<N;i++)H[j*N+i]=sample((i/N-.5)*D,(j/N-.5)*D);
   for(let j=0;j<N;j++)for(let i=0;i<N;i++){const k=j*N+i,v=H[k],l=.86+Math.max(-.35,Math.min(.35,(v-(H[k-1]??v)+v-(H[k-N]??v))*.06));let q;
     /*GL:blanc*/if(P.ice&&v<0)q=here&&w_ice&&!(w_ice.at((i/N-.5)*D,(j/N-.5)*D)>0)?[38,84,112]:[196-Math.min(26,-v*1.1),222-Math.min(18,-v*.8),236-Math.min(10,-v*.4)];else if(v<0){const e=1-Math.exp(v/P.D*2.4);q=sh.map((a,n)=>a+(dp[n]-a)*e)}else if(v<.6&&!P.ice)q=[214,200,156];else{q=lf.map(a=>Math.min(255,(a+(190-a)*Math.min(.7,v/90))*l));if(here&&trail((i/N-.5)*D,(j/N-.5)*D)>.08)q=[205,178,128]}
     im.data.set([...q,255],k*4)}
@@ -248,7 +249,7 @@ function mapCanvas(id){
   x.putImageData(im,0,0);if(here&&W.ponds){const l=exS().d[id]||[],k=N/D;for(const p of W.ponds)if(!exDisc.some(d=>d.k==='etang'&&d.n===p.n&&l.includes(d.id))){const a=(p.x+D/2)*k,b=(p.z+D/2)*k,R=(p.r+16)*k,g=x.createRadialGradient(a,b,R*.75,a,b,R*1.25);g.addColorStop(0,'rgb('+lf.map(v=>v*.9|0)+')');g.addColorStop(1,'rgba('+lf.map(v=>v*.9|0)+',0)');x.fillStyle=g;x.beginPath();x.arc(a,b,R*1.25,0,7);x.fill()}}
   mapC[id]=c;return c;
 }
-function mapImg(id){if(mapI[id])return mapI[id];const c=document.createElement('canvas');c.width=300;c.height=150;c.getContext('2d').drawImage(mapCanvas(id),20,85,260,130,0,0,300,150);return mapI[id]=c.toDataURL()}
+function mapImg(id){if(mapI[id])return mapI[id];const src=mapCanvas(id),c=document.createElement('canvas');c.width=300;c.height=150;c.getContext('2d').drawImage(src,src.width*20/300,src.height*85/300,src.width*260/300,src.height*130/300,0,0,300,150);return mapI[id]=c.toDataURL()}
 let mapZoom=1;
 function vMap(){
   delete mapC[S.place];const P=PLACES[S.place],Z=mapZoom?2:1,WD=wSize(S.place)*2,pc=v=>(v*Z/WD+.5)*100,near=nearDock(pl.x,pl.z,60);

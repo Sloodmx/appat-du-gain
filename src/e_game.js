@@ -167,7 +167,7 @@ function bite(){FS.ph='bite';FS.pt=(gear().lure.m==='leurre'||gear().lure.m==='s
 function useBait(){const l=gear().lure;if(l.q&&S.qty[l.id]>0){S.qty[l.id]--;hotbar();save()}}
 function loseFish(m){FS.ph=null;FS.bite=null;if(fishM){disposeFish(fishM);fishM=null}toast(m,2200);if(!S.qty[S.lure])recall(m+' Plus de '+gear().lure.n.toLowerCase()+'.')}
 // à ferrage, le poisson file au large : plus il est gros, plus il s'éloigne du bord
-function hookDist(k){const maxD=Math.max(9,Math.min(44,gear().line.len*.7));return clamp(8.5+Math.pow(Math.max(.05,k.w),.34)*2.3+(k.cm||0)*.012,8.5,maxD)}
+function hookDist(k){const w=Math.max(.05,k.w),cm=Math.max(0,k.cm||0),maxD=Math.max(18,Math.min(220,gear().line.len*.85));return clamp(18+Math.pow(w,.45)*7+cm*.05,18,maxD)}
 function hookEscape(k){
   if(FS.hole)return;
   const px=pl.x,pz=pl.z,ox=FS.x,oz=FS.z,dx=ox-px,dz=oz-pz,d0=Math.max(.01,Math.hypot(dx,dz)),target=hookDist(k),a0=Math.atan2(dz,dx);
@@ -181,7 +181,7 @@ function hookEscape(k){
       }
       if(ok)break
     }
-    if(ok){FS.x=bx;FS.z=bz;FS.out=Math.max(FS.out,bd);FS.y=Math.min(FS.y,-.25);ring(ox,oz,.7);splash(bx,bz,Math.min(2.2,.8+k.w*.02));k.mode='run';k.mt=rnd(1.5,2.6);if(k.w>8)toast('Il file au large !',1300),sfx('splash')}
+    if(ok){FS.x=bx;FS.z=bz;FS.out=Math.max(FS.out,bd);FS.y=Math.min(FS.y,-.25);ring(ox,oz,.7);splash(bx,bz,Math.min(2.2,.8+k.w*.02));k.mode='run';k.mt=rnd(2.2,3.2)+Math.min(2,k.w*.05);if(k.w>8)toast('Il file au large !',1300),sfx('splash')}
   }
 }
 function strike(){
@@ -210,6 +210,7 @@ function fightTick(dt){/*GL:combat*/if(FS.hole){glFight(dt);return}
   let rad=0,T;
   const vmax=1.8+sz*1.1;
   if(k.mode==='charge'){rad=-vmax*.7}
+  if(k.mode==='run')rad+=Math.min(vmax*.5,.45+sz*.3)*(.35+.65*k.st);
   if(pull>drag){T=drag;rad+=Math.min(vmax,.6+(pull-drag)/pull*vmax*1.5);FS.dragging=true}else{T=pull;FS.dragging=false}
   if(act){const v=g.reel.sp*reelK()*(turbo?1.5:1),eff=clamp(1-pull/(drag*1.25+.01),.04,1);rlV=v;
     if(k.mode==='charge'){rad=-Math.max(v,vmax*.7);if(v>=vmax*.7)T=drag*.2;FS.slack=Math.max(0,FS.slack-dt*2)}
@@ -578,6 +579,7 @@ function frame(t){requestAnimationFrame(frame);const raw=(t-last)/1000;last=t;if
 }
 function worldBuild(id){
   const old=new Set();W.scene.traverse(o=>{if(o.isMesh||o.isSprite)old.add(o)}); // os et étiquettes des PNJ : à libérer une fois la carte changée
+  if(typeof qNow!=='undefined'){qNow=qSet=S.opt.q;setQuality(S.opt.q)}
   if(W.place)modAll('leave',W.place);SPOT.clear();buildPlace(id);lifeBuild();EX.build();modAll('enter',id);
   for(const o of old){let r=o;while(r.parent)r=r.parent;if(r===W.scene)continue;if(o.isMesh){o.geometry.dispose();if(o.isSkinnedMesh)o.skeleton.dispose()}else{o.material.map&&o.material.map.dispose();o.material.dispose()}}
 }

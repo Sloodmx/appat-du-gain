@@ -603,7 +603,12 @@ sonar1(g){MDX.son(g,.34,.26,0)},sonar2(g){MDX.son(g,.62,.38,1);mdAdd(g,mdBox(.07
   filet4(g){MDX.filet(g)},
   nasse1(g){mdKeepShape(g,'#5f7a45',.3,.45)},
   nasse2(g){mdKeepShape(g,'#2f6a8a',.4,.65)},
-  nasse3(g){mdKeepShape(g,'#303a42',.52,.82)}
+  nasse3(g){mdKeepShape(g,'#303a42',.52,.82)},
+  boite1(g){mdTackleShape(g,'#6f7a80','#d9b13c',.62,.22,.4)},
+  boite2(g){mdTackleShape(g,'#2f5f4a','#d9b13c',.7,.26,.44)},
+  boite3(g){mdTackleShape(g,'#2f3a44','#d3222f',.78,.3,.5)},
+  boite4(g){mdTackleShape(g,'#3a3040','#e8dcc0',.86,.34,.56)},
+  boite5(g){mdTackleShape(g,'#1d2630','#ffd23f',.94,.38,.62)}
 };
 function mdSacShape(g,c,a,w=.62,h=.46,d=.3){
   const b=mdMat(c,35),k=mdMat('#2b2622',20),ac=mdMat(a,70);
@@ -613,6 +618,16 @@ function mdSacShape(g,c,a,w=.62,h=.46,d=.3){
   mdAdd(g,mdBox(w*.42,h*.3,.03,.015),ac,0,h*.52,d*.52);
   mdAdd(g,mdBox(w*.16,h*.12,.04,.012),k,0,h*.52,d*.54);
   for(const s of[1,-1]){mdAdd(g,mdBox(.025,h*.9,d*.2,.01),k,s*w*.52,h*.55,0);mdAdd(g,mdBox(.04,.035,.04,.01),ac,s*w*.28,h*1.05,d*.18)}
+}
+function mdTackleShape(g,c,a,w=.7,h=.22,d=.42){
+  const b=mdMat(c,45),k=mdMat('#22282c',30),ac=mdMat(a,80);
+  mdAdd(g,mdBox(w,h,d,.025),b,0,h*.5,0);
+  mdAdd(g,mdBox(w*.95,.035,d*.94,.015),ac,0,h*1.03,0);
+  mdAdd(g,mdBox(w*.9,.02,d*.88,.01),k,0,h*1.07,0);
+  for(let i=0;i<3;i++)mdAdd(g,mdBox(.016,h*.85,d*.86,.005),ac,-w*.25+i*w*.25,h*.75,0);
+  for(let i=0;i<4;i++)mdAdd(g,mdSph(.032,8,6),mdMat(['#d3222f','#ffd23f','#46b8d8','#6fae3e'][i],70),-w*.3+i*w*.2,h*1.11,(i%2?-.07:.07));
+  mdAdd(g,mdBox(w*.18,.05,d*.04,.01),k,0,h*.93,d*.5);
+  for(const s of[1,-1])mdAdd(g,mdBox(.035,.08,.025,.008),k,s*w*.42,h*.95,d*.48);
 }
 function mdKeepShape(g,c,R=.32,d=.55){
   const m=mdMat(c,25),b=mdMat('#9aa4a8',100),k=MDBK();

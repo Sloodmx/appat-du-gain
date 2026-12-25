@@ -75,7 +75,7 @@ function makeClient(base) {
 function freshSave(over = {}) {
   const s = {
     v: 1, pv: 1, bonus: {}, money: 60, xp: 0, lv: 1,
-    rod: 'r0', reel: 'm0', line: 'l0', lure: 'ver', plomb: null, sac: null,
+    rod: 'r0', reel: 'm0', line: 'l0', lure: 'ver', plomb: null, sac: null, boite: null, carry: [],
     own: { r0: 1, m0: 1, l0: 1, p0: 1 }, qty: { ver: -1 }, sup: {},
     boat: null, riding: null, last: null, lastVeh: null, dock: 0,
     place: 'lac', day: 1, hour: 6.5, weather: 'Ensoleillé', nextW: 12,

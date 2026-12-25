@@ -55,6 +55,7 @@ h1,h2,h3,p{margin:0}h1,h2,h3{font-family:var(--head);line-height:1.05}
 #fight .r{display:flex;justify-content:space-between;align-items:baseline;font-weight:600;font-size:15px}#fight .sm{font-size:13px;opacity:.9}
 .ten{position:relative;height:12px;border-radius:6px;margin:5px 0 3px;background:linear-gradient(90deg,#58b368 0 70%,#ffb23f 78% 90%,#ff4b4b 95%)}.ten i{position:absolute;top:-4px;width:6px;height:20px;margin-left:-3px;border-radius:3px;background:#fff;box-shadow:0 0 0 2px #0b2f36}
 .duo{display:grid;grid-template-columns:1fr 1fr;gap:16px;font-size:13px;font-weight:600;margin-top:4px}#fight .duo .bar{height:6px;border-radius:3px;margin:2px 0 0;background:#ffffff2b}
+#fight.pull #fpull{color:#ffb23f}#fight.slack .ten{box-shadow:0 0 0 2px #58b8ff88}
 #fbrake-btns{justify-content:center;gap:8px;margin-top:6px}#fbrake-btns button{min-height:32px;padding:3px 10px;font-size:13px;background:#0b2f36cc;color:#fff;border:1px solid #ffffff55}body:not(.touch) #fbrake-btns{display:none}
 #fight.hot #fname,#fight.hot #ften{color:#ff8a75}#fight.hot .ten{box-shadow:0 0 0 2px #ff4b4b88;animation:tenhot .28s ease-in-out infinite alternate}@keyframes tenhot{to{box-shadow:0 0 0 3px #ff4b4bcc}}
 #mk{position:fixed;z-index:6;left:0;top:0;pointer-events:none;display:grid;justify-items:center;width:200px;margin-left:-100px;margin-top:-38px;color:#fff;text-align:center;text-shadow:0 1px 4px #000,0 0 10px #000a;--c:#ffd23f;--p:100%}
@@ -118,6 +119,7 @@ h1,h2,h3,p{margin:0}h1,h2,h3{font-family:var(--head);line-height:1.05}
     <div class="ten"><i id="tenb"></i></div>
     <div class="r sm"><span>Tension</span><span id="ften"></span></div>
     <div class="r sm"><span>Frein</span><span id="fbrake"></span></div>
+    <div class="r sm" title="Traction du poisson comparée à la capacité du frein"><span>Force / frein</span><span id="fpull"></span></div>
     <div class="duo"><div><span>Énergie du poisson</span><div class="bar"><i id="stab" style="background:#7fe0d0"></i></div></div><div><span>Solidité de la prise</span><div class="bar"><i id="hokb" style="background:#ffd23f"></i></div></div></div>
     <div id="fbrake-btns" class="row"><button id="bminus" type="button">− frein</button><button id="bplus" type="button">+ frein</button></div>
   </div>
@@ -736,7 +738,12 @@ const EXTRAS=[
 {id:"sac2",n:"Sac à dos de pêche",price:1200,lv:4,g:"sac",rodCap:4,st:["Transporte 4 cannes"],d:"Plusieurs pochettes, des sangles solides et de la place pour quatre cannes. De quoi tendre plusieurs lignes sans revenir au quai."},
 {id:"sac3",n:"Sac de cannes de pro",price:7500,lv:8,g:"sac",rodCap:6,st:["Transporte 6 cannes"],d:"Le sac des habitués : six cannes, des séparateurs rembourrés et une housse qui ne craint pas la pluie."},
 {id:"sac4",n:"Étui rigide d'expédition",price:32000,lv:13,g:"sac",rodCap:8,st:["Transporte 8 cannes"],d:"Un étui rigide de voyage pour huit cannes montées. Les guides ne plient plus et tu as toujours le bon montage sous la main."},
-{id:"sac5",n:"Étui de tournoi",price:110000,lv:18,g:"sac",rodCap:10,st:["Transporte 10 cannes"],d:"La valise des professionnels : dix cannes prêtes à l'emploi, rangées au millimètre pour les concours et les expéditions au bout du monde."}];
+{id:"sac5",n:"Étui de tournoi",price:110000,lv:18,g:"sac",rodCap:10,st:["Transporte 10 cannes"],d:"La valise des professionnels : dix cannes prêtes à l'emploi, rangées au millimètre pour les concours et les expéditions au bout du monde."},
+{id:"boite1",n:"Boîte de pêche en métal",price:90,lv:1,g:"boite",tackleCap:10,st:["Transporte 10 types de leurres"],d:"Une boîte à compartiments pour ranger tes leurres et appâts. Seuls les types que tu emportes dans ta boîte sont accessibles au bord de l'eau ; le ver reste toujours disponible."},
+{id:"boite2",n:"Boîte ceinture",price:520,lv:4,g:"boite",tackleCap:16,st:["Transporte 16 types de leurres"],d:"Se porte à la taille, avec des pochettes souples et des fermetures éclair. Tu peux emporter plus de leurres et d'appâts différents."},
+{id:"boite3",n:"Boîte à étages",price:2800,lv:8,g:"boite",tackleCap:26,st:["Transporte 26 types de leurres"],d:"Trois étages de compartiments amovibles. Fini de fouiller au fond du sac pour trouver le bon leurre."},
+{id:"boite4",n:"Boîte de pêche de pro",price:14000,lv:13,g:"boite",tackleCap:44,st:["Transporte 44 types de leurres"],d:"Une grande boîte de compétition avec plateaux coulissants et place pour presque toutes les familles de leurres."},
+{id:"boite5",n:"Étagère à leurres",price:55000,lv:18,g:"boite",tackleCap:88,st:["Transporte 88 types de leurres"],d:"Le rangement ultime : tous tes leurres et appâts trouvent leur place, prêts à être choisis selon la profondeur, la météo ou l'espèce visée."}];
 // docks : noms des quais (le premier a la boutique et le marché) ; spots : fosses nommées, sp = espèces favorisées ; biome : décor
 const PLACES={
 lac:{n:"Lac des Cèdres",lv:1,cost:0,D:11,len:26,d:"Petit lac des Laurentides. Perchaude, crapet, achigan.",tree:[2300,0.72],leaf:["#4f7f2e","#6d9a38","#3f6f2c"],deep:"#0b3b3f",shal:"#5f8a63",hill:46,mtn:1,biome:"foret",docks:["Quai du village","Quai du Vieux-Moulin","Quai des Bouleaux","Quai de la Pointe"],spots:[{n:"Baie aux Nénuphars",sp:["grande","crapet","marigane"]},{n:"Fosse du Curé",sp:["dore","barbotte","brochet"]},{n:"Roche à Ti-Paul",sp:["petite","mouchetee"]}]},

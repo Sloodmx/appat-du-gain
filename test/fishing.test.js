@@ -163,6 +163,7 @@ test('sacs de canne, épuisettes et nasses', () => {
   // le lest est aussi pris en compte à la traîne
   assert.match(bt, /lestRun\(l\.run/);
   assert.match(bt, /lestSink\(1,lw\)/);
+  assert.match(bt, /lp=plombOf\(o\.plomb\)/);
 
   // épuisettes utilisées au combat et sous la glace
   assert.match(src, /const ns=netStat\(\),gaf=S\.own\.gaffe/);
@@ -214,7 +215,7 @@ test('boîtes de pêche : capacité de leurres et gestion coffre/boîte, force d
   // force du poisson dans le HUD et pendant le combat
   assert.match(html, /id="fpull"/);
   assert.match(html, /#fight\.pull #fpull/);
-  assert.match(src, /pull:0,bite:null,tw:0,twT:0,rubT:0,toothT:0,toothMax:10,toothWarn:0\}/);
+  assert.match(src, /pull:0,bite:null,tw:0,twT:0,rubT:0,toothT:0,toothMax:10,toothWarn:0,netReady:0,netT:0\}/);
   assert.match(src, /FS\.pull=pull/);
   assert.match(src, /classList\.toggle\('pull'/);
   assert.match(src, /fpull/);
@@ -422,4 +423,67 @@ test('types de cannes, matériaux de ligne, techniques et prévisions de morsure
   assert.equal(matBox.rodType({ id: 'r8' }), 'mouche');
   assert.equal(matBox.rodType({ id: 'r1' }), 'spinning');
   assert.equal(matBox.rodType({ id: 'rg1', ice: 1 }), 'glace');
+
+  // prévisions : 12 barres et aucune fuite d'état après le calcul
+  const vf = /function vForecast\(\)\{[\s\S]*?\n\}/.exec(ui);
+  const fb = {
+    S: { hour: 6.5 }, FS: { st: 'idle', y: 0, need: null },
+    odds: () => ({ sum: 1 }), hhmm: h => h.toFixed(1) + ' h',
+  };
+  vm.createContext(fb);
+  vm.runInContext(vf[0], fb);
+  const out = fb.vForecast();
+  assert.match(out, /Prévisions de morsure/);
+  assert.equal((out.match(/<div class="fb[ "]/g) || []).length, 12);
+  assert.equal(fb.S.hour, 6.5);
+  assert.equal(fb.FS.y, 0);
+  assert.equal(fb.FS.need, null);
+});
+
+test('épuisette active : le poisson ne sort que sur action du joueur, setups de traîne conservés', () => {
+  const eg = fs.readFileSync(path.resolve(__dirname, '../src/e_game.js'), 'utf8');
+  const gl = fs.readFileSync(path.resolve(__dirname, '../src/r_glace.js'), 'utf8');
+  const bt = fs.readFileSync(path.resolve(__dirname, '../src/t_bateau.js'), 'utf8');
+  const html = fs.readFileSync(path.resolve(__dirname, '../src/index.head.html'), 'utf8');
+
+  assert.match(eg, /function netReach\(k\)/);
+  assert.match(eg, /function tryNet\(\)/);
+  assert.match(eg, /FS\.netReady=1;FS\.netT=2\.4\+ns\.ease\*2/);
+  assert.match(eg, /if\(FS\.netReady\)\{tryNet\(\);return\}/);
+  assert.match(eg, /FS\.netReady=0;FS\.netT=0;landFish\(\);return true/);
+  assert.match(eg, /k\.w<2\)landFish\(\)/);
+  assert.match(eg, /classList\.toggle\('netready'/);
+  assert.match(gl, /FS\.netReady=1;FS\.netT=2\.4\+netStat\(\)\.ease\*2/);
+  assert.match(html, /#fight\.netready/);
+  assert.match(bt, /lp=plombOf\(o\.plomb\)/);
+
+  const fn = /function tryNet\(\)\{[\s\S]*?\n\}/.exec(eg);
+  assert.ok(fn, 'tryNet doit exister');
+  const calls = { land: 0, toast: 0 };
+  const box = {
+    FS: { netReady: 1, netT: 2, hole: null, fish: { w: 8 }, x: 1, y: -.5, z: 0 },
+    pl: { x: 0, z: 0 },
+    landFish() { calls.land++; },
+    toast() { calls.toast++; },
+    netReach: () => 6.2,
+    boat: () => null,
+  };
+  vm.createContext(box);
+  vm.runInContext(fn[0], box);
+  assert.equal(box.tryNet(), true);
+  assert.equal(calls.land, 1);
+  assert.equal(box.FS.netReady, 0);
+
+  // trop loin : pas de sortie automatique, le poisson reste en combat
+  box.FS.netReady = 1; box.FS.x = 100;
+  assert.equal(box.tryNet(), false);
+  assert.equal(calls.land, 1);
+  assert.equal(box.FS.netReady, 1);
+
+  // pêche sur glace : actionner l'épuisette lance la sortie par le trou
+  box.FS.netReady = 1; box.FS.hole = { x: 0, z: 0 }; box.FS.fish.len = 1;
+  assert.equal(box.tryNet(), true);
+  assert.equal(box.FS.fish.up, 0);
+  box.FS.fish.len = 4; box.FS.netReady = 1;
+  assert.equal(box.tryNet(), false, 'trop profond pour la sortie');
 });

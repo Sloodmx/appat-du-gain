@@ -64,7 +64,7 @@ function bkTroll(dt){ // la ligne suit le bateau
   for(const o of ST.list){if(o.b===undefined)continue;if(!bt.g||o.g.parent!==bt.g){stRemove(o);continue}
     o.g.userData.end.getWorldPosition(tmp);o.x=bt.x;o.z=bt.z;let dx=o.lx-tmp.x,dz=o.lz-tmp.z,d=Math.hypot(dx,dz)||1,ox=o.lx,oz=o.lz;const L=o.L-(o.fish?Math.min(8,(o.fa=(o.fa||0)+dt)*.4):0);
     if(d>L){o.lx=tmp.x+dx/d*L;o.lz=tmp.z+dz/d*L}if(!o.fish)o.fa=0;const v=Math.hypot(o.lx-ox,o.lz-oz)/Math.max(dt,.001);o.sp=lerp(o.sp,Math.min(20,v),Math.min(1,dt*3));
-    const l=bkL(o),lp=activePlomb(),lw=lp&&(l.m==='leurre'||l.m==='fond')?lp:null,wd=Math.max(.15,-height(o.lx,o.lz)),mv=o.sp>.4,ty=l.m==='surface'?0:l.m==='flotteur'?-Math.min(2.5,wd-.1):l.m==='fond'&&!mv?-(wd-.1):mv?-Math.min(lw?lestRun(l.run||(l.sink?3+l.sink*2:3),lw):(l.run||(l.sink?3+l.sink*2:3)),wd-(lw?.06:.15)):-Math.min(wd-.1,8);o.ly+=clamp(ty-o.ly,-1.5*dt,1.5*dt*(lw?lestSink(1,lw):1));
+    const l=bkL(o),lp=plombOf(o.plomb),lw=lp&&(l.m==='leurre'||l.m==='fond')?lp:null,wd=Math.max(.15,-height(o.lx,o.lz)),mv=o.sp>.4,ty=l.m==='surface'?0:l.m==='flotteur'?-Math.min(2.5,wd-.1):l.m==='fond'&&!mv?-(wd-.1):mv?-Math.min(lw?lestRun(l.run||(l.sink?3+l.sink*2:3),lw):(l.run||(l.sink?3+l.sink*2:3)),wd-(lw?.06:.15)):-Math.min(wd-.1,8);o.ly+=clamp(ty-o.ly,-1.5*dt,1.5*dt*(lw?lestSink(1,lw):1));
     if(mv&&Math.random()<dt*2)ring(o.lx,o.lz,.4)}}
 const bkL=o=>L[o.lure];
 const bkPas=(o,l)=>{const v=o.sp,art=l.m!=='flotteur'&&l.m!=='fond';return (v>6?0:art?v<.6?.04:v<4?.14:.06:v<.6?.12:v<2.6?.09:.03)*(rodType(byId(RODS,o.rod))==='trolling'?1.15:1)};

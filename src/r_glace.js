@@ -232,7 +232,14 @@ function glFight(dt){const k=FS.fish,f=k.f,g=gear(),h=FS.hole,drag=(FS.drag=clam
   const load=FS.ten/maxLoad();if(load>1)FS.strain+=((load-1)*2+.14)*dt*dif().strain*lineMat(g.line).strain;else FS.strain=Math.max(0,FS.strain-dt*.5);
   if(-FS.y>g.line.len){sfx('snap');breakLine('Bobine vide, la ligne a cassé !');return}
   if(FS.strain>1){sfx('snap');breakLine('La ligne a cassé sur le bord du trou !');return}if(FS.slack>dif().slack){recall('Décroché ! Mouline quand il monte vers toi.');return}
-  if(k.len<1.15){if(k.st<netStat().ease*.9||k.w<.7){k.up=0;h.r2=Math.max(h.r,Math.min(.75,.075+Math.cbrt(k.w)*.062));sfx('splash');splash(h.x,h.z,.5+sz*.15);if(h.r2>h.r+.05)sfx('glcraque')}else if(k.mode!=='run'){k.mode='run';k.mt=rnd(1.2,2.4)}}}
+  if(FS.netReady){
+    FS.netT-=dt;if(FS.netT<=0||k.mode==='run'){FS.netReady=0;FS.netT=0;k.mode='run';k.mt=rnd(1.2,2.4);toast('Il replonge ! Ramène-le encore.',1400)}
+  }else if(k.len<1.15){
+    if(k.w<2){k.up=0;h.r2=Math.max(h.r,Math.min(.75,.075+Math.cbrt(k.w)*.062));sfx('splash');splash(h.x,h.z,.5+sz*.15);if(h.r2>h.r+.05)sfx('glcraque')}
+    else if(k.st<netStat().ease*.9){FS.netReady=1;FS.netT=2.4+netStat().ease*2;toast('Épuisette prête : clique, F ou E pour sortir le poisson.',2200);sfx('ui')}
+    else if(k.mode!=='run'){k.mode='run';k.mt=rnd(1.2,2.4)}
+  }
+}
 // le poisson sort du trou, la tête en l'air
 function glUp(dt){const k=FS.fish,h=FS.hole,L0=k.cm/100;k.up+=dt/.85;FS.ten=lerp(FS.ten,k.w*.5,.1);rlV=1;const u=Math.min(1,k.up),e=1-(1-u)*(1-u);if(h.r2>h.r&&h.n){h.r=Math.min(h.r2,h.r+dt*1.2);h.g.scale.x=h.g.scale.z=h.r}
   showFish(k,0);FS.y=lerp(-.6,.25+Math.min(1.1,L0*.9),e);const s=Math.min(L0,2.2);fishM.scale.setScalar(s);fishM.position.set(h.x,FS.y-s*.42,h.z);fishM.rotation.set(0,pl.yaw+Math.sin(clock*16)*.35,Math.PI/2-.06+Math.sin(clock*19)*.13);if(Math.random()<dt*16)splash(h.x,h.z,.15);if(k.up>=1.12){k.up=undefined;landFish()}}

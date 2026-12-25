@@ -24,3 +24,23 @@ test('la chance de pêche est plafonnée dans modStat', () => {
   const s = fs.readFileSync(path.resolve(__dirname, '../src/a2_mods.js'), 'utf8');
   assert.match(s, /modStat=n=>\{const v=modSum\('stat',n\);return n==='chance'\?Math\.max\(0,Math\.min\(1,v\)\):v\}/);
 });
+
+test('nouvelles sensations de pêche : frein, twitch, plein fer, pression locale et aide', () => {
+  const eg = fs.readFileSync(path.resolve(__dirname, '../src/e_game.js'), 'utf8');
+  const ui = fs.readFileSync(path.resolve(__dirname, '../src/d_ui.js'), 'utf8');
+  const html = fs.readFileSync(path.resolve(__dirname, '../src/index.head.html'), 'utf8');
+  const au = fs.readFileSync(path.resolve(__dirname, '../src/i_audio.js'), 'utf8');
+  assert.match(eg, /function brake\(delta\)/);
+  assert.match(eg, /function twitch\(\)/);
+  assert.match(eg, /BracketLeft':brake\(-1\)/);
+  assert.match(eg, /KeyN':twitch\(\)/);
+  assert.match(eg, /perfect=FS\.pt>FS\.pm\*\.55/);
+  assert.match(eg, /pressFactor/);
+  assert.match(eg, /S\.opt\.assist/);
+  assert.match(ui, /frein:\.78,assist:0/);
+  assert.match(ui, /Fenêtre de ferrage plus longue/);
+  assert.match(html, /id="fbrake"/);
+  assert.match(html, /id="tanim"/);
+  assert.match(au, /hookStrong\(\)/);
+  assert.match(au, /function auTensionCue/);
+});

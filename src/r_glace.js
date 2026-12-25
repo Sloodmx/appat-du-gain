@@ -211,7 +211,7 @@ function glWater(dt){const g=gear(),l=g.lure,h=FS.hole,wd=-height(h.x,h.z);
   const wx={Neige:1.2,Nuageux:1.1,Brume:1.15}[glWx()]||1,ro=byId(RODS,S.rod)||{};
   if(Math.random()<dt*.07*(1+modStat('touche'))*Math.min(1.6,odds().sum)*spot(h.x,h.z)*a*wx*g.line.vis*(h.fr>.45?.5:1)*(S.own.casque?1.1:1)*(ro.ice?ro.id==='rg3'?1.45:1.3:1)*(S.own.gl_flash?1.12:1)*(S.own.gl_tar3?1.08:1)*(sh?sh.k==='cab'?1.3:1.15:1)*(S.own.thermos&&(S.hour>=20||S.hour<8)?1.12:1)){const f=newFish();if(f){FS.bite=f;FS.ph='app';FS.pt=rnd(1,2.4);FS.fa=rnd(6.28)}}}
 /* combat à la verticale : d = fil sorti */
-function glFight(dt){const k=FS.fish,f=k.f,g=gear(),h=FS.hole,drag=(FS.drag=clamp(.8*maxLoad()/g.reel.kg,.1,1))*g.reel.kg,wd=-height(h.x,h.z);k.t+=dt;
+function glFight(dt){const k=FS.fish,f=k.f,g=gear(),h=FS.hole,drag=(FS.drag=clamp((S.opt.frein??.78)*maxLoad()/g.reel.kg,.1,1))*g.reel.kg,wd=-height(h.x,h.z);k.t+=dt;
   if(k.len===undefined){k.len=Math.max(1.6,-(FS.gy||0));k.ang=rnd(6.28)}
   if(k.up!==undefined){glUp(dt);return}
   k.mt-=dt;if(k.mt<=0){const r=Math.random();if(r<.18+.42*k.st){k.mode='run';k.mt=rnd(1.3,3.2)}else if(r<.28+.36*k.st&&k.len>6){k.mode='charge';k.mt=rnd(.7,1.6)}else{k.mode='rest';k.mt=rnd(1.2,3)}}

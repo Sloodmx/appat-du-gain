@@ -2,7 +2,7 @@
    Bus : effets et ambiance -> auFx ; musique -> auMu ; les deux -> AM (volume général S.opt.vol) -> compresseur -> écrêteur doux.
    Boucle unique auPump() toutes les 50 ms : cliquetis du moulinet, ambiance, musique. */
 let AC=null,AM=null,auFx=null,auMu=null,auAmb=null,auNB=null,auTick=null,auRev=null,auMot=null,auL=null,auOn=true;
-let auReel=0,auReelT=0,auDragT=0,auDragN=0,auMotV=0,auEvT=0,auThT=0,auSlapT=0,auLoonT=0,auFrogT=0;
+let auReel=0,auReelT=0,auDragT=0,auDragN=0,auMotV=0,auEvT=0,auThT=0,auSlapT=0,auLoonT=0,auFrogT=0,auWarnT=0;
 const auE={hour:9,weather:'Ensoleillé',biome:'foret',speed:0,onWater:false,wave:.3,set:0};
 const auR=(a=1,b)=>b===undefined?Math.random()*a:a+Math.random()*(b-a),auC=(v,a,b)=>v<a?a:v>b?b:v,auMusV=()=>auC(+(S.opt.mus??.35)||0,0,1);
 const auHz=m=>440*2**((m-69)/12);
@@ -32,12 +32,16 @@ const SFX={
   plop(){auTone(300,95,.09,{v:.34});auTone(420,1150,.075,{v:.2,at:.05});auHiss(.16,1500,600,{v:.13})},
   bite(){auTone(740,700,.12,{type:'triangle',v:.2});auTone(1110,1100,.16,{type:'triangle',v:.22,at:.1,rev:.1});auHiss(.18,900,350,{v:.25,at:.02})},
   hook(){auHiss(.16,700,3000,{q:2.2,v:.4});auTone(150,62,.17,{type:'triangle',v:.36});auTone(330,300,.3,{type:'triangle',v:.1,at:.05})},
+  hookStrong(){if(!AC)return;auHiss(.18,600,3800,{q:2.4,v:.5,a:.002});auTone(165,58,.2,{type:'triangle',v:.46});auTone(340,300,.3,{type:'triangle',v:.13,at:.05});auTone(1480,1180,.14,{v:.14,at:.035,a:.002,rev:.25});auTone(2260,2180,.1,{type:'triangle',v:.055,at:.045,a:.002,rev:.3});auClick(AC.currentTime+.02,1.32,.13)},
+  twitch(){if(!AC)return;auClick(AC.currentTime,1.38,.24);auHiss(.11,4200,1400,{q:2.2,v:.22,a:.003});auTone(420,150,.09,{v:.15,at:.055});auHiss(.07,1200,520,{v:.1,at:.06,q:1.1})},
+  brake(){if(!AC)return;const t=AC.currentTime;auClick(t,1.08,.26);auClick(t+.036,1.48,.16);auHiss(.035,1800,900,{q:3,v:.08,a:.001})},
   click(){auClick(AC.currentTime,auR(.94,1.06),.3)},
   drag(){const t=AC.currentTime;if(t>=auDragT)for(let i=0;i<4;i++)auClick(t+i*.017,1.55,.24);auDragT=t+.2;auDragN=Math.max(auDragN,t+.068)},
   snap(){auHiss(.05,6000,2500,{v:.6,q:.7,a:.001});auTone(1500,160,.22,{type:'sawtooth',v:.11,a:.001});auTone(95,60,.12,{v:.3});auHiss(.4,3000,900,{v:.1,at:.05,q:3})},
   cash(){auHiss(.04,3500,3000,{v:.25,q:2});auBell(1568,.11,.6,.05);auBell(2093,.13,.9,.13);for(let i=0;i<5;i++)auTone(auR(3800,5600),3700,.06,{v:.035,at:.22+i*auR(.035,.055)})},
   level(){[62,66,69,74,78].forEach((m,i)=>{auPluck(m,AC.currentTime+i*.12,.42,0,auFx);auTone(auHz(m+12),auHz(m+12),.8,{v:.05,at:i*.12,rev:.4})});auTone(auHz(50),auHz(50),1.5,{type:'triangle',v:.12,at:.48,a:.05,rev:.3})},
   catch(){[55,62,67,71,74].forEach((m,i)=>auPluck(m,AC.currentTime+i*.045,.45,(i-2)*.12,auFx));auBell(1568,.05,1.2,.3,.4)},
+  catchPerfect(){if(!AC)return;const t=AC.currentTime;[67,71,74,79].forEach((m,i)=>{auPluck(m,t+i*.055,.3,(i-1.5)*.1,auFx);auTone(auHz(m+12),auHz(m+12),.32,{type:'triangle',v:.055,at:.02+i*.055,rev:.35})});auBell(2093,.07,.45,.17,.35)},
   ui(){auTone(480,640,.045,{v:.09});auHiss(.02,2600,2200,{v:.05,q:3})},
   loon(){const p=auR(-.7,.7),k=auR(.92,1.06);auTone(500*k,760*k,.55,{v:.07,a:.14,pan:p,rev:.6});auTone(760*k,1010*k,1.1,{v:.08,a:.05,mid:1040*k,at:.48,pan:p,rev:.7,hold:.6});auTone(1000*k,690*k,.9,{v:.06,at:1.52,pan:p,rev:.7})},
   step(){auHiss(.07,auR(380,560),200,{v:.5,q:.8,type:'lowpass'});auHiss(.05,auR(1800,2600),1200,{v:.12,at:.02})},
@@ -153,6 +157,13 @@ const AUNUIT={foret:['huard','huardrire','grillon','grillon','grillon','hibou'],
 const AUDENS={toundra:.35,fjord:.5,marais:1.25,tropique:1.1};
 function auThunder(){const d=auR(3,5.5),p=auR(-.5,.5);auHiss(d,auR(120,190),45,{type:'lowpass',v:.4,a:auR(.2,.7),pan:p,q:.5});auHiss(d*.6,240,70,{type:'lowpass',v:.2,a:.12,at:auR(.3,1),pan:p,q:.5})}
 
+/* ---- alerte de tension ---- */
+function auTensionCue(t,tr){
+  if(!AC)return;const hi=tr>.95;
+  auHiss(hi?.1:.12,hi?3200:2000,hi?1400:1050,{q:2.6,v:hi?.14:.075,a:hi?.006:.025,rev:.12});
+  auTone(hi?340:250,hi?220:180,.12,{type:'triangle',v:hi?.13:.07,a:.008,rev:.15});
+  if(hi){auClick(t,1.32,.12);auTone(300,200,.09,{type:'triangle',v:.09,at:.09,a:.006})}
+}
 function auPump(){
   if(!AC||AC.state!=='running'&&!AC.auTest)return;const t=AC.currentTime,h=.11;
   if(t<auDragT){auReelT=0;if(auDragN<t)auDragN=t;while(auDragN<t+h&&auDragN<auDragT+.05){auClick(auDragN,auR(1.5,1.62),auR(.17,.25));auDragN+=1/auR(52,64)}}
@@ -160,6 +171,7 @@ function auPump(){
   if(typeof document!=='undefined'&&document.hidden)return;
   if(!auE.set)try{auE.hour=S.hour;auE.weather=S.weather;auE.biome=PLACES[S.place].biome||'foret'}catch(e){}
   auMusic();if(S.opt.vol<=0||IN.on)return;
+  try{const tr=FS.st==='fight'?auC(auTension(),0,1.2):0;if(tr>.82){if(t>=auWarnT){const hi=tr>.95;auWarnT=t+(hi?auR(.25,.32):auR(.37,.44));auTensionCue(t,tr)}}else auWarnT=0}catch(e){auWarnT=0}
   const rain=auE.weather==='Pluie'&&!IN.on;
   if(t>auEvT){auEvT=t+auR(1.4,5.5)/(AUDENS[auE.biome]||1)*(rain?3.5:1);const l=(auNight()?AUNUIT:AUJOUR)[auE.biome]||AUJOUR.foret,n=l[auR(l.length)|0];
     if(n.startsWith('huard')&&t<auLoonT){auE.biome!=='toundra'&&AUB.grillon()}else{if(n.startsWith('huard'))auLoonT=t+auR(22,50);AUB[n]()}}

@@ -9,7 +9,7 @@ let adTry=0,adWait=0,adErr='';
 function adLogin(){const i=$('adpin'),v=i?i.value.trim():'';if(Date.now()<adWait)adErr=`Trop d'essais. Attends ${Math.ceil((adWait-Date.now())/1000)} secondes.`;else if(!/^\d{5}$/.test(v))adErr='Le code a 5 chiffres.';else if(adHash(v)===ADH){S.opt.adm=ADH;adTry=0;adErr='';tab='admin';setTimeout(()=>{$('pbody').scrollTop=0},0)}else{adErr='Mauvais code.';if(++adTry>=5){adTry=0;adWait=Date.now()+30000;adErr="Trop d'essais. Attends 30 secondes."}}}
 const hasP=k=>!!(S.own.pall||S.own[P_OF[k]&&P_OF[k].id]||/*WE:permis*/weLic(k));
 const SAVE='appat-du-gain-1',MAXLV=50;
-const OPT0={fov:65,day:1,inv:0,lb:0,mini:1,mmp:0,mms:150,mmz:95,mmr:1,mk:1,goal:1,sway:1,evt:1};
+const OPT0={fov:65,day:1,inv:0,lb:0,mini:1,mmp:0,mms:150,mmz:95,mmr:1,mk:1,goal:1,sway:1,evt:1,frein:.78,assist:0};
 const fresh=()=>({v:1,pv:1,bonus:{},money:60,xp:0,lv:1,rod:'r0',reel:'m0',line:'l0',lure:'ver',own:{r0:1,m0:1,l0:1,p0:1},qty:{ver:-1},sup:{},boat:null,riding:null,last:null,lastVeh:null,dock:0,place:'lac',day:1,hour:6.5,weather:'Ensoleillé',nextW:12,cooler:[],log:{},orders:[],oday:0,trophies:0,fav:[],opt:{sens:1,vol:.6,mus:.35,q:1,dif:1,adm:0,...OPT0}});
 let S=fresh();
 const byId=(arr,id)=>arr.find(o=>o.id===id);
@@ -44,7 +44,7 @@ function clean(o){
   for(const m of MODS)if(m.save){try{s[m.save]=m.clean(o[m.save])}catch(e){s[m.save]=m.clean(undefined)}}
   s.qt=qtClean(o.qt);s.ex=exClean(o.ex);if(o.cs&&typeof o.cs==='object')s.cs=typeof csClean==='function'?csClean(o.cs):undefined;
   s.oday=Math.round(num(o.oday,0));s.trophies=Math.round(num(o.trophies,0,0));
-  const p=obj(o.opt);s.opt={sens:num(p.sens,1,.1,3),vol:num(p.vol,.6,0,1),q:Math.round(num(p.q,1,0,2)),mus:num(p.mus,.35,0,1),dif:[0,1,2].includes(p.dif)?p.dif:1,adm:p.adm===ADH?ADH:0,keys:bindClean(p.keys),fov:Math.round(num(p.fov,65,50,95)),day:[0,1,2].includes(p.day)?p.day:1,inv:p.inv===1?1:0,lb:p.lb===1?1:0,mini:p.mini===0?0:1,mmp:[0,1,2,3].includes(p.mmp)?p.mmp:0,mms:Math.round(num(p.mms,150,100,320)),mmz:Math.round(num(p.mmz,95,50,300)),mmr:p.mmr===0?0:1,mk:p.mk===0?0:1,goal:p.goal===0?0:1,sway:p.sway===0?0:1,evt:p.evt===0?0:1};
+  const p=obj(o.opt);s.opt={sens:num(p.sens,1,.1,3),vol:num(p.vol,.6,0,1),q:Math.round(num(p.q,1,0,2)),mus:num(p.mus,.35,0,1),dif:[0,1,2].includes(p.dif)?p.dif:1,adm:p.adm===ADH?ADH:0,keys:bindClean(p.keys),fov:Math.round(num(p.fov,65,50,95)),day:[0,1,2].includes(p.day)?p.day:1,inv:p.inv===1?1:0,lb:p.lb===1?1:0,mini:p.mini===0?0:1,mmp:[0,1,2,3].includes(p.mmp)?p.mmp:0,mms:Math.round(num(p.mms,150,100,320)),mmz:Math.round(num(p.mmz,95,50,300)),mmr:p.mmr===0?0:1,mk:p.mk===0?0:1,goal:p.goal===0?0:1,sway:p.sway===0?0:1,evt:p.evt===0?0:1,frein:num(p.frein,.78,.35,1),assist:p.assist===1?1:0};
   return s;
 }
 function modFresh(){for(const m of MODS)if(m.save&&S[m.save]===undefined)S[m.save]=m.clean(undefined)}
@@ -327,7 +327,7 @@ const rng=(id,t,a,b,st,v)=>`<label for="${id}"><span style="display:flex;justify
 let musPrev=.35;
 /* touches : le jeu raisonne avec les codes d'origine ; canon() traduit la touche choisie par le joueur */
 const BINDS=[['Déplacement',[['KeyW','Avancer, accélérer'],['KeyS','Reculer, tirer le poisson'],['KeyA','Aller à gauche'],['KeyD','Aller à droite'],['ShiftLeft','Courir, mouliner vite'],['Space','Sauter, mouliner'],['KeyQ','S\'accroupir, se relever'],['KeyP','Changer de vue']]],
-['Pêche et actions',[['KeyF','Ferrer'],['KeyX','Ramener la ligne tout de suite'],['KeyE','Agir, parler, monter'],['KeyV','Changer d\'outil'],['Period','Sortir ou ranger l\'appareil photo'],['KeyO','Poser la canne sur un support'],['KeyB','Embarquer, débarquer'],['KeyT','Véhicule, allure de traîne en bateau'],['KeyN','Recharger, action secondaire'],['KeyL','Demander ou céder la barre'],['Enter','Écrire dans le chat'],['KeyZ','Parler (vocal)'],['KeyK','Phrases rapides']]],
+['Pêche et actions',[['KeyF','Ferrer'],['KeyX','Ramener la ligne tout de suite'],['KeyE','Agir, parler, monter'],['KeyV','Changer d\'outil'],['Period','Sortir ou ranger l\'appareil photo'],['KeyO','Poser la canne sur un support'],['KeyB','Embarquer, débarquer'],['KeyT','Véhicule, allure de traîne en bateau'],['KeyN','Animer le leurre (twitch), recharger'],['BracketLeft','Relâcher le frein'],['BracketRight','Serrer le frein'],['KeyL','Demander ou céder la barre'],['Enter','Écrire dans le chat'],['KeyZ','Parler (vocal)'],['KeyK','Phrases rapides']]],
 ['Menus',[['KeyI','Équipement'],['KeyM','Carte'],['KeyC','Carnet'],['KeyJ','Défis'],['KeyY','Missions'],['KeyG','Classement'],['KeyU','Amis'],['KeyR','Réglages'],['KeyH','Aide']]]];
 const BSET=new Set(BINDS.flatMap(g=>g[1].map(b=>b[0]))),bindOf=d=>(S.opt.keys&&S.opt.keys[d])||d;
 const canon=c=>{for(const d of BSET)if(bindOf(d)===c)return d;return BSET.has(c)?'':c};
@@ -349,6 +349,7 @@ function vSet(){
   <h3 class="sec">Jeu</h3>
   ${sg('day','Vitesse du temps',[['0','Lente'],['1','Normale'],['2','Rapide']])}<p style="margin:-6px 0 14px">Avec des amis, c'est l'heure de l'hôte qui compte.</p>
   ${sg('lb','Unités de poids',[['0','Kilos'],['1','Livres']])}
+  <h3 class="sec">Pêche</h3>${sg('assist','Fenêtre de ferrage plus longue (aide)',ON)}${sg('frein','Frein par défaut',[['0.5','Souple'],['0.78','Normal'],['1','Serré']])}
   <h3 class="sec">Affichage</h3>${rng('ofov','Champ de vision',50,95,1,S.opt.fov).replace(/>[^<]*<\/output>/,'>'+S.opt.fov+'°</output>')}
   <div class="grid" style="margin-bottom:6px">${sg('mk','Repère de ferrage',ON)}${sg('goal','Objectif en cours',ON)}${sg('sway','Balancement de la caméra',ON)}${sg('inv','Inverser le haut et le bas',ON)}${sg('evt','Événements spéciaux',ON)}</div>
   <h3 class="sec">Mini-carte</h3>${sg('mini','Afficher la mini-carte',ON)}${sg('mmp','Position',[['0','En bas à gauche'],['1','En haut à gauche'],['2','En haut à droite'],['3','En bas à droite']])}${sg('mmr','La carte tourne avec toi',ON)}
@@ -421,7 +422,7 @@ const ACT={
     if(S.last===id)S.last=null;if(S.lastVeh===id)S.lastVeh=null;G.sold(id);S.money+=itemVal(o);invMsg=`${o.n} : revendu pour ${fmt(itemVal(o))}.`;sfx('cash')},
   compte(id,t){CPT.act(t.dataset.sub,id,t);return 1},
   mute(){if(S.opt.mus>0){musPrev=S.opt.mus;setMusVol(0)}else setMusVol(musPrev)},
-  opt(id,t){const k=t.dataset.sub;if(k in OPT0)S.opt[k]=+id;mmStyle()},
+  opt(id,t){const k=t.dataset.sub;if(k in OPT0){S.opt[k]=+id;save()}mmStyle()},
   admon(){if(adOk())S.opt.adm=0;else adLogin()},
   adm(id,t){adAct(t.dataset.sub,id);return 1},
   q(i){S.opt.q=+i;if(typeof setQuality==='function')setQuality(+i)},

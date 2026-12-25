@@ -229,6 +229,7 @@ function glFight(dt){const k=FS.fish,f=k.f,g=gear(),h=FS.hole,drag=(FS.drag=clam
   if(FS.tear>=1){sfx('snap');recall('Décroché ! Lâche quand il court.');return}
   if(!k.wind&&dif().wind&&k.len<3&&k.st<.45&&k.w>.35){k.wind=1;if(Math.random()<.7){k.st=Math.min(1,k.st+dif().wind);k.mode='run';k.mt=rnd(1.6,3);toast('Second souffle ! Il a vu le trou.',1300)}}
   const load=FS.ten/maxLoad();if(load>1)FS.strain+=((load-1)*2+.14)*dt*dif().strain;else FS.strain=Math.max(0,FS.strain-dt*.5);
+  if(-FS.y>g.line.len){sfx('snap');breakLine('Bobine vide, la ligne a cassé !');return}
   if(FS.strain>1){sfx('snap');breakLine('La ligne a cassé sur le bord du trou !');return}if(FS.slack>dif().slack){recall('Décroché ! Mouline quand il monte vers toi.');return}
   if(k.len<1.15){if(k.st<netStat().ease*.9||k.w<.7){k.up=0;h.r2=Math.max(h.r,Math.min(.75,.075+Math.cbrt(k.w)*.062));sfx('splash');splash(h.x,h.z,.5+sz*.15);if(h.r2>h.r+.05)sfx('glcraque')}else if(k.mode!=='run'){k.mode='run';k.mt=rnd(1.2,2.4)}}}
 // le poisson sort du trou, la tête en l'air

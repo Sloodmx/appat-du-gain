@@ -31,6 +31,8 @@ function refreshGear(){
   if(lureId!==S.lure){lureId=S.lure;if(lureM)W.scene.remove(lureM);lureM=lureMesh(S.lure);W.scene.add(lureM)}
 }
 const maxLoad=()=>{const g=gear();return Math.min(g.rod.kg,g.line.kg)*(S.own.gants?1.12:1)*(1+modStat('force'))}, dragKg=()=>gear().reel.kg*FS.drag;
+const lineOut=()=>Math.hypot(FS.x-pl.x,FS.z-pl.z,Math.max(0,-FS.y));
+const castDist=(pw=FS.pw,g=gear())=>Math.max((S.boat||G.ride)?20:3,pw*g.rod.cast*(g.lure.m==='flotteur'?.8:g.lure.id==='mouche'?.7:1));
 function lestRun(run,p){return Math.max(.2,(+run||0)+(p&&p.lest?+p.lest.run||0:0))}
 function lestSink(base,p){return (+base||1)*(1+(p&&p.lest?+p.lest.sink||0:0))}
 function brake(delta){
@@ -113,8 +115,8 @@ function quickBack(){if(phIn('alt'))return;
   else if(FS.st==='fight'){if(clock<(FS.cutT||0)){FS.cutT=0;sfx('snap');recall('Tu as lâché le poisson.')}else{FS.cutT=clock+2.5;toast((PAD.on?PAD.hint('back'):'Clic droit')+' encore une fois pour lâcher le poisson',2300)}}}
 function release(){act=false;{const t=TOOL.get();if(t){if(t.m.release)modTry(t.m,'release',[t.id]);return}}if(FS.st==='charge')cast()}
 function cast(){
-  const g=gear(),pw=FS.pw,min=(S.boat||G.ride)?20:3,d=Math.max(min,pw*g.rod.cast*(g.lure.m==='flotteur'?.8:g.lure.id==='mouche'?.7:1)),p=W.cam.position,dx=-Math.sin(pl.yaw),dz=-Math.cos(pl.yaw);
-  FS.st='fly';FS.t=0;FS.from=tip.clone();FS.tx=p.x+dx*d+rnd(-.02,.02)*d;FS.tz=p.z+dz*d+rnd(-.02,.02)*d;FS.dur=.5+d/36;FS.arc=1+d*.2;sfx('cast')
+  const g=gear(),d=castDist(FS.pw,g),px=pl.x,pz=pl.z,dx=-Math.sin(pl.yaw),dz=-Math.cos(pl.yaw);
+  FS.st='fly';FS.t=0;FS.from=tip.clone();FS.tx=px+dx*d+rnd(-.02,.02)*d;FS.tz=pz+dz*d+rnd(-.02,.02)*d;FS.dur=.5+d/36;FS.arc=1+d*.2;sfx('cast')
 }
 function recall(m){/*GL:recall*/FS.hole=null;FS.gy=0;FS.rapid=false;FS.cutT=0;FS.need=null;FS.tw=0;FS.twT=0;FS.rubT=0;FS.pull=0;FS.perfect=0;if(IN.on)inLeave();FS.st='idle';FS.ph=null;FS.fish=null;FS.bite=null;FS.ten=0;FS.strain=0;rlV=0;setReelSound(0);if(fishM){disposeFish(fishM);fishM=null}if(m)toast(m,2600);
   if(!S.qty[S.lure]){S.lure='ver';hotbar()}}
@@ -269,7 +271,7 @@ function fightTick(dt){/*GL:combat*/if(FS.hole){glFight(dt);return}
   if(!k.wind&&dif().wind&&d<9&&k.st<.45&&k.w>.35){k.wind=1;if(Math.random()<.7){k.st=Math.min(1,k.st+dif().wind);k.mode='run';k.mt=rnd(1.6,3);sfx('splash');splash(FS.x,FS.z,1.5);toast('Second souffle !',1100)}}
   // ruptures
   const load=FS.ten/maxLoad();if(load>1)FS.strain+=((load-1)*2+.14)*dt*dif().strain;else FS.strain=Math.max(0,FS.strain-dt*.5);
-  if(d>g.line.len){sfx('snap');breakLine('Bobine vide, la ligne a cassé !');return}
+  if(lineOut()>g.line.len){sfx('snap');breakLine('Bobine vide, la ligne a cassé !');return}
   if(FS.strain>1){sfx('snap');breakLine('La ligne a cassé ! Lâche quand il tire.');return}
   if(FS.slack>dif().slack){k.st=0;recall("Décroché ! Mouline quand il fonce vers toi.");return}
   const ns=netStat(),gaf=S.own.gaffe&&k.w>25,reach=ns.reach+(gaf?2.5:0)+(boat()&&S.boat&&boat().big?4:0);
@@ -465,7 +467,7 @@ function marker(st){
 const modHint=()=>{if(!S.boat&&stNear())return null;const m=modOne('hint');if(m)return m;const p=!S.boat&&!G.ride&&SPOT.at();if(p)return(touch?'Agir':PAD.on?PAD.hint('use'):kl('KeyE'))+' pour '+(typeof p.t==='function'?p.t():p.t);return null};
 function uiTick(dt){
   hudT-=dt;const st=FS.st,g=gear();
-  $('pow').classList.toggle('hide',st!=='charge');if(st==='charge')$('powb').style.width=FS.pw*100+'%';
+  $('pow').classList.toggle('hide',st!=='charge');if(st==='charge'){$('powb').style.width=FS.pw*100+'%';$('powd').textContent='Lancer : '+Math.round(castDist(FS.pw))+' m'}
   const fi=st==='fight';$('fight').classList.toggle('hide',!fi);if(!fi)$('fight').classList.remove('hot','pull','slack');
   if(fi){const m=maxLoad(),r=clamp(FS.ten/m,0,1.05);$('tenb').style.left=Math.min(99,Math.max(1,r*95))+'%';$('stab').style.width=FS.fish.st*100+'%';$('hokb').style.width=(1-FS.tear)*100+'%';$('fight').classList.toggle('hot',r>=.86);$('fight').classList.toggle('pull',(FS.pull||0)>dragKg());$('fight').classList.toggle('slack',r<.16);const fe=$('fbrake');if(fe)fe.textContent=Math.round(dragKg()*10)/10+' / '+gear().reel.kg+' kg';const pu=$('fpull');if(pu)pu.textContent=Math.round((FS.pull||0)*10)/10+' / '+Math.round(dragKg()*10)/10+' kg'}
   marker(st);if(S.opt.mini&&!IN.on&&!panelOpen)minimap(dt);profileTick();
@@ -476,12 +478,12 @@ function uiTick(dt){
   if(st==='idle'){h=IN.on?(inSpot()?(touch?'Agir':PAD.on?PAD.hint('use'):kl('KeyE'))+' pour '+inSpot().n:'Approche une table ou une machine. La porte est derrière toi.'):S.riding?(PAD.on?'':kl('KeyW')+' et '+kl('KeyS')+' accélérer et freiner, '+kl('KeyA')+' et '+kl('KeyD')+' tourner, '+kl('ShiftLeft')+' à fond, '+kl('KeyE')+' descendre, '+kl('KeyP')+' changer de vue'):G.ride?'Tu es passager : pêche tranquille. '+kl('KeyB')+' pour débarquer.':modHint()||(EX.hint()&&!stNear()?EX.hint():vehNear()&&!stNear()?(touch?'Agir':PAD.on?PAD.hint('use'):kl('KeyE'))+' pour monter sur ton véhicule':stNear()?(stNear().fish?(touch?'Agir':kl('KeyE'))+' pour prendre la canne, il y a un poisson !':(touch?'Agir':kl('KeyE'))+' pour reprendre ta canne'):near()?near()==='casino'?(touch?'Touche Agir':kl('KeyE'))+' pour entrer au casino':(touch?'Touche Agir pour jaser':kl('KeyE')+' pour parler à '+({shop:'Josée, boutique',market:'Sylvain, marché aux poissons',casino:'Réal, casino'}[near()])):'Tiens le clic gauche pour charger ton lancer, relâche pour lancer.');if(touch&&!near()&&!modHint())h='Tiens le bouton rouge, relâche pour lancer.'}
   else if(st==='charge')h='Relâche au bon moment';
   else if(st==='water'){const l=g.lure;ta='Mouliner';/*GL:aide*/if(FS.hole&&!FS.ph)h=glHint();else if(FS.ph){h='';if(FS.ph==='bite')ta='FERRER'}
-    else{h=(l.m==='flotteur'?'Profondeur '+nf(Math.min(FS.leader,-height(FS.x,FS.z)))+' m (molette). Attends que le flotteur cale.':l.m==='fond'?'Appât au fond. Attends la touche.':l.v&&l.v[0]>=2?'Avance en bateau pour traîner le leurre.':l.m==='surface'&&l.id==='mouche'?'Laisse dériver la mouche.':l.stop?'Mouline par petits coups, avec des pauses.':'Mouline pour faire nager le leurre.')+'  '+nf(d,0)+' m';
+    else{h=(l.m==='flotteur'?'Profondeur '+nf(Math.min(FS.leader,-height(FS.x,FS.z)))+' m (molette). Attends que le flotteur cale.':l.m==='fond'?'Appât au fond. Attends la touche.':l.v&&l.v[0]>=2?'Avance en bateau pour traîner le leurre.':l.m==='surface'&&l.id==='mouche'?'Laisse dériver la mouche.':l.stop?'Mouline par petits coups, avec des pauses.':'Mouline pour faire nager le leurre.')+'  à '+nf(d,0)+' m de toi';
       if(!touch)h+=' · '+kl('KeyN')+' : animer';
       if(pressAt(pressKey(FS.x,FS.z))>1.2)h+=' · ce coin ralentit';
     }}
   else if(fi){ta='Mouliner';const k=FS.fish;h=k.mode==='run'?'Il part au large':k.mode==='charge'?'Il fonce vers toi':'Il se repose';
-    $('fdist').textContent=nf(d,0)+' m / '+g.line.len+' m';$('ften').textContent=nf(FS.ten)+' / '+nf(maxLoad())+' kg';}
+    $('fdist').textContent=nf(d,0)+' m · ligne '+nf(lineOut(),0)+'/'+g.line.len+' m';$('ften').textContent=nf(FS.ten)+' / '+nf(maxLoad())+' kg';}
   if(fi){if(FS.fish.t>2.5)$('fname').textContent=h;h=''}
   if(st==='water'&&!FS.ph&&!FS.rapid&&FS.need)h=noirOk()?'Sans le permis « '+FS.need.n+' », ta prise sera illégale.':'Ici, ça prend le permis « '+FS.need.n+' ». Il est à la boutique.';
   $('hint').textContent=st==='catch'?'':h;$('mm').classList.toggle('hide',!S.opt.mini||IN.on);$('goal').classList.toggle('hide',!S.opt.goal);$('tact').textContent=ta;
@@ -555,7 +557,7 @@ function profileTick(){
   const f1=n=>n.toLocaleString('fr-CA',{minimumFractionDigits:1,maximumFractionDigits:1});
   pfSet('pft',fight?'Poisson':'Leurre');
   pfSet('pfst',fight?(p.gap<=.14?'Au fond':p.depth<=.15?'En surface':'À '+f1(p.gap)+' m du fond'):p.scrape?'Gratte le fond':p.state==='bottom'?'Au fond':p.state==='surface'?'En surface':p.state==='near'?'Près du fond':'En pleine eau');
-  pfSet('pfdep',f1(p.depth)+' m');pfSet('pfbottom',f1(p.wd)+' m');pfSet('pfgap',f1(p.gap)+' m');
+  pfSet('pfdep',f1(p.depth)+' m');pfSet('pfbottom',f1(p.wd)+' m');pfSet('pfgap',f1(p.gap)+' m');pfSet('pfdist',f1(Math.hypot(FS.x-pl.x,FS.z-pl.z))+' m');
   const wt=activePlomb(),row=$('pfplrow'),m=gear().lure.m;
   if(row){row.classList.toggle('hide',!wt);if(wt){const act=wt.lest&&(m==='leurre'||m==='fond');pfSet('pfpl',act?wt.short:wt.short+' · inactif');row.title=act?wt.n+' : '+wt.st.join(', '):'Ce leurre ne coule pas : le plomb est sans effet.'}}
 }
@@ -666,7 +668,7 @@ function begin(){playing=true;$('start').classList.add('hide');$('hud').classLis
   if(!S.xp)setTimeout(()=>toast('Regarde vers le lac et tiens le clic',3500),500)}
 self.claude?.hot?.snapshot?.(()=>{save();return{}});
 setTimeout(()=>{try{boot()}catch(e){console.error(e);$('loadmsg').textContent=/webgl/i.test(e&&e.message)?"La 3D n'a pas démarré. Active l'accélération matérielle (WebGL) de ton navigateur, puis recharge la page.":'Le jeu a planté au démarrage : '+(e&&e.message||e)}},30);
-self.__jeu={/*GL:expo*/get GL(){return typeof GL==='undefined'?null:GL},ground:(x,z)=>ground(x,z),height:(x,z)=>height(x,z),get ice(){return w_ice},odds:()=>odds(),ntT:o=>ntClean(o),CHAT,NET,chMsgs:()=>chMsgs,quick:()=>quickBack(),MODS,TOOL,SPOT,OUTF,EV,annonce,sup,addSup,price,ACT,worldBuild,EXTRAS,near:()=>near(),useKey:()=>useKey(),wh:(x,z)=>walkHeight(x,z),hit:(x,z,r)=>solid(x,z,r),setMenu,canon,useK:()=>useKey(),IN,inEnter,inUse,jump,JP,adAct,tr:(x,z)=>trail(x,z),vh,ST,stPlace,stTake,stClear,CASINO,QUESTS,F,L,fishVal,FISH,PLACES,VEHICLES,BOATS,NET,PAD,vehKey,boatKey,toDock,set tp(v){tp=v},get S(){return S},FS,G,W,pl,bt,key,press,release,strike,step,openT,landFish,fishDef:id=>F[id],newFish,dragKg,lureInfo,lureDepth,rodCap,rodsOut,bestNet,netStat,begin};
+self.__jeu={/*GL:expo*/get GL(){return typeof GL==='undefined'?null:GL},ground:(x,z)=>ground(x,z),height:(x,z)=>height(x,z),get ice(){return w_ice},odds:()=>odds(),ntT:o=>ntClean(o),CHAT,NET,chMsgs:()=>chMsgs,quick:()=>quickBack(),MODS,TOOL,SPOT,OUTF,EV,annonce,sup,addSup,price,ACT,worldBuild,EXTRAS,near:()=>near(),useKey:()=>useKey(),wh:(x,z)=>walkHeight(x,z),hit:(x,z,r)=>solid(x,z,r),setMenu,canon,useK:()=>useKey(),IN,inEnter,inUse,jump,JP,adAct,tr:(x,z)=>trail(x,z),vh,ST,stPlace,stTake,stClear,CASINO,QUESTS,F,L,fishVal,FISH,PLACES,VEHICLES,BOATS,NET,PAD,vehKey,boatKey,toDock,set tp(v){tp=v},get S(){return S},FS,G,W,pl,bt,key,press,release,strike,step,openT,landFish,fishDef:id=>F[id],newFish,dragKg,lineOut,castDist,lureInfo,lureDepth,rodCap,rodsOut,bestNet,netStat,begin};
 }
 </script>
 </body>

@@ -50,7 +50,7 @@ h1,h2,h3,p{margin:0}h1,h2,h3{font-family:var(--head);line-height:1.05}
 #cross{left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fffc;box-shadow:0 0 0 1px #0006}
 #msg{left:0;right:0;top:19%;text-align:center;font:700 clamp(22px,3.4vw,34px)/1.1 var(--head);padding:0 220px;transition:opacity .3s;opacity:0}
 #hint{left:0;right:0;bottom:104px;text-align:center;font-weight:600;font-size:16px;padding:0 16px}
-#pow{left:50%;bottom:140px;width:240px;margin-left:-120px}#pow .bar{height:14px;border-radius:7px}
+#pow{left:50%;bottom:140px;width:240px;margin-left:-120px}#pow .bar{height:14px;border-radius:7px}#powd{text-align:center;font-size:13px;font-weight:600;margin-top:3px;text-shadow:0 1px 3px #000}
 #fight{left:50%;bottom:104px;width:min(400px,calc(100vw - 32px));transform:translateX(-50%);background:#0b2f36b0;border-radius:10px;padding:8px 14px 10px;text-shadow:none}
 #fight .r{display:flex;justify-content:space-between;align-items:baseline;font-weight:600;font-size:15px}#fight .sm{font-size:13px;opacity:.9}
 .ten{position:relative;height:12px;border-radius:6px;margin:5px 0 3px;background:linear-gradient(90deg,#58b368 0 70%,#ffb23f 78% 90%,#ff4b4b 95%)}.ten i{position:absolute;top:-4px;width:6px;height:20px;margin-left:-3px;border-radius:3px;background:#fff;box-shadow:0 0 0 2px #0b2f36}
@@ -112,10 +112,10 @@ h1,h2,h3,p{margin:0}h1,h2,h3{font-family:var(--head);line-height:1.05}
   <div class="hud" id="msg" role="status"></div>
   <div class="hud" id="paused">Clique pour reprendre</div>
   <div class="hud" id="hint"></div>
-  <div class="hud hide" id="pow"><div class="bar"><i id="powb"></i></div></div>
+  <div class="hud hide" id="pow"><div class="bar"><i id="powb"></i></div><div id="powd"></div></div>
   <div id="mk" class="hide" role="status"><div class="ring"><i></i></div><b id="mkt"></b><span id="mks"></span></div>
   <div class="hud hide" id="fight">
-    <div class="r"><span id="fname"></span><span id="fdist"></span></div>
+    <div class="r"><span id="fname"></span><span id="fdist" title="Distance horizontale · longueur de ligne sortie / capacité de la ligne"></span></div>
     <div class="ten"><i id="tenb"></i></div>
     <div class="r sm"><span>Tension</span><span id="ften"></span></div>
     <div class="r sm"><span>Frein</span><span id="fbrake"></span></div>
@@ -130,6 +130,7 @@ h1,h2,h3,p{margin:0}h1,h2,h3{font-family:var(--head);line-height:1.05}
       <div><b id="pfdep">0,0 m</b><span id="pfsub">sous la surface</span></div>
       <div class="pfl"><span>Fond</span><b id="pfbottom">0,0 m</b></div>
       <div class="pfl" title="Distance entre le leurre et le fond"><span>Au-dessus du fond</span><b id="pfgap">0,0 m</b></div>
+      <div class="pfl" title="Distance horizontale entre toi et le leurre"><span>Distance</span><b id="pfdist">0,0 m</b></div>
       <div class="pfl hide" id="pfplrow"><span>Plomb</span><b id="pfpl">—</b></div>
     </div></div>
   </div>

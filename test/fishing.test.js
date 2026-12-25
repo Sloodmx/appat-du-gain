@@ -227,3 +227,38 @@ test('boîtes de pêche : capacité de leurres et gestion coffre/boîte, force d
   assert.match(srv, /s\.carry !== undefined/);
   assert.match(srv, /s\.carry\.every/);
 });
+
+test('inventaire Montage et distances cohérentes (leurre, ligne, fond)', () => {
+  const html = fs.readFileSync(path.resolve(__dirname, '../src/index.head.html'), 'utf8');
+  const ui = fs.readFileSync(path.resolve(__dirname, '../src/d_ui.js'), 'utf8');
+  const gl = fs.readFileSync(path.resolve(__dirname, '../src/r_glace.js'), 'utf8');
+
+  // onglet Montage par défaut avec tous les emplacements
+  assert.match(ui, /let sacT='montage'/);
+  assert.match(ui, /\['montage','Montage',1\]/);
+  assert.match(ui, /Montage actuel/);
+  assert.match(ui, /Choisir une canne/);
+  assert.match(ui, /Choisir un moulinet/);
+  assert.match(ui, /Choisir une ligne/);
+  assert.match(ui, /Choisir un leurre/);
+  assert.match(ui, /Gérer la boîte et le coffre/);
+
+  // distance horizontale distincte de la profondeur et de la longueur de ligne
+  assert.match(html, /id="pfdist"/);
+  assert.match(html, /Distance horizontale entre toi et le leurre/);
+  assert.match(src, /pfSet\('pfdist',f1\(Math\.hypot\(FS\.x-pl\.x,FS\.z-pl\.z\)\)/);
+  assert.match(src, /const lineOut=\(\)=>Math\.hypot\(FS\.x-pl\.x,FS\.z-pl\.z,Math\.max\(0,-FS\.y\)\)/);
+  assert.match(src, /lineOut\(\)>g\.line\.len/);
+  assert.match(src, /' m · ligne '\+nf\(lineOut\(\),0\)/);
+  assert.match(src, /à '\+nf\(d,0\)\+' m de toi/);
+  assert.match(gl, /-FS\.y>g\.line\.len/);
+  // le lancer part de la position du joueur, pas du décalage de caméra
+  assert.match(src, /px=pl\.x,pz=pl\.z,dx=-Math\.sin\(pl\.yaw\)/);
+  assert.match(src, /FS\.tx=px\+dx\*d/);
+  assert.match(src, /FS\.tz=pz\+dz\*d/);
+  assert.match(ui, /Choisir son montage/);
+  assert.match(html, /id="powd"/);
+  assert.match(src, /const castDist=\(pw=FS\.pw,g=gear\(\)\)=>/);
+  assert.match(src, /d=castDist\(FS\.pw,g\)/);
+  assert.match(src, /\$\('powd'\)\.textContent='Lancer : '/);
+});

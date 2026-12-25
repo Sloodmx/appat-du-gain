@@ -167,7 +167,7 @@ function bite(){FS.ph='bite';FS.pt=(gear().lure.m==='leurre'||gear().lure.m==='s
 function useBait(){const l=gear().lure;if(l.q&&S.qty[l.id]>0){S.qty[l.id]--;hotbar();save()}}
 function loseFish(m){FS.ph=null;FS.bite=null;if(fishM){disposeFish(fishM);fishM=null}toast(m,2200);if(!S.qty[S.lure])recall(m+' Plus de '+gear().lure.n.toLowerCase()+'.')}
 // à ferrage, le poisson file au large : plus il est gros, plus il s'éloigne du bord
-function hookDist(k){const w=Math.max(.05,k.w),cm=Math.max(0,k.cm||0),maxD=Math.max(18,Math.min(220,gear().line.len*.85));return clamp(18+Math.pow(w,.45)*7+cm*.05,18,maxD)}
+function hookDist(k){const w=Math.max(.05,k.w),cm=Math.max(0,k.cm||0),maxD=Math.max(13,Math.min(140,gear().line.len*.75));return clamp(13+Math.pow(w,.38)*4.5+cm*.03,13,maxD)}
 function hookEscape(k){
   if(FS.hole)return;
   const px=pl.x,pz=pl.z,ox=FS.x,oz=FS.z,dx=ox-px,dz=oz-pz,d0=Math.max(.01,Math.hypot(dx,dz)),target=hookDist(k),a0=Math.atan2(dz,dx);
@@ -210,7 +210,7 @@ function fightTick(dt){/*GL:combat*/if(FS.hole){glFight(dt);return}
   let rad=0,T;
   const vmax=1.8+sz*1.1;
   if(k.mode==='charge'){rad=-vmax*.7}
-  if(k.mode==='run')rad+=Math.min(vmax*.5,.45+sz*.3)*(.35+.65*k.st);
+  if(k.mode==='run')rad+=Math.min(vmax*.35,.35+sz*.22)*(.35+.65*k.st);
   if(pull>drag){T=drag;rad+=Math.min(vmax,.6+(pull-drag)/pull*vmax*1.5);FS.dragging=true}else{T=pull;FS.dragging=false}
   if(act){const v=g.reel.sp*reelK()*(turbo?1.5:1),eff=clamp(1-pull/(drag*1.25+.01),.04,1);rlV=v;
     if(k.mode==='charge'){rad=-Math.max(v,vmax*.7);if(v>=vmax*.7)T=drag*.2;FS.slack=Math.max(0,FS.slack-dt*2)}

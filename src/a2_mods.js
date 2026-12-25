@@ -6,7 +6,7 @@ const modTry=(m,k,a)=>{try{return m[k](...a)}catch(e){const q=m.id+'.'+k;if(!mod
 const modAll=(k,...a)=>{for(const m of MODS)if(m[k])modTry(m,k,a)};            // appelle tout le monde
 const modOne=(k,...a)=>{for(const m of MODS)if(m[k]){const r=modTry(m,k,a);if(r)return r}return null}; // le premier qui répond gagne
 const modSum=(k,...a)=>{let s=0;for(const m of MODS)if(m[k])s+=+modTry(m,k,a)||0;return s};
-const modStat=n=>modSum('stat',n);                                              // bonus additif : .1 = +10 %
+const modStat=n=>{const v=modSum('stat',n);return n==='chance'?Math.max(0,Math.min(1,v)):v}; // bonus additif : .1 = +10 % ; chance plafonnée à +100 %
 const EV=(t,d={})=>modAll('on',t,d);                                            // évènement du jeu
 /* objets 3D de la boutique : OBJ.id = g => { ...ajoute des mesh à g } ; OBJDIR.id = [x,y,z] direction de la caméra */
 const OBJ={},OBJDIR={};

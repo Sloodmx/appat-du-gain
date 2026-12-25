@@ -88,14 +88,14 @@ function exCt(i,pl,k,o){const c={id:'j'+i,pl,k,ct:1,ok:o.ok||0};
   else if(k==='livraison')Object.assign(c,{n:'Colis express',d:'Un colis à porter en véhicule avant la fermeture.'});
   else Object.assign(c,{sp:o.sp,c:3,n:'Commande spéciale',d:`Trois prises : ${F[o.sp].n}. N'importe où sur la carte.`});
   if(k==='photo')c.an=[o.an];c.anS=o.an;c.o='Contrat rempli.';return c}
-function exContracts(){const q=exS();if(q.day===S.day&&q.ct.length)return q.ct;
-  let z=S.day*4871+97;const R=()=>{z=(z*16807+13)%2147483647;return z/2147483647},pk=a=>a[Math.floor(R()*a.length)];R();R();
+function exContracts(){const q=exS();if(q.day===gameDay()&&q.ct.length)return q.ct;
+  let z=gameDay()*4871+97;const R=()=>{z=(z*16807+13)%2147483647;return z/2147483647},pk=a=>a[Math.floor(R()*a.length)];R();R();
   const pls=Object.keys(PLACES).filter(p=>PLACES[p].lv<=S.lv).slice(-4),ks=['dechets','photo','peche','livraison'];if(!VEHICLES.some(v=>S.own[v.id]))ks.pop();const l=[];
   for(let i=0;i<3;i++){const k=ks.splice(Math.floor(R()*ks.length),1)[0],pl=pk(pls),bi=PLACES[pl].biome;let sp=null,an=null;
     if(k==='peche'){const f=FISH.filter(f=>f.pl.includes(pl)&&f.r>=.5&&f.wd<12&&hasP(f.id));if(!f.length){ks.push(k);if(ks.length>1||l.length<2){l.push(exCt(i,pl,'dechets',{}));continue}}sp=f.length?pk(f).id:'perchaude'}
     if(k==='photo')an=bi==='toundra'?pk(['caribou','macareux']):bi==='tropique'?'flamant':bi==='cote'?pk(['macareux','chevreuil']):pk(['chevreuil','heron','orignal']);
     l.push(exCt(i,pl,k,{sp,an}))}
-  q.on=q.on.filter(x=>x[0]!=='j');if(q.a&&q.a[0]==='j')q.a=null;for(const k in exRun)if(k[0]==='j')delete exRun[k];q.day=S.day;q.ct=l;save();return l}
+  q.on=q.on.filter(x=>x[0]!=='j');if(q.a&&q.a[0]==='j')q.a=null;for(const k in exRun)if(k[0]==='j')delete exRun[k];q.day=gameDay();q.ct=l;save();return l}
 const exDef=id=>EXMI[id]||exS().ct.find(c=>c.id===id)||(id==='tresor'?null:null);
 const exPay=m=>{const lv=PLACES[m.pl].lv,k={livraison:1,course:1.1,photo:.8,sauvetage:1.2,dechets:.75,peche:1,passager:1.15,epave:1.35,canot:1.2}[m.k]||1,again=exS().m[m.id]&&!m.ct?.12:m.ct?.6:1;return[Math.round((95+42*lv**1.8)*k*again/5)*5,Math.round((28+12*lv**1.5)*k*again)]};
 const exLoot=()=>40+28*S.lv**1.55;
@@ -200,10 +200,19 @@ function exStart(id,quiet){
 let exProps=[];
 function exProp(k,o,x,z,s){const p=exMesh(k,o,x,ground(x,z),z,.6,s);exProps.push(p)}
 function exStop(){exNear=null;for(const p of exProps)exGrp&&exGrp.remove(p);exProps=[];if(exGates){for(const g of exGates)exGrp.remove(g);exGates=null}if(exFol){exGrp.remove(exFol.a||exFol.b);exFol=null}for(const i of exIt)if(i.t==='d'){exGrp.remove(i.m,i.sp)}exIt=exIt.filter(i=>i.t!=='d')}
-function exWin(m,extra=''){const q=exS(),[c,x]=exPay(m),r=exRun[m.id]||{};let b=0;if(m.k==='course'){const p=q.m[m.id];b=Math.round(r.t*10)/10;if(p&&p.b)b=Math.min(b,p.b)}
-  if(m.ct){const o=q.ct.find(z=>z.id===m.id);if(o)o.ok=1}else q.m[m.id]={n:(q.m[m.id]?.n||0)+1,b};
-  exStop();delete exRun[m.id];q.on=q.on.filter(i=>i!==m.id);if(q.a===m.id)q.a=null;S.money+=c;addXp(x);sfx('win');save();toast(`${m.n} : ${extra||'mission réussie'}. +${fmt(c)}`,4200);const g=exGiver(m);exTalk=g&&W.place===m.pl?{m:m.id,g:m.g,t:m.o,w:[c,x]}:exTalk;
-  if(g&&Math.hypot(g.x-pl.x,g.z-pl.z)<9)g.av.userData.play('cheer'),g.ch=2.5}
+async function exWin(m,extra=''){
+  const q=exS(),[c,x]=exPay(m),r=exRun[m.id]||{};let b=0;if(m.k==='course'){const p=q.m[m.id];b=Math.round(r.t*10)/10;if(p&&p.b)b=Math.min(b,p.b)}
+  const n=((q.m[m.id]&&q.m[m.id].n)||0)+1;
+  if(m.ct){const o=q.ct.find(z=>z.id===m.id);if(o)o.ok=1}else q.m[m.id]={n,b};
+  exStop();delete exRun[m.id];q.on=q.on.filter(i=>i!==m.id);if(q.a===m.id)q.a=null;save();
+  const ok=await acReward('mission',m.id+':'+n,c,x);
+  const g=exGiver(m);
+  if(ok){
+    S.money+=c;addXp(x);sfx('win');save();toast(`${m.n} : ${extra||'mission réussie'}. +${fmt(c)}`,4200);
+    exTalk=g&&W.place===m.pl?{m:m.id,g:m.g,t:m.o,w:[c,x]}:exTalk;
+    if(g&&Math.hypot(g.x-pl.x,g.z-pl.z)<9)g.av.userData.play('cheer'),g.ch=2.5;
+  }else{toast(`${m.n} : récompense déjà réclamée ou refusée.`,3600);if(g&&Math.hypot(g.x-pl.x,g.z-pl.z)<9)exTalk={m:m.id,g:m.g,t:m.o,w:[0,0]};}
+}
 function exFail(m,t){exStop();delete exRun[m.id];const q=exS();if(q.a===m.id)q.a=null;sfx('lose');toast(t,3200);save()}
 
 /* ---- image par image ---- */

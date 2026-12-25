@@ -45,6 +45,10 @@ function qtClean(o){
 const qtS=()=>S.qt&&S.qt.v===1&&S.qt.c?S.qt:(S.qt=qtClean(S.qt));
 const qtC=k=>qtS().c[k]||0, qtAdd=(k,n=1)=>{const c=qtS().c;c[k]=(c[k]||0)+n}, qtKeys=o=>Object.keys(o).length;
 function qtPay(m,x){S.money+=m;if(x)addXp(x);qtDirty=1}
+function qtReward(kind,id,m,x){
+  if(!self.PECHE_SRV){qtPay(m,x);return}
+  acReward(kind,id,m,x).then(ok=>{if(ok)qtPay(m,x);else qtSay('Récompense déjà réclamée ou refusée par le serveur.','ui')});
+}
 const qtQ=[];let qtQT=0,qtDirty=0,qtSec=0; // annonces en file, pour ne pas s'écraser
 const qtSay=(t,s='level')=>{if(qtQ.length<6)qtQ.push([t,s])};
 
@@ -64,8 +68,8 @@ const QT_DAY={
  quais:{t:q=>`Rends-toi à ${nf(q.g)} quais`,on:(q,e,d)=>e==='dock'&&d.n?1:0}};
 const qtArgOk=x=>({sp:F,leurre:L,poids:PLACES})[x.k]?Object.hasOwn(({sp:F,leurre:L,poids:PLACES})[x.k],x.a):x.k==='gros'?Number.isFinite(x.a):true;
 function qtDaily(){
-  const q=qtS();if(q.d&&q.d.day===S.day)return q.d.l;
-  let z=S.day*7919+31;const R=()=>{z=(z*16807+11)%2147483647;return z/2147483647},pk=a=>a[Math.floor(R()*a.length)];for(let i=0;i<4;i++)R();
+  const q=qtS();if(q.d&&q.d.day===gameDay())return q.d.l;
+  let z=gameDay()*7919+31;const R=()=>{z=(z*16807+11)%2147483647;return z/2147483647},pk=a=>a[Math.floor(R()*a.length)];for(let i=0;i<4;i++)R();
   const lv=S.lv,pls=Object.keys(PLACES).filter(k=>PLACES[k].lv<=lv),near=pls.slice(-3),fs=FISH.filter(f=>f.pl.some(p=>near.includes(p))&&f.r>=.3&&f.wd<20&&f.x<=40+lv*70&&hasP(f.id));if(!fs.length)fs.push(...FISH.filter(f=>hasP(f.id)).slice(0,4));
   const ks=['sp','gros','poids','rel','vente','nuit','fosse','quais','leurre'];if(VEHICLES.some(v=>S.own[v.id]))ks.push('route');if(BOATS.some(b=>S.own[b.id]))ks.push('eau');
   const base=50+28*lv**1.75,xb=18+.1*80*lv**1.5,l=[];
@@ -80,7 +84,7 @@ function qtDaily(){
     else if(k==='route'){g=1500+500*Math.floor(R()*4);h=.7}else if(k==='eau'){g=600+200*Math.floor(R()*4);h=.7}
     else if(k==='quais'){g=3;h=.2}
     l.push({k,a,g,p:0,m:Math.round(base*h/5)*5,x:Math.round(xb*h),ok:0})}
-  q.d={day:S.day,l};qtDirty=1;return l;
+  q.d={day:gameDay(),l};qtDirty=1;return l;
 }
 
 /* ---- Succès : c() valeur, t paliers bronze, argent, or ---- */
@@ -133,10 +137,10 @@ const QT_ACH=[
 const QT_TIER=['Bronze','Argent','Or'],QT_RW=[[60,25],[900,220],[12000,1200]];
 function qtCheck(){
   const q=qtS();
-  for(const a of QT_ACH){let k=q.b[a.id]||0;const v=a.c();while(k<3&&v>=a.t[k]){qtPay(...QT_RW[k]);qtSay(`Succès ${QT_TIER[k].toLowerCase()} : ${a.n}`);q.b[a.id]=++k;qtDirty=1}}
+  for(const a of QT_ACH){let k=q.b[a.id]||0;const v=a.c();while(k<3&&v>=a.t[k]){qtReward('succes','ach_'+a.id+'_'+(k+1),...QT_RW[k]);qtSay(`Succès ${QT_TIER[k].toLowerCase()} : ${a.n}`);q.b[a.id]=++k;qtDirty=1}}
   let guard=0;
   for(let s;(s=QT_STORY[q.i])&&guard++<3;){if(s.st)q.p=Math.max(s.on?q.p:0,s.st());if(q.p<s.g)break;
-    qtPay(...s.r);q.i++;q.p=0;qtSay(`${s.n} : réussi ! ${fmt(s.r[0])} et ${nf(s.r[1])} XP`);const m=QT_STORY[q.i];if(m)qtSay(`${QT_WHO[m.w].split(',')[0]} : ${m.o}`,'ui');qtDirty=1}
+    qtReward('quete','story_'+q.i,...s.r);q.i++;q.p=0;qtSay(`${s.n} : réussi ! ${fmt(s.r[0])} et ${nf(s.r[1])} XP`);const m=QT_STORY[q.i];if(m)qtSay(`${QT_WHO[m.w].split(',')[0]} : ${m.o}`,'ui');qtDirty=1}
 }
 
 /* ---- Tournoi ---- */
@@ -162,7 +166,7 @@ function qtStart(){
 function qtStop(msg){if(msg)qtSay(msg,'ui');qtT=null;qtBoard()}
 function qtFinish(){
   const r=qtRank(),me=r.findIndex(x=>x.i<0),caught=qtT.me.length,pz=caught?qtPrize(qtT.fee)[me]||0:0;qtT.end=14;
-  if(caught)qtPay(pz,Math.round((me<3?[2.2,1.4,1][me]:.4)*(20+.1*80*S.lv**1.5)));
+  if(caught)qtReward('defi','tour_'+Date.now().toString(36)+'_'+Math.floor(Math.random()*1e6),pz,Math.round((me<3?[2.2,1.4,1][me]:.4)*(20+.1*80*S.lv**1.5)));
   if(caught&&me===0)qtAdd('tour');if(caught&&me<3)qtAdd('podium');
   qtS().last={pl:qtT.pl,m:pz,r:r.map(x=>({i:x.i,w:Math.round(x.s*100)/100}))};
   sfx(me<3&&caught?'cash':'plop');qtSay(caught?`Tournoi terminé : ${me+1}${me?'e':'re'} place${pz?', '+fmt(pz):''}`:'Tournoi terminé, aucune prise cette fois.',me===0?'level':'ui');qtDirty=1;qtCheck();
@@ -188,7 +192,7 @@ function qtOn(e,d={}){
   else if(e==='casino')qtAdd(d.won?'win':'lose');
   else if(e==='jump'){if(num(d.air,1)>=.35)qtAdd('jump')}
   const s=QT_STORY[q.i];if(s&&s.on)q.p=Math.min(s.g,q.p+num(s.on(e,d),0,0,1e6));
-  for(const x of qtDaily())if(!x.ok){x.p=Math.min(x.g,x.p+num(QT_DAY[x.k].on(x,e,d),0,0,1e7));if(x.p>=x.g){x.ok=1;qtAdd('daily');qtPay(x.m,x.x);qtSay(`Défi du jour réussi : ${fmt(x.m)}`);qtDirty=1}}
+  const qdl=qtDaily();qdl.forEach((x,di)=>{if(x.ok)return;x.p=Math.min(x.g,x.p+num(QT_DAY[x.k].on(x,e,d),0,0,1e7));if(x.p>=x.g){x.ok=1;qtAdd('daily');qtReward('defi','daily_'+q.d.day+'_'+di,x.m,x.x);qtSay(`Défi du jour réussi : ${fmt(x.m)}`);qtDirty=1}})
   if(e!=='ride'&&e!=='sail'){qtDirty=1;qtCheck()}
 }
 function qtTick(dt){
@@ -236,7 +240,7 @@ function qtView(){
   let h=s?`<section class="qts"><div class="por">${im?`<img src="${im}" alt="">`:`<i>${QT_WHO[s.w][0]}</i>`}</div><div class="t"><small>${QT_WHO[s.w]}, étape ${q.i+1} de ${QT_STORY.length}</small><h3>${s.n}</h3><p>« ${s.t} »</p><div class="qtg"><span>${s.o}</span><span>${qtVal(q.p,s.u)} sur ${qtVal(s.g,s.u)}</span></div>${qtBar(q.p,s.g)}<div class="qtw">Récompense : ${fmt(s.r[0])} et ${nf(s.r[1])} XP</div></div></section>`
     :`<section class="qts"><div class="por"><i>1er</i></div><div class="t"><small>Histoire terminée</small><h3>Une vie de pêche</h3><p>Le marlin de grand-papa est accroché au mur de la boutique. Les quais n'ont plus de secrets pour toi. Il reste les défis du jour, les tournois et les rubans d'or.</p></div></section>`;
   h+=`<ol class="qtl" aria-label="Étapes de l'histoire">${QT_STORY.map((x,i)=>`<li class="${i<q.i?'ok':i===q.i?'now':''}" style="--a:${(i*37%23)-11}deg" title="${i<=q.i?x.n:'À venir'}">${i+1}</li>`).join('')}</ol>`;
-  h+=`<h3 class="sec">Défis du jour ${S.day}</h3><div class="qtd">${dl.map(x=>`<article class="${x.ok?'ok':''}">${x.ok?'<span class="qtst">Réussi</span>':''}<h4>${QT_DAY[x.k].t(x)}</h4>${qtBar(x.p,x.g)}<div class="qtg" style="margin:0"><span class="qtw">${fmt(x.m)} et ${nf(x.x)} XP</span><span>${qtVal(x.p,QT_DAY[x.k].u)} / ${qtVal(x.g,QT_DAY[x.k].u)}</span></div></article>`).join('')}</div>`;
+  h+=`<h3 class="sec">Défis du jour ${gameDay()}</h3><div class="qtd">${dl.map(x=>`<article class="${x.ok?'ok':''}">${x.ok?'<span class="qtst">Réussi</span>':''}<h4>${QT_DAY[x.k].t(x)}</h4>${qtBar(x.p,x.g)}<div class="qtg" style="margin:0"><span class="qtw">${fmt(x.m)} et ${nf(x.x)} XP</span><span>${qtVal(x.p,QT_DAY[x.k].u)} / ${qtVal(x.g,QT_DAY[x.k].u)}</span></div></article>`).join('')}</div>`;
   const l=live?qtRank().map(x=>({i:x.i,w:x.s})):q.last&&q.last.r;
   h+=`<h3 class="sec">Tournoi du quai</h3><section class="qtt"><div><h3>${PLACES[S.place].n}</h3><p>Cinq minutes contre cinq pêcheurs du coin. Le poids total de tes cinq plus grosses prises compte, que tu les gardes ou que tu les relâches.</p><p>1re place : ${fmt(pz[0])}. 2e : ${fmt(pz[1])}. 3e : ${fmt(pz[2])}.</p>${live?btn('quests','','Abandonner').replace('<button','<button data-sub="quit"'):btn('quests','',!nearQ?'Rends-toi à un quai':S.money<fee?`Il manque ${fmt(fee-S.money)}`:`S'inscrire pour ${fmt(fee)}`,1,!nearQ||S.money<fee).replace('<button','<button data-sub="tour"')}</div>
   <div>${l&&l.length?`<p>${live?'En cours':'Dernier tournoi, '+PLACES[q.last.pl].n}</p><ol>${l.map((x,i)=>`<li${x.i<0?' class="me"':''}><span>${i+1}. ${qtName(x.i)}</span><span>${qtKg(x.w)}</span></li>`).join('')}</ol>`:`<p>Ton classement s'affichera ici après ton premier tournoi.</p>`}</div></section>`;

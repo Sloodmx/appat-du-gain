@@ -5,18 +5,33 @@ const acROLE={joueur:'Joueur',moderateur:'Modérateur',admin:'Admin'},acDate=t=>
 let acRev=acP?acP.rev:0,acDirty=false,acBusy=false,acT=0,acStop=false,acInfo=null,acJ=null,acLog=null,acMsg='',acAsk='',acB=null,acBt='semaine',acBAt=0,acBErr=null,acPrix=acP?acP.prix:[],acReload=false;
 const acKey=acP?'appat-srv-'+acP.moi.id:'';
 const acJson=()=>JSON.stringify(S);
-function acLocal(){try{localStorage.setItem(acKey,JSON.stringify({rev:acRev,dirty:acDirty,data:S}))}catch(e){}}
+function acLocal(refus){
+  try{const o={rev:acRev,dirty:acDirty,data:S};if(refus)o.refus=refus;localStorage.setItem(acKey,JSON.stringify(o))}catch(e){}
+}
+function acArchive(tag,msg){
+  // garde une copie de secours du navigateur ; ne supprime jamais la sauvegarde locale avant confirmation serveur
+  try{localStorage.setItem(acKey+'-'+tag,JSON.stringify({rev:acRev,dirty:true,data:S,at:Date.now(),msg:msg||''}))}catch(e){}
+}
 async function acApi(u,b,o={}){
   const r=await fetch('/api/'+u,b===undefined?{cache:'no-store'}:{method:o.m||'POST',headers:{'content-type':'application/json'},body:typeof b==='string'?b:JSON.stringify(b),keepalive:!!o.k}),j=await r.json().catch(()=>({}));
-  if(r.status===401){acEnd(4003);throw new Error('Session terminée')}if(!r.ok)throw Object.assign(new Error(j.erreur||'Le serveur ne répond pas bien.'),{http:r.status,j});return j}
+  if(r.status===401){
+    if(o.keepAuth)throw Object.assign(new Error(j.erreur||'Session expirée'),{http:401,j});
+    acEnd(4003);throw new Error('Session terminée');
+  }
+  if(!r.ok)throw Object.assign(new Error(j.erreur||'Le serveur ne répond pas bien.'),{http:r.status,j});return j}
 // envoie la partie ; une seule requête à la fois, la version locale sert de secours
+let acAuthWarn=0;
 async function acPush(){
   clearTimeout(acT);acT=0;if(acStop||acBusy||!acDirty)return;acBusy=true;acDirty=false;
-  try{const r=await acApi('sauvegarde',`{"rev":${acRev},"data":${acJson()}}`,{m:'PUT'});acRev=r.rev;acLocal()}
+  try{const r=await acApi('sauvegarde',`{"rev":${acRev},"data":${acJson()}}`,{m:'PUT',keepAuth:1});acRev=r.rev;acLocal()}
   catch(e){acDirty=true;
     if(e.http===409&&e.j.adj){acAjust(e.j.adj);acRev=e.j.rev;acLocal();acT=setTimeout(acPush,60)}
-    else if(e.http===409)acOver('Ta partie a été sauvegardée ailleurs','Une autre fenêtre ou un autre appareil a une version plus récente. Recharge pour la reprendre.');
-    else if(e.http===422||e.http===413){acDirty=false;try{localStorage.removeItem(acKey)}catch(x){}acOver('Sauvegarde refusée',e.message+' Recharge pour reprendre la dernière partie acceptée.')}
+    else if(e.http===409){acArchive('conflit',e.message);acOver('Ta partie a été sauvegardée ailleurs','Une autre fenêtre ou un autre appareil a une version plus récente. Ta copie locale est conservée. Recharge pour reprendre la dernière partie acceptée.');}
+    else if(e.http===422||e.http===413){acDirty=false;acArchive('refusee',e.message);acLocal({at:Date.now(),msg:e.message});acOver('Sauvegarde refusée',e.message+' Ta partie est conservée dans ce navigateur (copie refusée). Recharge pour reprendre la dernière partie acceptée.')}
+    else if(e.http===401){
+      if(!acAuthWarn||Date.now()-acAuthWarn>60000){acAuthWarn=Date.now();try{toast('Session expirée : synchronisation en pause, ta partie reste dans ce navigateur.',3600)}catch(x){}}
+      if(!acStop)acT=setTimeout(acPush,30000);
+    }
     else if(!acStop)acT=setTimeout(acPush,15000)}
   finally{acBusy=false;if(acDirty&&!acT&&!acStop)acT=setTimeout(acPush,8000)}}
 /* un admin a donné ou retiré quelque chose : on l'applique à la partie en cours, sans perdre ce qui n'est pas encore sauvegardé */
@@ -41,20 +56,40 @@ function acDlg(t,p,bs,html=''){const d=document.createElement('div');d.className
   d.innerHTML=`<div><h2>${acE(t)}</h2><p>${acE(p)}</p>${html}<p role="status" class="dn"></p><div class="row"></div></div>`;
   for(const[n,f,g]of bs){const b=document.createElement('button');b.textContent=n;if(g)b.className='go';b.onclick=()=>f(d);d.querySelector('.row').append(b)}
   for(const k of['keydown','keyup'])d.addEventListener(k,e=>e.stopPropagation());if(document.pointerLockElement)document.exitPointerLock();document.body.append(d);d.querySelector('button').focus();return d}
-/* prises à envoyer : gardées dans le navigateur jusqu'à la réponse du serveur, une à la fois, 60 au plus */
-const acQK=acKey+'-prises',acQMax=60;let acQT=0,acQB=false,acQW=0;
-const acQGet=()=>{try{const l=JSON.parse(localStorage.getItem(acQK));if(Array.isArray(l))return acQL=l.filter(q=>q&&typeof q==='object'&&F[q.sp]&&q.w>0&&q.t>0)}catch(e){}return acQL};let acQL=[];
-const acQSet=l=>{acQL=l;try{l.length?localStorage.setItem(acQK,JSON.stringify(l)):localStorage.removeItem(acQK)}catch(e){}};
-function acQAdd(q){const l=acQGet();l.push(q);
-  while(l.length>acQMax){let i=l.findIndex(a=>l.some(b=>b!==a&&b.sp===a.sp&&b.w>=a.w&&!b.adm));if(i<0)i=l.reduce((m,a,k)=>a.w<l[m].w?k:m,0);l.splice(i,1)} // trop plein : on perd d'abord une prise battue par une autre
-  acQSet(l);acQSend()}
+/* prises à envoyer : gardées dans le navigateur jusqu'à la réponse du serveur, une à la fois, sans jamais en évincer par poids */
+const acQK=acKey+'-prises';let acQT=0,acQB=false,acQW=0,acQL=null,acCpt=null;
+const acQOk=q=>q&&typeof q==='object'&&F[q.sp]&&q.w>0&&q.t>0;
+const acQGet=()=>{
+  if(acQL)return acQL;
+  try{const l=JSON.parse(localStorage.getItem(acQK));if(Array.isArray(l))return acQL=l.filter(acQOk).map((q,i)=>q.uid?q:{...q,uid:'old'+i+'-'+String(q.t)});}catch(e){}
+  return acQL=[];
+};
+let acQWarned=0;
+const acQSet=l=>{
+  acQL=l;
+  try{l.length?localStorage.setItem(acQK,JSON.stringify(l)):localStorage.removeItem(acQK)}
+  catch(e){if(Date.now()-acQWarned>60000){acQWarned=Date.now();try{toast('Mémoire du navigateur pleine : les prises non envoyées restent en attente dans cet onglet.',3600)}catch(x){}}}
+};
+function acQAdd(q){
+  const l=acQGet(),uid=Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+  l.push({...q,uid});acQSet(l);acQSend();
+}
 async function acQSend(){
   clearTimeout(acQT);acQT=0;if(acQB||acStop)return;const q=acQGet()[0];if(!q)return;acQB=true;let ok=true;
-  try{const r=await acApi('prise',{sp:q.sp,w:q.w,cm:q.cm,place:q.place,age:Math.min(6048e5,Math.max(0,Date.now()-q.t)),...(q.adm?{adm:1}:{})});acQW=0;
+  try{const r=await acApi('prise',{sp:q.sp,w:q.w,cm:q.cm,place:q.place,age:Math.min(60*60e3,Math.max(0,Date.now()-q.t)),...(q.adm?{adm:1}:{})},{keepAuth:1});acQW=0;
     if(r.compte)acBAt=0;
     if(r.compte&&r.semaine)setTimeout(()=>toast(`Concours de la semaine : ${r.rang===1?'tu es premier !':r.rang?'tu es '+r.rang+'e sur '+r.total:'prise inscrite'}`,3000),2600)}
   catch(e){ok=[400,404,413,415,422].includes(e.http);acQW=e.http===429?5000:Math.min(60000,(acQW||2500)*2)} // refus définitif : on retire ; panne ou trop vite : on réessaie
-  finally{acQB=false;if(ok){acQSet(acQGet().filter(a=>a.t!==q.t||a.sp!==q.sp||a.w!==q.w));acQW=0}if(acQL.length&&!acStop)acQT=setTimeout(acQSend,acQW||400)}}
+  finally{acQB=false;if(ok){acQSet(acQGet().filter(a=>a.uid!==q.uid));acQW=0}if(acQGet().length&&!acStop)acQT=setTimeout(acQSend,acQW||400)}}
+function acReward(kind,id,m,x){
+  // mode hébergé : la récompense n'est appliquée qu'après confirmation idempotente du serveur
+  if(!acP)return Promise.resolve(true);
+  if(acStop)return Promise.resolve(false);
+  return acApi('recompense',{k:kind,id:String(id),m:Math.max(0,Math.round(+m||0)),x:Math.max(0,Math.round(+x||0))},{keepAuth:1}).then(r=>!r.deja).catch(e=>{
+    try{toast('Récompense refusée : '+e.message,3400)}catch(x2){}
+    return false;
+  });
+}
 function acEnd(c){if(c===4001)try{chVStop()}catch(e){}if(c===4001)acOver('Ton compte est ouvert ailleurs','Un seul personnage par compte. Ta partie continue dans l\'autre fenêtre.','Jouer ici');else if(!acStop){acStop=true;acLocal();location.replace('/connexion?m=fin')}}
 const acAsk2=k=>{if(acAsk===k){acAsk='';return true}acAsk=k;return false},acDraw=()=>{if(panelOpen&&(tab==='compte'||tab==='rang'))renderPanel(1)};
 const acBtn=(sub,id,t,go,dis)=>`<button data-act="compte" data-sub="${sub}" data-id="${acE(id)}"${go?' class="go"':''}${dis?' disabled':''}>${t}</button>`,acSure=(sub,id,t,t2)=>acAsk===sub+id?acBtn(sub,id,t2,1):acBtn(sub,id,t);
@@ -62,10 +97,29 @@ const acIn=(id,t,o='')=>`<label for="${id}">${t}<input id="${id}" class="aci" ${
 const acIll=' Un poisson pris sans permis ne compte pas.';
 const acPods=[['#e2b23a','Or'],['#aeb9bd','Argent'],['#c07f4c','Bronze']];
 const acTro=l=>l.length?`<div class="act">${l.map(q=>`<span><i style="background:${acPods[q.rang-1][0]}">${q.rang}</i>${F[q.sp]?acE(F[q.sp].n):''}, ${kg(q.w)}, semaine du ${acE(q.sem)}</span>`).join('')}</div>`:'<p>Aucun trophée de concours pour le moment.</p>';
+function acOldLocal(){
+  try{const raw=localStorage.getItem(SAVE);if(!raw)return null;const old=clean(JSON.parse(raw));return old&&(old.xp>0||old.lv>1||Object.keys(old.log).length)?old:null}catch(e){return null}
+}
+async function acImportLocal(d){
+  const old=acOldLocal();if(!old){if(d)d.remove();return false}
+  const o=S;S=old;acDirty=true;await acPush();
+  if(acDirty||acStop){S=o;if(d)d.remove();try{toast('Import impossible pour le moment : ta partie locale est conservée.',3600)}catch(e){}return false}
+  try{localStorage.setItem(SAVE+'-importee',localStorage.getItem(SAVE));localStorage.removeItem(SAVE)}catch(e){}
+  acLocal();location.reload();return true;
+}
+function acQueueSection(){
+  const l=acQGet();if(!l.length)return '';
+  const rows=l.slice(0,20).map(q=>{const f=F[q.sp],d=q.t?new Date(q.t):null;return `<li><span><b>${f?f.n:q.sp}</b>, ${kg(q.w)} · ${PLACES[q.place]?PLACES[q.place].n:q.place}${d?' · '+acE(d.toLocaleString('fr-CA',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})):''}</span>${acSure('qdel',q.uid,'Retirer','Confirmer')}</li>`}).join('');
+  return `<h3 class="sec">Prises en attente d'envoi (${l.length})</h3><p>Elles sont gardées dans ce navigateur jusqu'à confirmation du serveur et ne sont plus évincées automatiquement.</p><ul class="acl">${rows}${l.length>20?`<li><span>… et ${l.length-20} autres</span></li>`:''}</ul><div class="row">${acBtn('qretry','','Réessayer maintenant',1)}${acSure('qclear','','Tout retirer','Confirmer : tout retirer')}</div>`;
+}
+function acLocalSection(){
+  const old=acOldLocal();if(!old)return '';
+  return `<h3 class="sec">Partie locale de ce navigateur</h3><p>Une partie jouée sans compte est encore dans ce navigateur (niveau ${old.lv}, ${fmt(old.money)}). Tu peux l'importer une seule fois dans ton compte, ou l'ignorer sans la supprimer.</p><div class="row">${acBtn('imp','','Importer cette partie',1)}${acBtn('impcode','','Copier son code')}${acSure('impdel','','Supprimer la partie locale','Confirmer : supprimer')}</div>`;
+}
 const CPT={on:!!acP,me:acP?acP.moi:null,
   save:acSave,flush:acFlush,
   initial(){ // partie à charger au démarrage
-    if(!acP)return null;try{const l=JSON.parse(localStorage.getItem(acKey));const A=l&&l.dirty&&l.data&&AJUSTE.suite(acP.adj,l.rev,acP.rev);if(A){for(const o of A)AJUSTE.faire(l.data,o);l.rev=acP.rev}if(l&&l.dirty&&l.rev===acP.rev&&l.data){acDirty=true;acT=setTimeout(acPush,3000);return l.data}}catch(e){}return acP.data},
+    if(!acP)return null;try{const l=JSON.parse(localStorage.getItem(acKey));if(l&&l.refus)return acP.data;const A=l&&l.dirty&&l.data&&AJUSTE.suite(acP.adj,l.rev,acP.rev);if(A){for(const o of A)AJUSTE.faire(l.data,o);l.rev=acP.rev}if(l&&l.dirty&&l.rev===acP.rev&&l.data){acDirty=true;acT=setTimeout(acPush,3000);return l.data}}catch(e){}return acP.data},
   // appelé par le jeu à chaque prise réelle ; adm=1 si le mode admin a fourni le poisson
   prise(f,adm){if(!acP||acStop||!f||f.ill)return;acQAdd({sp:f.sp,w:f.w,cm:f.cm,place:f.o||S.place,t:Date.now(),...(adm?{adm:1}:{})})},
   view(){
@@ -74,8 +128,11 @@ const CPT={on:!!acP,me:acP?acP.moi:null,
     const m=acP.moi,i=acInfo||{};
     return `${acMsg?`<p role="status" class="acm">${acE(acMsg)}</p>`:''}<div class="tot"><span><b style="font:800 30px/1 var(--head);display:block">${acE(m.nom)}</b>${acROLE[m.role]}</span>${acBtn('out','','Se déconnecter')}</div>
     <h3 class="sec">Mes trophées</h3>${acTro(i.trophees||[])}
+    ${acLocalSection()}
+    ${acQueueSection()}
     ${m.role!=='joueur'?CPT.adminView():''}
     <h3 class="sec">Changer mon mot de passe</h3><div class="acf">${acIn('acp1','Mot de passe actuel','type="password" autocomplete="current-password" maxlength="128"')}${acIn('acp2','Nouveau mot de passe, 8 caractères ou plus','type="password" autocomplete="new-password" maxlength="128"')}</div>${acBtn('pw','','Changer le mot de passe')}
+    <h3 class="sec">Codes de récupération</h3><p>Génère huit codes à usage unique pour récupérer ton compte sans mot de passe (page Connexion, « Mot de passe oublié ? »). Les anciens codes sont remplacés ; garde-les hors de ce navigateur.</p><div class="acf">${acIn('acp3','Mot de passe actuel','type="password" autocomplete="current-password" maxlength="128"')}</div>${acBtn('codes','','Générer des codes de récupération')}
     <h3 class="sec">Appareils connectés</h3><ul class="acl">${(i.sessions||[]).map(s=>`<li><span>${acE(/Firefox/.test(s.appareil)?'Firefox':/Edg/.test(s.appareil)?'Edge':/Chrome/.test(s.appareil)?'Chrome':/Safari/.test(s.appareil)?'Safari':'Navigateur')}${/Mobile/.test(s.appareil)?', mobile':''}${s.ici?' (ici)':''}</span><span>Vu ${acE(acDate(s.vu))}</span></li>`).join('')||'<li>Chargement…</li>'}</ul>${acSure('outall','','Se déconnecter partout','Confirmer : partout')}`},
   adminView(){
     const m=acP&&acP.moi;if(!m||m.role==='joueur')return '';const ad=m.role==='admin';
@@ -109,6 +166,13 @@ const CPT={on:!!acP,me:acP?acP.moi:null,
     if(!acP)return;const v=k=>$(k)?$(k).value:'',say=t=>{acMsg=t;acDraw()};if(acAsk&&acAsk!==sub+id)acAsk='';
     try{
       if(sub==='bt'){acBt=id;acMsg='';acDraw()}
+      else if(sub==='qretry'){acQW=0;acQSend();say('Envoi des prises en attente…')}
+      else if(sub==='qdel'){if(!acAsk2(sub+id)){acDraw();return}acQSet(acQGet().filter(a=>a.uid!==id));say('Prise retirée de la file.');acDraw()}
+      else if(sub==='qclear'){if(!acAsk2(sub+id)){acDraw();return}acQSet([]);say('File de prises vidée.');acDraw()}
+      else if(sub==='imp'){acMsg='Import en cours…';acDraw();await acImportLocal(null)}
+      else if(sub==='impcode'){const old=acOldLocal();if(!old)return;const t=btoa(JSON.stringify({...old,opt:{...old.opt,adm:0}}));try{await navigator.clipboard.writeText(t);say('Code de la partie locale copié.')}catch(e){const d=acDlg('Code de la partie locale','Copie ce code pour retrouver la partie locale.',[['Fermer',x=>x.remove(),1]],`<textarea readonly style="width:100%;min-height:120px">${acE(t)}</textarea>`);const ta=d.querySelector('textarea');if(ta){ta.focus();ta.select()}}}
+      else if(sub==='impdel'){if(!acAsk2(sub+id)){acDraw();return}try{localStorage.removeItem(SAVE)}catch(e){}say('Partie locale supprimée.');acDraw()}
+      else if(sub==='codes'){const r=await acApi('codes-recuperation',{mdp:v('acp3')});acDlg('Codes de récupération',"Note ces huit codes hors de ce navigateur. Chacun ne fonctionne qu'une seule fois.",[['Fermer',d=>d.remove(),1]],`<pre style="white-space:pre-wrap;user-select:all;font:700 18px/1.5 monospace;background:#eef5f4;padding:12px;border-radius:8px">${acE(r.codes.join('\n'))}</pre>`);const ep=$('acp3');if(ep)ep.value='';}
       else if(sub==='claim'){await acFlush();const r=await acApi('prix',{id,rev:acRev});acRev=r.rev;S.money=r.money;acPrix=acPrix.filter(p=>p.id!==id);acBAt=0;acLocal();hud();sfx('cash');$('pcash').textContent=fmt(S.money);say(r.argent?`${fmt(r.argent)} ajoutés à ton argent.`:'Ce prix était déjà dans ton argent.')}
       else if(sub==='out'||sub==='outall'){if(sub==='outall'&&!acAsk2(sub+id)){acDraw();return}try{await acFlush()}catch(e){}acStop=true;await acApi(sub==='out'?'deconnexion':'deconnexion-partout',{});location.replace('/connexion')}
       else if(sub==='pw'){await acApi('mot-de-passe',{actuel:v('acp1'),nouveau:v('acp2')});acInfo=null;say('Mot de passe changé. Les autres appareils sont déconnectés.')}
@@ -126,15 +190,22 @@ if(acP){
   ntCfg.n=acP.moi.nom;self.PECHE_FIN=acEnd;self.PECHE_AJUST=()=>{if(!acStop){acDirty=true;acPush()}}; // l'envoi revient avec les ajustements à appliquer
   self.PECHE_RELOAD=()=>{if(acReload)return;acReload=true;toast('Mise à jour : la page se recharge…',1400);const go=()=>location.reload(),hard=setTimeout(go,1200);Promise.resolve().then(()=>acDirty?acFlush():null).then(()=>{clearTimeout(hard);go()},()=>{clearTimeout(hard);go()})}; // un admin force le rechargement de la page
   TITLES.compte='Mon compte';TNAME.compte='Compte';
-  addEventListener('pagehide',()=>{if(acStop||!acDirty)return;acLocal();const b=`{"rev":${acRev},"data":${acJson()}}`;if(b.length<60000)try{fetch('/api/sauvegarde',{method:'PUT',headers:{'content-type':'application/json'},body:b,keepalive:true})}catch(e){}});
+  addEventListener('pagehide',()=>{
+    if(acStop||!acDirty)return;
+    acLocal();
+    const b=`{"rev":${acRev},"data":${acJson()}}`;
+    let n=0;try{n=new TextEncoder().encode(b).length}catch(e){n=b.length}
+    if(n<=262144)try{fetch('/api/sauvegarde',{method:'PUT',headers:{'content-type':'application/json'},body:b,keepalive:n<=60000})}catch(e){}
+  });
   document.addEventListener('visibilitychange',()=>{if(document.hidden)acPush()});
   acQT=setTimeout(acQSend,4000);addEventListener('online',()=>{acQW=0;acQSend()});
   setInterval(()=>{if(panelOpen&&tab==='rang'&&!document.hidden&&Date.now()-acBAt>20000)acDraw()},5000); // le classement reste à jour quand il est ouvert
   document.addEventListener('change',async e=>{const id=e.target.dataset&&e.target.dataset.role;if(!id)return;const r=e.target.value;try{await acApi('admin/role',{id,role:r});acMsg='Rôle changé. La personne doit se reconnecter.';if(id===acJ.moi)location.reload()}catch(x){acMsg=x.message}CPT.reload()});
   // première connexion : une partie jouée sans compte dans ce navigateur peut être importée une fois
-  setTimeout(()=>{let old=null;try{old=JSON.parse(localStorage.getItem(SAVE))}catch(e){}
-    if(acP.rev===0&&!acP.data&&old&&(old=clean(old))&&(old.xp>0||old.lv>1||Object.keys(old.log).length)){const done=d=>{try{localStorage.setItem(SAVE+'-importee',localStorage.getItem(SAVE));localStorage.removeItem(SAVE)}catch(e){}d.remove()};
-      acDlg('Reprendre ta partie de ce navigateur ?',`On a trouvé une partie de niveau ${old.lv} avec ${fmt(old.money)}. Tu peux l'importer dans ton compte une seule fois.`,[['Importer ma partie',async d=>{const o=S;S=old;acDirty=true;await acPush();if(acDirty||acStop){S=o;return}done(d);acLocal();location.reload()},1],['Garder une partie neuve',d=>{done(d);acSave()}]])}
+  setTimeout(()=>{let old=null;try{old=acOldLocal()}catch(e){}
+    if(acP.rev===0&&!acP.data&&old){
+      acDlg('Reprendre ta partie de ce navigateur ?',`On a trouvé une partie de niveau ${old.lv} avec ${fmt(old.money)}. Tu peux l'importer dans ton compte une seule fois, ou la garder sans rien supprimer.`,[['Importer ma partie',async d=>{await acImportLocal(d)},1],['Pas maintenant',d=>d.remove()]]);
+    }
     else if(acPrix.length)acDlg('Tu as gagné au concours !',acPrix.map(p=>`${p.rang===1?'1re':p.rang+'e'} place avec ${F[p.sp]?F[p.sp].n:'ton poisson'} de ${kg(p.w)} : ${fmt(p.argent)}.`).join(' ')+' Réclame ton prix dans le Classement.',[['Parfait',d=>d.remove(),1]]);
   },900);
 }

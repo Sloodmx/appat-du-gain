@@ -57,13 +57,26 @@ function weQuit(){if(!WE.j)return;const b=FS.st==='fight'||FS.st==='catch'?"Fini
 const weBase=()=>80+4*GPV(S.lv);
 function weGain(){const e=WE.ev,T=WET[e.ty],p=Math.min(1,WE.k/(WE.ref||T.ref||1)),g=Math.min(1,WE.tot/WE.but),o=Math.min(5,Math.max(0,WE.seenN||0)),m=(.45+.55*g)*(WE.won?1.25:1)*(1+.1*o),f=['frenesie','aurore'].includes(e.ty)?.6:1;
   return{p,g,o,c:Math.round(weBase()*p*m*f/5)*5,x:Math.round((30+5*(20+6*S.lv**1.05))*p*m)}}
-function weSettle(){const e=WE.ev;if(!e||WE.done===e.s)return;WE.done=e.s;const s=weS();weTally();const R=weRank(),me=R.findIndex(q=>q.me)+1,b=WE.bil={ty:e.ty,won:WE.won,tot:WE.tot,but:WE.but,R:R.slice(0,8),me,n:R.length,c:0,x:0,m:''};
+function weSettle(){
+  const e=WE.ev;if(!e||WE.done===e.s)return;WE.done=e.s;const s=weS();weTally();
+  const R=weRank(),me=R.findIndex(q=>q.me)+1,b=WE.bil={ty:e.ty,won:WE.won,tot:WE.tot,but:WE.but,R:R.slice(0,8),me,n:R.length,c:0,x:0,m:''};
   if(!(WE.k>0)){b.m="Tu n'as pas participé cette fois.";return}
   let l=0;if(!self.PECHE_SRV)try{l=+localStorage.getItem('appat-evt')||0;if(l>weNow()+900)l=0}catch(x){}
   if(e.s<s.d+300||e.s<l+300&&l>0){b.m='Récompense déjà reçue pour ce moment.';return}
-  const G1=weGain();s.d=e.s;s.c=null;s.n++;if(WE.won)s.w++;try{localStorage.setItem('appat-evt',e.s)}catch(x){}
-  b.c=G1.c;b.x=G1.x;S.money+=G1.c;addXp(G1.x);sfx('cash');EV('evenement',{ty:e.ty,won:!!WE.won,rang:me,n:R.length});
-  if(R.length>1&&me===1)annonce(`a terminé premier : ${WET[e.ty].n}`);save();hud()}
+  const G1=weGain();
+  const pay=()=>{
+    s.d=e.s;s.c=null;s.n++;if(WE.won)s.w++;try{localStorage.setItem('appat-evt',e.s)}catch(x){}
+    b.c=G1.c;b.x=G1.x;S.money+=G1.c;addXp(G1.x);sfx('cash');EV('evenement',{ty:e.ty,won:!!WE.won,rang:me,n:R.length});
+    if(R.length>1&&me===1)annonce(`a terminé premier : ${WET[e.ty].n}`);save();hud();if(WE.bil===b)weUI();
+  };
+  if(self.PECHE_SRV){
+    b.m='Récompense en attente de confirmation…';if(WE.bil===b)weUI();
+    acReward('evenement',String(e.s),G1.c,G1.x).then(ok=>{
+      if(ok){b.m='';pay()}
+      else{b.m='Récompense déjà réclamée ou refusée par le serveur.';if(WE.bil===b)weUI()}
+    });
+  }else pay();
+}
 
 /* ---------- contributions ---------- */
 const weT=()=>WE.ev?weNow()-WE.ev.s:0;

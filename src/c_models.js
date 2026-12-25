@@ -608,7 +608,17 @@ sonar1(g){MDX.son(g,.34,.26,0)},sonar2(g){MDX.son(g,.62,.38,1);mdAdd(g,mdBox(.07
   boite2(g){mdTackleShape(g,'#2f5f4a','#d9b13c',.7,.26,.44)},
   boite3(g){mdTackleShape(g,'#2f3a44','#d3222f',.78,.3,.5)},
   boite4(g){mdTackleShape(g,'#3a3040','#e8dcc0',.86,.34,.56)},
-  boite5(g){mdTackleShape(g,'#1d2630','#ffd23f',.94,.38,.62)}
+  boite5(g){mdTackleShape(g,'#1d2630','#ffd23f',.94,.38,.62)},
+  bas_fluo4(g){mdLeaderShape(g,'#dce8df',0)},
+  bas_fluo12(g){mdLeaderShape(g,'#dce8df',0)},
+  bas_fluo35(g){mdLeaderShape(g,'#dce8df',0)},
+  bas_acier15(g){mdLeaderShape(g,'#8f989c',1)},
+  bas_titane45(g){mdLeaderShape(g,'#b9bec4',1)},
+  h_s20(g){mdHook(g,0,0,0,1.1,false)},
+  h_s14(g){mdHook(g,0,0,0,1.45,false)},
+  h_s8(g){mdHook(g,0,0,0,1.8,false)},
+  h_s2(g){mdHook(g,0,0,0,2.25,false)},
+  h_cercle(g){mdHook(g,0,0,0,2,false)}
 };
 function mdSacShape(g,c,a,w=.62,h=.46,d=.3){
   const b=mdMat(c,35),k=mdMat('#2b2622',20),ac=mdMat(a,70);
@@ -628,6 +638,11 @@ function mdTackleShape(g,c,a,w=.7,h=.22,d=.42){
   for(let i=0;i<4;i++)mdAdd(g,mdSph(.032,8,6),mdMat(['#d3222f','#ffd23f','#46b8d8','#6fae3e'][i],70),-w*.3+i*w*.2,h*1.11,(i%2?-.07:.07));
   mdAdd(g,mdBox(w*.18,.05,d*.04,.01),k,0,h*.93,d*.5);
   for(const s of[1,-1])mdAdd(g,mdBox(.035,.08,.025,.008),k,s*w*.42,h*.95,d*.48);
+}
+function mdLeaderShape(g,c,steel=0){
+  const m=mdMat(c,60),b=mdMat(steel?'#8f989c':'#dce8df',80);
+  for(let i=0;i<4;i++)mdAdd(g,new THREE.TorusGeometry(.24-i*.035,.008,5,26),m,0,.04+i*.018,0,1.57);
+  mdTube(g,[[.15,.1,0],[.34,.2,0],[.42,.36,0],[.27,.48,0],[.05,.4,0]],.009,b,22);
 }
 function mdKeepShape(g,c,R=.32,d=.55){
   const m=mdMat(c,25),b=mdMat('#9aa4a8',100),k=MDBK();

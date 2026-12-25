@@ -211,6 +211,8 @@ function saveOk(s) {
   if (s.plomb != null && (typeof s.plomb !== 'string' || !OBJ_IDS.has(s.plomb))) return false;
   if (s.sac != null && (typeof s.sac !== 'string' || !OBJ_IDS.has(s.sac))) return false;
   if (s.boite != null && (typeof s.boite !== 'string' || !OBJ_IDS.has(s.boite))) return false;
+  if (s.leader != null && (typeof s.leader !== 'string' || !OBJ_IDS.has(s.leader))) return false;
+  if (s.hamecon != null && (typeof s.hamecon !== 'string' || !OBJ_IDS.has(s.hamecon))) return false;
   if (s.carry !== undefined && (!Array.isArray(s.carry) || s.carry.length > LURE_IDS.size || new Set(s.carry).size !== s.carry.length || !s.carry.every(id => typeof id === 'string' && id !== 'ver' && LURE_IDS.has(id)))) return false;
   if (s.cooler.length > 2000) return false;
   for (const f of s.cooler) if (!fishOk(f, true)) return false;

@@ -24,6 +24,8 @@ test('serveur : sauvegardes, économie, prises, auth, casino, récompenses, audi
     ['sac inconnu', freshSave({ sac: 'bidon' })],
     ['boîte inconnue', freshSave({ boite: 'bidon' })],
     ['leurres en boîte invalides', freshSave({ carry: ['bidon'] })],
+    ['bas de ligne inconnu', freshSave({ leader: 'bidon' })],
+    ['hameçon inconnu', freshSave({ hamecon: 'bidon' })],
     ['sous-état invalide', freshSave({ qt: { v: 2 } })],
   ]) {
     const x = await p1.put('/api/sauvegarde', { rev: 1, data });

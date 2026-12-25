@@ -31,6 +31,8 @@ function refreshGear(){
   if(lureId!==S.lure){lureId=S.lure;if(lureM)W.scene.remove(lureM);lureM=lureMesh(S.lure);W.scene.add(lureM)}
 }
 const maxLoad=()=>{const g=gear();return Math.min(g.rod.kg,g.line.kg)*(S.own.gants?1.12:1)*(1+modStat('force'))}, dragKg=()=>gear().reel.kg*FS.drag;
+function lestRun(run,p){return Math.max(.2,(+run||0)+(p&&p.lest?+p.lest.run||0:0))}
+function lestSink(base,p){return (+base||1)*(1+(p&&p.lest?+p.lest.sink||0:0))}
 function brake(delta){
   const cur=clamp(S.opt.frein??.78,.35,1),nxt=clamp(Math.round((cur+delta*.05)*100)/100,.35,1);
   if(nxt===cur){toast(delta>0?'Frein déjà serré au maximum':'Frein déjà relâché au minimum',1100);return}
@@ -167,11 +169,11 @@ function waterTick(dt){/*GL:eau*/if(FS.hole){glWater(dt);return}
   const inst=Math.hypot(FS.x-ox,FS.z-oz)/dt;FS.sp=lerp(FS.sp,inst,Math.min(1,dt*6));
   const mv=FS.sp>.25;if(mv!==FS.wasMoving){FS.wasMoving=mv;FS.flip=0}FS.flip+=dt;
   if(mv&&Math.random()<dt*3&&FS.y>-.4)ring(FS.x,FS.z,.35);
-  const wd=-height(FS.x,FS.z);
+  const wd=-height(FS.x,FS.z),lp=activePlomb(),lw=lp&&(l.m==='leurre'||l.m==='fond')?lp:null;
   if(l.m==='flotteur'&&!FS.man)autoDepth(dt);
   let ty;if(l.m==='flotteur')ty=-Math.min(FS.leader,wd-.12);else if(l.m==='fond')ty=-(wd-.06);else if(l.m==='surface')ty=0;
-  else ty=mv?-Math.min(l.run,Math.max(.2,wd-.06)):-(wd-.1);
-  const vs=(l.m==='flotteur'?1.6:l.m==='fond'?2.4:mv?1.3:(l.sink||1))*/*GL:coule*/(wd>90?4+Math.max(0,-FS.y-10)*.06:1);FS.y+=clamp(ty-FS.y,-vs*dt,vs*dt);
+  else ty=mv?-Math.min(lw?lestRun(l.run,lw):l.run,Math.max(.2,wd-.06)):-(wd-.1);
+  const vs=(l.m==='flotteur'?1.6:l.m==='fond'?2.4:mv?1.3:(l.sink||1))*(lw?lestSink(1,lw):1)*/*GL:coule*/(wd>90?4+Math.max(0,-FS.y-10)*.06:1);FS.y+=clamp(ty-FS.y,-vs*dt,vs*dt);
   const li=lureInfo();scrapeTick(li);
   if(FS.out<2.3||wd<.1){recall();return}
   // phases de la touche
@@ -554,6 +556,8 @@ function profileTick(){
   pfSet('pft',fight?'Poisson':'Leurre');
   pfSet('pfst',fight?(p.gap<=.14?'Au fond':p.depth<=.15?'En surface':'À '+f1(p.gap)+' m du fond'):p.scrape?'Gratte le fond':p.state==='bottom'?'Au fond':p.state==='surface'?'En surface':p.state==='near'?'Près du fond':'En pleine eau');
   pfSet('pfdep',f1(p.depth)+' m');pfSet('pfbottom',f1(p.wd)+' m');pfSet('pfgap',f1(p.gap)+' m');
+  const wt=activePlomb(),row=$('pfplrow'),m=gear().lure.m;
+  if(row){row.classList.toggle('hide',!wt);if(wt){const act=wt.lest&&(m==='leurre'||m==='fond');pfSet('pfpl',act?wt.short:wt.short+' · inactif');row.title=act?wt.n+' : '+wt.st.join(', '):'Ce leurre ne coule pas : le plomb est sans effet.'}}
 }
 const near=()=>{if(IN.on||S.boat||S.riding||G.ride)return null;const n=p=>p&&Math.hypot(p.x-pl.x,p.z-pl.z)<5.2;return n(W.shopPos)?'shop':(W.markets||[]).some(n)?'market':W.casinoF&&(n(W.casinoPos)||Math.hypot(W.casinoF.x+1.8*W.casinoF.q-pl.x,W.casinoF.z+1.8*W.casinoF.c-pl.z)<3)?'casino':null};
 

@@ -122,3 +122,57 @@ test('plombs achetables : profondeur et vitesse de descente', () => {
   assert.match(src, /lestSink\(1,lw\)/);
   assert.match(srv, /s\.plomb != null/);
 });
+
+test('sacs de canne, épuisettes et nasses', () => {
+  const html = fs.readFileSync(path.resolve(__dirname, '../src/index.head.html'), 'utf8');
+  const ui = fs.readFileSync(path.resolve(__dirname, '../src/d_ui.js'), 'utf8');
+  const gl = fs.readFileSync(path.resolve(__dirname, '../src/r_glace.js'), 'utf8');
+  const ks = fs.readFileSync(path.resolve(__dirname, '../src/k_stands.js'), 'utf8');
+  const bt = fs.readFileSync(path.resolve(__dirname, '../src/t_bateau.js'), 'utf8');
+  const md = fs.readFileSync(path.resolve(__dirname, '../src/c_models.js'), 'utf8');
+  const srv = fs.readFileSync(path.resolve(__dirname, '../server/server.js'), 'utf8');
+
+  // 5 sacs de canne, 4 épuisettes dont l'ancienne, 3 nasses
+  assert.equal((html.match(/g:"sac"/g) || []).length, 5);
+  assert.equal((html.match(/g:"net"/g) || []).length, 7);
+  assert.match(html, /id:"sac1",n:"Sac à cannes de toile".*rodCap:3/);
+  assert.match(html, /id:"sac5",n:"Étui de tournoi".*rodCap:10/);
+  assert.match(html, /id:"filet",n:"Épuisette".*net:\{reach:6\.2,ease:\.42\}/);
+  assert.match(html, /id:"filet4",n:"Filet de débarquement".*net:\{reach:11,ease:\.8\}/);
+  assert.match(html, /id:"nasse3",n:"Nasse professionnelle".*keep:280/);
+
+  // état, sauvegarde et helpers
+  assert.match(ui, /sacOf=id=>/);
+  assert.match(ui, /const rodCap=\(\)=>/);
+  assert.match(ui, /const rodsOut=\(\)=>1\+ST\.list\.length/);
+  assert.match(ui, /const bestNet=\(\)=>/);
+  assert.match(ui, /const netStat=\(\)=>/);
+  assert.match(ui, /s\.sac=sg\.id/);
+  assert.match(ui, /sac:null/);
+  assert.match(ui, /eqsac\(id\)/);
+  assert.match(ui, /\['sac','Sacs de canne'\]/);
+  assert.match(ui, /\['net','Filets et nasses'\]/);
+  assert.match(ui, /EXTRAS\.reduce\(\(a,e\)=>a\+\(S\.own\[e\.id\]&&e\.keep\|\|0\),0\)/);
+
+  // capacité des cannes : supports et bateau
+  assert.match(ks, /rodsOut\(\)>=rodCap\(\)/);
+  assert.match(bt, /rodsOut\(\)>=rodCap\(\)/);
+  assert.match(ks, /S\.rod,S\.reel,S\.line,S\.plomb/);
+  assert.match(ks, /line:S\.line,plomb:S\.plomb/);
+  assert.match(bt, /line:S\.line,plomb:S\.plomb/);
+  // le lest est aussi pris en compte à la traîne
+  assert.match(bt, /lestRun\(l\.run/);
+  assert.match(bt, /lestSink\(1,lw\)/);
+
+  // épuisettes utilisées au combat et sous la glace
+  assert.match(src, /const ns=netStat\(\),gaf=S\.own\.gaffe/);
+  assert.match(src, /k\.st<\(gaf\?\.5:ns\.ease\)/);
+  assert.match(gl, /k\.st<netStat\(\)\.ease\*\.9/);
+
+  // modèles de vignettes et validation serveur
+  assert.match(md, /mdSacShape/);
+  assert.match(md, /mdKeepShape/);
+  assert.match(md, /sac5\(g\)/);
+  assert.match(md, /nasse3\(g\)/);
+  assert.match(srv, /s\.sac != null/);
+});

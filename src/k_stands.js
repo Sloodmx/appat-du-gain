@@ -2,7 +2,7 @@
    Lance, puis O : la canne reste sur un support et pêche toute seule. Le grelot sonne quand un poisson est ferré. */
 const ST={list:[],bellT:0};
 const stMax=()=>['porte1','porte2','porte3','porte4'].filter(k=>S.own[k]).length;
-const stAt=(o,fn)=>{const a=[FS.x,FS.y,FS.z,S.lure];FS.x=o.lx;FS.y=o.ly;FS.z=o.lz;S.lure=o.lure;try{return fn()}finally{[FS.x,FS.y,FS.z,S.lure]=a}};
+const stAt=(o,fn)=>{const a=[FS.x,FS.y,FS.z,S.lure,S.rod,S.reel,S.line,S.plomb];FS.x=o.lx;FS.y=o.ly;FS.z=o.lz;S.lure=o.lure;S.rod=o.rod;if(o.reel)S.reel=o.reel;if(o.line)S.line=o.line;if(o.plomb!==undefined)S.plomb=o.plomb;try{return fn()}finally{[FS.x,FS.y,FS.z,S.lure,S.rod,S.reel,S.line,S.plomb]=a}};
 function stModel(rod,line){
   const g=new THREE.Group(),m=rodMats(rod),metal=new THREE.MeshStandardMaterial({color:'#8f989c',metalness:.6,roughness:.4});
   const cyl=(a,b,h,mat,p)=>{const q=new THREE.Mesh(new THREE.CylinderGeometry(a,b,h,10),mat);q.castShadow=true;p.add(q);return q};
@@ -24,11 +24,12 @@ function stPlace(rid){
   if(IN.on)return;if(FS.st!=='water'){toast("Lance d'abord ta ligne, puis "+kl('KeyO')+" pour poser la canne.",2200);return}
   /*GL:trou*/if(FS.hole){toast('Dans un trou, installe plutôt une brimbale.',2200);return}
   if(S.boat||G.ride){toast('Le support se plante sur le quai ou la rive.',1800);return}
+  if(rodsOut()>=rodCap()){const b=activeSac();toast(`Ton ${b?b.n:'sac de base'} transporte ${rodCap()} cannes en pêche, celle en main comprise. Achète un plus grand sac dans Équipement.`,3400);return}
   const n=ST.list.filter(o=>o.place===S.place).length;if(ST.list.filter(o=>o.b===undefined).length>=stMax()){toast(`Tes ${stMax()} supports sont déjà en place.`,1800);return}
   const l=gear().lure;if(l.q&&S.qty[l.id]<1)return;
   const left=RODS.filter(r=>rodFree(r.id)-(r.id===rid?1:0)>0);if(!left.length){toast("Il te faut une canne de plus pour garder celle-ci sur le support. Achètes-en une chez Josée.",3000);return}
   const a=Math.atan2(-(FS.x-pl.x),-(FS.z-pl.z));let x=pl.x-Math.sin(a)*.75+Math.cos(a)*.35,z=pl.z-Math.cos(a)*.75-Math.sin(a)*.35;if(walkHeight(x,z)===null){x=pl.x;z=pl.z}
-  const o={place:S.place,x,z,y:walkHeight(x,z)??pl.y-1.68,h:a,reel:S.reel,lx:FS.x,ly:FS.y,lz:FS.z,lure:S.lure,rod:rid,g:wmMien(stModel(rid),rid),fish:null,ft:0,n:n+1};
+  const o={place:S.place,x,z,y:walkHeight(x,z)??pl.y-1.68,h:a,reel:S.reel,line:S.line,plomb:S.plomb,lx:FS.x,ly:FS.y,lz:FS.z,lure:S.lure,rod:rid,g:wmMien(stModel(rid),rid),fish:null,ft:0,n:n+1};
   o.g.position.set(o.x,o.y,o.z);o.g.rotation.y=a;W.scene.add(o.g);
   o.fl=floatMesh();o.fl.scale.setScalar(2.2);W.scene.add(o.fl);
   o.ln=new THREE.Line(new THREE.BufferGeometry().setAttribute('position',new THREE.BufferAttribute(new Float32Array(16*3),3)),fline.material);o.ln.frustumCulled=false;W.scene.add(o.ln);
@@ -39,7 +40,7 @@ function stClear(){for(const o of[...ST.list])stRemove(o)}
 const stNear=()=>S.boat&&FS.st==='idle'&&!panelOpen?ST.list.filter(o=>o.b!==undefined).sort((a,b)=>(b.fish?1:0)-(a.fish?1:0)||b.b-a.b)[0]||null:S.boat||S.riding||G.ride||FS.st!=='idle'?null:ST.list.filter(o=>Math.hypot(o.x-pl.x,o.z-pl.z)<(o.b!==undefined?bkReach(bt.id):3.2)).sort((a,b)=>(b.fish?1:0)-(a.fish?1:0)||Math.hypot(a.x-pl.x,a.z-pl.z)-Math.hypot(b.x-pl.x,b.z-pl.z))[0]||null;
 function stTake(){
   const o=stNear();if(!o)return false;const f=o.fish;
-  if(S.qty[o.lure])S.lure=o.lure;S.rod=o.rod;stRemove(o);refreshGear();hotbar();
+  if(S.qty[o.lure])S.lure=o.lure;S.rod=o.rod;if(o.reel)S.reel=o.reel;if(o.line)S.line=o.line;if(o.plomb!==undefined)S.plomb=o.plomb;stRemove(o);refreshGear();hotbar();
   if(f){if(TOOL.cur)TOOL.set(null);FS.x=o.lx;FS.y=-.3;FS.z=o.lz;FS.out=Math.hypot(o.lx-pl.x,o.lz-pl.z);pl.yaw=o.b!==undefined?Math.atan2(pl.x-o.lx,pl.z-o.lz):o.h;pl.pitch=-.1;FS.st='water';FS.ph='bite';FS.bite=f;FS.noBait=true;strike();toast("Il est au bout. Ramène-le !",1600)}
   else toast('Canne reprise',1100);
   return true;

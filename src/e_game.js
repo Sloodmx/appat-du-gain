@@ -166,9 +166,27 @@ function showFish(b,t){if(!fishM){fishM=fishShadowMesh();fishM.traverse(o=>o.lay
 function bite(){FS.ph='bite';FS.pt=(gear().lure.m==='leurre'||gear().lure.m==='surface'?1.35:1.8)*dif().win;FS.pm=FS.pt;splash(FS.x,FS.z,gear().lure.m==='surface'?1:.35);sfx('bite');try{navigator.vibrate&&navigator.vibrate(80)}catch(e){}}
 function useBait(){const l=gear().lure;if(l.q&&S.qty[l.id]>0){S.qty[l.id]--;hotbar();save()}}
 function loseFish(m){FS.ph=null;FS.bite=null;if(fishM){disposeFish(fishM);fishM=null}toast(m,2200);if(!S.qty[S.lure])recall(m+' Plus de '+gear().lure.n.toLowerCase()+'.')}
+// à ferrage, le poisson file au large : plus il est gros, plus il s'éloigne du bord
+function hookDist(k){return clamp(8.5+Math.pow(Math.max(.05,k.w),.34)*2.3+(k.cm||0)*.012,8.5,Math.min(44,gear().line.len*.7))}
+function hookEscape(k){
+  if(FS.hole)return;
+  const px=pl.x,pz=pl.z,ox=FS.x,oz=FS.z,dx=ox-px,dz=oz-pz,d0=Math.max(.01,Math.hypot(dx,dz)),target=hookDist(k),a0=Math.atan2(dz,dx);
+  if(d0<target){
+    let ok=false,bx=ox,bz=oz,bd=d0;
+    /* cherche la direction d'eau libre la plus proche de la trajectoire du lancer */
+    for(let r=target;r>=Math.min(target,d0+2);r-=1){
+      for(let i=0;i<18&&!ok;i++)for(const sg of(i?[-1,1]:[0])){
+        const a=a0+sg*i*.18,x=px+Math.cos(a)*r,z=pz+Math.sin(a)*r;
+        if(height(x,z)<-.5){bx=x;bz=z;bd=r;ok=true;break}
+      }
+      if(ok)break
+    }
+    if(ok){FS.x=bx;FS.z=bz;FS.out=Math.max(FS.out,bd);FS.y=Math.min(FS.y,-.25);ring(ox,oz,.7);splash(bx,bz,Math.min(2.2,.8+k.w*.02));k.mode='run';k.mt=rnd(1.5,2.6);if(k.w>8)toast('Il file au large !',1300),sfx('splash')}
+  }
+}
 function strike(){
   if(FS.st!=='water')return;FS.swing=.35;
-  if(FS.ph==='bite'){if(FS.noBait)FS.noBait=false;else useBait();sfx('hook');const b=FS.bite;FS.st='fight';FS.ph=null;FS.fish={...b,f:F[b.sp],st:1,mode:'run',mt:rnd(1.2,2.4),lat:Math.random()<.5?1:-1,hx:0,hz:0,jy:0,vy:0,t:0};FS.slack=0;FS.strain=0;FS.tear=0;FS.runT=0;FS.y=-.3;act=false;$('fname').textContent='Ça tire !';FS.okT=clock+.9}
+  if(FS.ph==='bite'){if(FS.noBait)FS.noBait=false;else useBait();sfx('hook');const b=FS.bite;FS.st='fight';FS.ph=null;FS.fish={...b,f:F[b.sp],st:1,mode:'run',mt:rnd(1.2,2.4),lat:Math.random()<.5?1:-1,hx:0,hz:0,jy:0,vy:0,t:0};FS.slack=0;FS.strain=0;FS.tear=0;FS.runT=0;FS.y=-.3;act=false;$('fname').textContent='Ça tire !';FS.okT=clock+.9;hookEscape(FS.fish)}
   else if(FS.ph==='app'){toast("Pas encore, il n'a rien touché.",1200)}
   else if(FS.ph){FS.ph='app';FS.pt=rnd(1.6,3);toast('Trop tôt ! Il a reculé, il va revenir.',1700)}
   else{FS.out-=.6}

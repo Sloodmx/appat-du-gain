@@ -44,3 +44,52 @@ test('nouvelles sensations de pêche : frein, twitch, plein fer, pression locale
   assert.match(au, /hookStrong\(\)/);
   assert.match(au, /function auTensionCue/);
 });
+
+test('sonde du leurre : profondeur, distance au fond et frottement', () => {
+  const m = /function lureDepth\([^)]*\)\{[^\n]+\}/.exec(src);
+  assert.ok(m, 'lureDepth doit exister dans e_game.js');
+  const box = { Math };
+  vm.createContext(box);
+  vm.runInContext(m[0], box);
+  const ld = box.lureDepth;
+  const mid = ld(8, -4, 'leurre', 'water', 0.5, false);
+  assert.equal(mid.depth, 4);
+  assert.equal(mid.gap, 4);
+  assert.equal(mid.state, 'mid');
+  assert.equal(mid.scrape, false);
+
+  const rest = ld(8, -7.94, 'fond', 'water', 0, false);
+  assert.ok(Math.abs(rest.gap - 0.06) < 1e-9);
+  assert.equal(rest.state, 'bottom');
+  assert.equal(rest.scrape, false);
+
+  const scrape = ld(8, -7.94, 'fond', 'water', 0.5, true);
+  assert.equal(scrape.state, 'scrape');
+  assert.equal(scrape.scrape, true);
+
+  const surf = ld(8, 0, 'surface', 'water', 0.5, false);
+  assert.equal(surf.depth, 0);
+  assert.equal(surf.state, 'surface');
+
+  const fight = ld(8, -7.94, 'fond', 'fight', 0.5, true);
+  assert.equal(fight.state, 'fight');
+  assert.equal(fight.scrape, false);
+
+  assert.match(src, /function lureInfo\(\)/);
+  assert.match(src, /scrapeTick\(li\)/);
+  assert.match(src, /li\.scrape\?1\.1:1/);
+  assert.match(src, /Math\.min\(l\.run,Math\.max\(\.2,wd-\.06\)\)/);
+  const ui = fs.readFileSync(path.resolve(__dirname, '../src/d_ui.js'), 'utf8');
+  const html = fs.readFileSync(path.resolve(__dirname, '../src/index.head.html'), 'utf8');
+  const au = fs.readFileSync(path.resolve(__dirname, '../src/i_audio.js'), 'utf8');
+  const gl = fs.readFileSync(path.resolve(__dirname, '../src/r_glace.js'), 'utf8');
+  assert.match(ui, /sonde:1/);
+  assert.match(ui, /Profil du leurre à l’écran/);
+  assert.match(html, /id="profil"/);
+  assert.match(html, /id="profc"/);
+  assert.match(html, /id="pfbottom"/);
+  assert.match(html, /#profil\{/);
+  assert.match(au, /rub\(\)/);
+  assert.match(gl, /scrapeTick\(li\)/);
+  assert.match(src, /profileTick\(\)/);
+});

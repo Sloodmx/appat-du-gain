@@ -35,6 +35,7 @@ const SFX={
   hookStrong(){if(!AC)return;auHiss(.18,600,3800,{q:2.4,v:.5,a:.002});auTone(165,58,.2,{type:'triangle',v:.46});auTone(340,300,.3,{type:'triangle',v:.13,at:.05});auTone(1480,1180,.14,{v:.14,at:.035,a:.002,rev:.25});auTone(2260,2180,.1,{type:'triangle',v:.055,at:.045,a:.002,rev:.3});auClick(AC.currentTime+.02,1.32,.13)},
   twitch(){if(!AC)return;auClick(AC.currentTime,1.38,.24);auHiss(.11,4200,1400,{q:2.2,v:.22,a:.003});auTone(420,150,.09,{v:.15,at:.055});auHiss(.07,1200,520,{v:.1,at:.06,q:1.1})},
   brake(){if(!AC)return;const t=AC.currentTime;auClick(t,1.08,.26);auClick(t+.036,1.48,.16);auHiss(.035,1800,900,{q:3,v:.08,a:.001})},
+  rub(){if(!AC)return;auHiss(.18,560,230,{q:1.3,v:.1,a:.02});for(let i=0;i<3;i++)auClick(AC.currentTime+i*.045,auR(.58,.75),.065)},
   click(){auClick(AC.currentTime,auR(.94,1.06),.3)},
   drag(){const t=AC.currentTime;if(t>=auDragT)for(let i=0;i<4;i++)auClick(t+i*.017,1.55,.24);auDragT=t+.2;auDragN=Math.max(auDragN,t+.068)},
   snap(){auHiss(.05,6000,2500,{v:.6,q:.7,a:.001});auTone(1500,160,.22,{type:'sawtooth',v:.11,a:.001});auTone(95,60,.12,{v:.3});auHiss(.4,3000,900,{v:.1,at:.05,q:3})},

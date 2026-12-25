@@ -78,7 +78,7 @@ test('sonde du leurre : profondeur, distance au fond et frottement', () => {
   assert.match(src, /function lureInfo\(\)/);
   assert.match(src, /scrapeTick\(li\)/);
   assert.match(src, /li\.scrape\?1\.1:1/);
-  assert.match(src, /Math\.min\(l\.run,Math\.max\(\.2,wd-\.06\)\)/);
+  assert.match(src, /lw\?lestRun\(l\.run,lw\):l\.run/);
   const ui = fs.readFileSync(path.resolve(__dirname, '../src/d_ui.js'), 'utf8');
   const html = fs.readFileSync(path.resolve(__dirname, '../src/index.head.html'), 'utf8');
   const au = fs.readFileSync(path.resolve(__dirname, '../src/i_audio.js'), 'utf8');
@@ -92,4 +92,33 @@ test('sonde du leurre : profondeur, distance au fond et frottement', () => {
   assert.match(au, /rub\(\)/);
   assert.match(gl, /scrapeTick\(li\)/);
   assert.match(src, /profileTick\(\)/);
+});
+
+test('plombs achetables : profondeur et vitesse de descente', () => {
+  const html = fs.readFileSync(path.resolve(__dirname, '../src/index.head.html'), 'utf8');
+  const ui = fs.readFileSync(path.resolve(__dirname, '../src/d_ui.js'), 'utf8');
+  const gl = fs.readFileSync(path.resolve(__dirname, '../src/r_glace.js'), 'utf8');
+  const srv = fs.readFileSync(path.resolve(__dirname, '../server/server.js'), 'utf8');
+  assert.match(html, /id:"plomb1",n:"Plomb fendu 30 g".*lest:\{run:1\.5,sink:\.25\}/);
+  assert.match(html, /id:"plomb5",n:"Lest abyssal 250 g".*lest:\{run:30,sink:1\.4\}/);
+  assert.equal((html.match(/g:"lest"/g) || []).length, 5);
+  const run = /function lestRun\([^)]*\)\{[^\n]+\}/.exec(src);
+  const sink = /function lestSink\([^)]*\)\{[^\n]+\}/.exec(src);
+  assert.ok(run && sink, 'lestRun et lestSink doivent exister');
+  const box = {};
+  vm.createContext(box);
+  vm.runInContext(run[0] + '\n' + sink[0], box);
+  assert.equal(box.lestRun(2.5, { lest: { run: 8 } }), 10.5);
+  assert.equal(box.lestRun(2.5, null), 2.5);
+  assert.ok(Math.abs(box.lestSink(1.3, { lest: { sink: .7 } }) - 2.21) < 1e-9);
+  assert.equal(box.lestSink(1.3, null), 1.3);
+  assert.match(ui, /plombOf=id=>/);
+  assert.match(ui, /activePlomb=\(\)=>/);
+  assert.match(ui, /\['lest','Plombs et lest'\]/);
+  assert.match(ui, /eqplomb/);
+  assert.match(ui, /plomb:null/);
+  assert.match(ui, /s\.plomb=pl\.id/);
+  assert.match(gl, /lestSink\(1,lw\)/);
+  assert.match(src, /lestSink\(1,lw\)/);
+  assert.match(srv, /s\.plomb != null/);
 });

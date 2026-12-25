@@ -13,12 +13,12 @@ const EXPECTED_COUNTS = {
   'Permis': 32,
   'Embarcations': 18,
   'Véhicules': 8,
-  'Équipement': 88,
+  'Équipement': 93,
   'Fournitures': 20,
   'Vêtements': 47,
   'Apparences': 43,
 };
-const EXPECTED_TOTAL = 460;
+const EXPECTED_TOTAL = 465;
 
 test('catalogue extraction produces all expected items, groups and known ids', () => {
   const catalog = catalogue.buildCatalog();
@@ -105,5 +105,5 @@ test('CLI requires an ORDER argument and --check validates without writing', () 
 
   const check = spawnSync(process.execPath, [script, JSON.stringify(['m_explore']), '--check'], { encoding: 'utf8' });
   assert.equal(check.status, 0, check.stderr);
-  assert.match(check.stdout, /460 items/);
+  assert.match(check.stdout, /465 items/);
 });

@@ -208,6 +208,7 @@ function saveOk(s) {
     if (typeof s[k] !== 'string' || !okSet.has(s[k]) || !s.own[s[k]]) return false;
   }
   if (s.dock !== undefined && (!Number.isInteger(s.dock) || s.dock < 0 || s.dock > 20)) return false;
+  if (s.plomb != null && (typeof s.plomb !== 'string' || !OBJ_IDS.has(s.plomb))) return false;
   if (s.cooler.length > 2000) return false;
   for (const f of s.cooler) if (!fishOk(f, true)) return false;
   if (Object.keys(s.log).length > FISH.length) return false;

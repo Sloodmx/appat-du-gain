@@ -128,6 +128,7 @@ h1,h2,h3,p{margin:0}h1,h2,h3{font-family:var(--head);line-height:1.05}
       <div><b id="pfdep">0,0 m</b><span id="pfsub">sous la surface</span></div>
       <div class="pfl"><span>Fond</span><b id="pfbottom">0,0 m</b></div>
       <div class="pfl" title="Distance entre le leurre et le fond"><span>Au-dessus du fond</span><b id="pfgap">0,0 m</b></div>
+      <div class="pfl hide" id="pfplrow"><span>Plomb</span><b id="pfpl">—</b></div>
     </div></div>
   </div>
   <div class="hud" id="goal"></div>
@@ -719,7 +720,12 @@ const EXTRAS=[
 {id:"amorce",n:"Distributeur d'amorce",price:3200,lv:7,d:"Tes cannes sur support ont 40 % plus de touches."},
 {id:"ceinture",n:"Ceinture de combat",price:8250,lv:10,d:"Les poissons se fatiguent 15 % plus vite."},
 {id:"balance",n:"Balance certifiée",price:12000,lv:11,d:"Sylvain ne peut plus arrondir : tes poissons se vendent 8 % plus cher."},
-{id:"gaffe",n:"Grande gaffe",price:19000,lv:12,d:"Embarque les poissons de plus de 25 kg de plus loin et plus tôt."}];
+{id:"gaffe",n:"Grande gaffe",price:19000,lv:12,d:"Embarque les poissons de plus de 25 kg de plus loin et plus tôt."},
+{id:"plomb1",n:"Plomb fendu 30 g",short:"30 g",price:40,lv:1,g:"lest",lest:{run:1.5,sink:.25},st:["+1,5 m de profondeur","Coule 25 % plus vite"],d:"Un petit plomb à pincer sur la ligne. Les leurres à mouliner descendent plus creux et plus vite, même un petit modèle."},
+{id:"plomb2",n:"Plomb rond 60 g",short:"60 g",price:320,lv:4,g:"lest",lest:{run:4,sink:.45},st:["+4 m de profondeur","Coule 45 % plus vite"],d:"Assez lourd pour sortir des hauts-fonds sans changer de leurre. Pour les leurres à mouliner et les appâts de fond."},
+{id:"plomb3",n:"Plomb pyramidal 100 g",short:"100 g",price:1800,lv:8,g:"lest",lest:{run:8,sink:.7},st:["+8 m de profondeur","Coule 70 % plus vite"],d:"Il tombe droit et tient le fond. Les leurres à mouliner gagnent huit mètres de nage, les appâts de fond coulent plus vite."},
+{id:"plomb4",n:"Plomb banane 150 g",short:"150 g",price:9500,lv:13,g:"lest",lest:{run:16,sink:1},st:["+16 m de profondeur","Coule 2× plus vite"],d:"Un lest de pro pour les fosses. Les leurres plongeants atteignent seize mètres de plus, et tout coule deux fois plus vite."},
+{id:"plomb5",n:"Lest abyssal 250 g",short:"250 g",price:45000,lv:18,g:"lest",lest:{run:30,sink:1.4},st:["+30 m de profondeur","Coule 2,4× plus vite"],d:"Pour les abysses et les géants qui y dorment. Trente mètres de profondeur de nage en plus, et une descente ultra rapide."}];
 // docks : noms des quais (le premier a la boutique et le marché) ; spots : fosses nommées, sp = espèces favorisées ; biome : décor
 const PLACES={
 lac:{n:"Lac des Cèdres",lv:1,cost:0,D:11,len:26,d:"Petit lac des Laurentides. Perchaude, crapet, achigan.",tree:[2300,0.72],leaf:["#4f7f2e","#6d9a38","#3f6f2c"],deep:"#0b3b3f",shal:"#5f8a63",hill:46,mtn:1,biome:"foret",docks:["Quai du village","Quai du Vieux-Moulin","Quai des Bouleaux","Quai de la Pointe"],spots:[{n:"Baie aux Nénuphars",sp:["grande","crapet","marigane"]},{n:"Fosse du Curé",sp:["dore","barbotte","brochet"]},{n:"Roche à Ti-Paul",sp:["petite","mouchetee"]}]},

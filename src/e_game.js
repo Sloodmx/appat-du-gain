@@ -578,6 +578,7 @@ function frame(t){requestAnimationFrame(frame);const raw=(t-last)/1000;last=t;if
 }
 function worldBuild(id){
   const old=new Set();W.scene.traverse(o=>{if(o.isMesh||o.isSprite)old.add(o)}); // os et étiquettes des PNJ : à libérer une fois la carte changée
+  if(typeof qNow!=='undefined'){qNow=qSet=S.opt.q;setQuality(S.opt.q)}
   if(W.place)modAll('leave',W.place);SPOT.clear();buildPlace(id);lifeBuild();EX.build();modAll('enter',id);
   for(const o of old){let r=o;while(r.parent)r=r.parent;if(r===W.scene)continue;if(o.isMesh){o.geometry.dispose();if(o.isSkinnedMesh)o.skeleton.dispose()}else{o.material.map&&o.material.map.dispose();o.material.dispose()}}
 }

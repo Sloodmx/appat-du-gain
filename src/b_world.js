@@ -366,7 +366,7 @@ function setQuality(q){
   W.quality=q;const s=q>0;if(W.renderer.shadowMap.enabled!==s){W.renderer.shadowMap.enabled=s;W.scene.traverse(o=>{if(o.material)[].concat(o.material).forEach(m=>m.needsUpdate=true)})}
   resizeWorld()}
 function resizeWorld(){
-  const c=W.renderer.domElement,w=c.clientWidth||innerWidth,h=c.clientHeight||innerHeight,q=W.quality,pr=Math.min(devicePixelRatio||1,[.8,1.25,1.75][q]);
+  const c=W.renderer.domElement,w=c.clientWidth||innerWidth,h=c.clientHeight||innerHeight,q=W.quality,pr=Math.min(devicePixelRatio||1,[1,1.25,1.75][q]);
   W.renderer.setPixelRatio(pr);W.renderer.setSize(w,h,false);W.cam.aspect=w/h;W.cam.updateProjectionMatrix();
   if(w_rt)w_rt.dispose();const k=[.3,.5,.6][q]*pr;w_rt=new THREE.WebGLRenderTarget(Math.max(64,w*k|0),Math.max(64,h*k|0),{type:THREE.HalfFloatType,samples:q>1?2:0});w_WU.tR.value=w_rt.texture;
   if(w_fb)w_fb.dispose();const z=W.renderer.getDrawingBufferSize(new THREE.Vector2());w_fb=q>0?new THREE.FramebufferTexture(z.x,z.y):null;if(w_fb){w_fb.minFilter=w_fb.magFilter=THREE.LinearFilter}w_WU.tB.value=w_fb;w_WU.useT.value=w_fb?1:0;w_WU.res.value.copy(z)}
